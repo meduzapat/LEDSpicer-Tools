@@ -44,10 +44,6 @@ final class Results {
 		return $rows;
 	}
 
-	public function status(string $set): ?string {
-		return $this->rows[$set]['status'] ?? null;
-	}
-
 	/**
 	 * @return array<string, string>|null
 	 */
@@ -94,13 +90,17 @@ final class Results {
 	}
 
 	/**
-	 * @return array<string, int> row count per "status:reason".
+	 * @return array<string, int> row count per "status:reason", and per "verified:value" of successes
+	 *                            ("verified:" not verified yet).
 	 */
 	public function summary(): array {
 		$counts = [];
 		foreach ($this->rows as $row) {
-			$key          = "{$row['status']}:{$row['reason']}";
-			$counts[$key] = ($counts[$key] ?? 0) + 1;
+			$keys = ["{$row['status']}:{$row['reason']}"];
+			if ($row['status'] === Status::Success->value)
+				$keys[] = "verified:{$row['verified']}";
+			foreach ($keys as $key)
+				$counts[$key] = ($counts[$key] ?? 0) + 1;
 		}
 		ksort($counts);
 		return $counts;

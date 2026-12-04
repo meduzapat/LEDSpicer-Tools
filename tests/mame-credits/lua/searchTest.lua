@@ -97,4 +97,11 @@ test("restore undoes coins", function()
 	assert(only(search).value == 3)
 end)
 
+test("restore keeps a credit limit", function()
+	local search = feed(Search.new(), {0, 1, 2, 3})
+	only(search).limit = 3
+	search:restore(search:save())
+	assert(only(search).limit == 3)
+end)
+
 done()

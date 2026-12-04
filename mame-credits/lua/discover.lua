@@ -399,13 +399,16 @@ local function findCounters(list, coin)
 		return sort(counters)
 	end
 
+	-- The long idle may still drop what a coin confirmed: a slow timer.
+	local counters
 	repeat
 		cycle()
 		if #found() > 0 then
 			idle(LONG_IDLE)
 		end
-	until #found() > 0 or emu.time() > deadline
-	if #found() == 0 then
+		counters = found()
+	until #counters > 0 or emu.time() > deadline
+	if #counters == 0 then
 		return {}, false
 	end
 	local boot = emu.time() - began

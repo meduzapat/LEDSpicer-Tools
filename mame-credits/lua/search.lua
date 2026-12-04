@@ -190,6 +190,7 @@ function Search:save()
 	for candidate, state in pairs(self.candidates) do
 		copy[candidate] = {
 			value = state.value, last = state.last, changes = state.changes, spacing = state.spacing, autoStart = state.autoStart,
+			limit = state.limit,
 			encoding = {bin = state.encoding.bin, bcd = state.encoding.bcd, digit = state.encoding.digit},
 		}
 	end

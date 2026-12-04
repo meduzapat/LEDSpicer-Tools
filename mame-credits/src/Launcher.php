@@ -43,8 +43,14 @@ final class Launcher {
 				mkdir($directory, 0755, true);
 		}
 
-		$machines    = Index::load($this->mame, $cache);
-		$results     = new Results("$this->resultsDir/results.tsv");
+		$machines = Index::load($this->mame, $cache);
+		$results  = new Results("$this->resultsDir/results.tsv");
+		// Skipped sets are counted, not stored: their reason comes from the index on every run.
+		// Keys of numeric set names ("1942") are integers: names come from the rows.
+		foreach ($results->rows() as $row) {
+			if ($this->skipReason($machines[$row['set']]) !== null)
+				$results->remove($row['set']);
+		}
 		if ($this->options->dat) {
 			Dat::write("$this->resultsDir/credits.dat", $results->rows(), $machines, $this->mame->build);
 			echo "$this->resultsDir/credits.dat\n";
@@ -53,12 +59,6 @@ final class Launcher {
 		}
 		$this->hints = new Hints($machines, "{$this->options->data}/results", $this->mame->folder, $results);
 		$queue       = [];
-		// Skipped sets are counted, not stored: their reason comes from the index on every run.
-		// Keys of numeric set names ("1942") are integers: names come from the rows.
-		foreach ($results->rows() as $row) {
-			if ($this->skipReason($machines[$row['set']]) !== null)
-				$results->remove($row['set']);
-		}
 		$skipped = [];
 		foreach ($this->select($machines) as $machine) {
 			$reason = $this->skipReason($machine);

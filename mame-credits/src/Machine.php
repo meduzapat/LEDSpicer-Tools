@@ -15,6 +15,9 @@ final class Machine {
 		'players', 'coins', 'isbios', 'isdevice', 'ismechanical', 'runnable', 'controls',
 	];
 
+	/// MAME driver statuses, best first.
+	public const STATUSES = ['good', 'imperfect', 'preliminary'];
+
 	/// Ignored kinds of machine: -listxml control type => skip reason. Gambling covers poker, slots and casino;
 	/// MAME also labels the BFM Scorpion 4 fruit machines mahjong and hanafuda.
 	public const SKIPPED_CONTROLS = [
@@ -39,9 +42,6 @@ final class Machine {
 		/** @var string[] -listxml control types */
 		public readonly array $controls,
 	) {}
-
-	/// MAME driver statuses, best first.
-	public const STATUSES = ['good', 'imperfect', 'preliminary'];
 
 	/**
 	 * Reason this machine is not worth running, null when it must be run; drivers below `$status`

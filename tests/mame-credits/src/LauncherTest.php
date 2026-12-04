@@ -54,6 +54,17 @@ final class LauncherTest extends TestCase {
 		$this->assertSame(['ok' => 'success:'], $this->discover('--sets', 'ok,poker'));
 	}
 
+	public function testDatLeavesOutNowSkippedSets(): void {
+		$this->discover('--sets', 'ok');
+		$rows = Results::read($this->path());
+		$ok   = [...$rows['ok'], 'verified' => 'yes'];
+		Tsv::write($this->path(), Results::COLUMNS, ['ok' => $ok, 'poker' => [...$ok, 'set' => 'poker']]);
+		$this->discover('--dat');
+		$dat = file_get_contents("$this->temp/results/mame_0999/credits.dat");
+		$this->assertStringContainsString("\nok:\n", $dat);
+		$this->assertStringNotContainsString('poker', $dat);
+	}
+
 	public function testPresentKeepsSetsAndClonesFoundInRompath(): void {
 		$this->assertSame(
 			['crash' => 'error:fatal', 'hang' => 'error:timeout', 'ok' => 'success:', 'okclone' => 'success:'],

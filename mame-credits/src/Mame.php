@@ -40,7 +40,6 @@ final class Mame {
 		$this->build   = trim(self::capture([$binary, '-version']));
 		$this->version = explode(' ', $this->build)[0];
 		$this->folder  = 'mame_' . str_replace('.', '', $this->version);
-		$match = "";
 		preg_match('/^rompath\s+(.*)$/m', self::capture([$binary, '-showconfig']), $match);
 		$this->rompath = preg_replace_callback(
 			'/\$(?:\{(\w+)\}|(\w+))/',
