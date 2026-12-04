@@ -22,7 +22,8 @@ final class Dat {
 		;   space "ram": cpu is a RAM device tag and address an offset in it (memory a CPU installs at startup)
 		;   encoding: bin, bcd, any (bin or bcd, never seen above 9), digits / digits_le (one decimal digit per byte)
 		; family=name        the credits of the @name: entry
-		; start_mode=        input (start input after a credit), coin (the coin starts), coin_buys_play
+		; start_mode=        input (start input after a credit), coin (the game starts at the price)
+		; credit_buys=extend coins add health or time, no credit is spent at start: startN is the join input
 		; startN=input,cost  input that starts player N and the credits it takes
 		; auto_start=yes     the game also starts by itself (a start timer)
 		; coinage=           coins/credits per coin slot, at the default settings
@@ -89,6 +90,8 @@ final class Dat {
 			$lines[] = "$key={$row['cpu']},{$row['space']},$address,{$row['size']},{$row['encoding']}";
 		}
 		$lines = [implode("\n", $lines), "start_mode={$row['start_mode']}"];
+		if ($row['credit_buys'] === 'extend')
+			$lines[] = 'credit_buys=extend';
 		foreach ([1, 2] as $player) {
 			if ($row["start{$player}_field"] !== '')
 				$lines[] = rtrim("start$player={$row["start{$player}_field"]},{$row["start{$player}_cost"]}", ',');

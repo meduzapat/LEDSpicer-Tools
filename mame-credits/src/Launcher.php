@@ -164,7 +164,7 @@ final class Launcher {
 					continue;
 				unset($running[$index]);
 				// Also when coins went in but no credit was spent: coins during boot may have confused the search.
-				if (!$this->interrupted && !$job->powerCycled && in_array($row['reason'], ['no_reaction', 'coin_buys_play', 'no_start'], true)) {
+				if (!$this->interrupted && !$job->powerCycled && in_array($row['reason'], ['no_reaction', 'no_spend', 'no_start'], true)) {
 					$running[] = $job->powerCycle();
 					continue;
 				}

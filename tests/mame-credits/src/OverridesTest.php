@@ -21,7 +21,7 @@ final class OverridesTest extends TestCase {
 	}
 
 	public function testDiscoveredRowBecomesSuccess(): void {
-		$row = $this->overrides("# note\n\ngame start_mode=coin\n")->apply(['set' => 'game', 'status' => 'found', 'reason' => 'coin_buys_play'], self::machine('game'));
+		$row = $this->overrides("# note\n\ngame start_mode=coin\n")->apply(['set' => 'game', 'status' => 'found', 'reason' => 'no_spend'], self::machine('game'));
 		$this->assertSame(['set' => 'game', 'status' => 'success', 'reason' => 'override', 'start_mode' => 'coin'], $row);
 	}
 

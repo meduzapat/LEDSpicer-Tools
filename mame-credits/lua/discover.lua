@@ -655,13 +655,12 @@ local function discover()
 	result.max_credits      = chosen.limit and Search.decode(chosen.limit, chosen.encoding) or ""
 	result.coins_per_credit = chosen.spacing .. "/" .. chosen.credits
 	result.candidates       = #(paid or counters)
-	-- Coins that only ever add (health, play time) and inputs that never touch them: no credit is spent.
+	-- No credit spent: Start missed, or coins buy health or time (credit_buys=extend, an override after review).
 	if not token then
-		result.status, result.reason = "found", cost and "no_start" or "coin_buys_play"
-		result.start_mode = not cost and "coin_buys_play" or nil
+		result.status, result.reason = "found", cost and "no_start" or "no_spend"
 		return result
 	end
-	result.start_mode, result.start1_field, result.start1_cost = "input", token, cost
+	result.start_mode, result.credit_buys, result.start1_field, result.start1_cost = "input", "play", token, cost
 
 	-- Second player: shared credits, or its own counter fed by its own coin slot.
 	result.credit_scope = "shared"
