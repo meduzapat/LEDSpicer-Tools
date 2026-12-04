@@ -39,6 +39,7 @@ resolved once at load:
 | `overrides.txt` | Reviewed behaviour discovery cannot measure (e.g. coins buying health), applied over the result. |
 
 Typical cycle: discover, `--verify` (a second run on fresh directories confirms each success), then `--dat`.
+[GUIDE.md](GUIDE.md) covers the setup with several MAME versions, the runs and how to investigate a set.
 
 ## Output
 
