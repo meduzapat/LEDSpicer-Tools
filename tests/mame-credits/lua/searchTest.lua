@@ -97,6 +97,12 @@ test("restore undoes coins", function()
 	assert(only(search).value == 3)
 end)
 
+test("a boot clear from 0xff seeds nothing, BCD survives past 9", function()
+	local search = feed(Search.new(), {0xff, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x10})
+	local state  = only(search)
+	assert(state.encoding.bcd == 1 and not state.encoding.bin, "expected BCD only")
+end)
+
 test("restore keeps a credit limit", function()
 	local search = feed(Search.new(), {0, 1, 2, 3})
 	only(search).limit = 3

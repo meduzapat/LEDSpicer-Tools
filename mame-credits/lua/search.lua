@@ -66,10 +66,11 @@ local function step(credits)
 	return credits >= 1 and credits <= MAX_STEP and credits or nil
 end
 
--- Credits added by old -> new per encoding, e.g. {bin = 7, bcd = 1} for 0x09 -> 0x10.
+-- Credits added by old -> new per encoding, e.g. {bin = 7, bcd = 1} for 0x09 -> 0x10. Binary never wraps:
+-- a boot RAM test clearing 0xff to 0x00 (crush) is no coin, and as one it rules out BCD for good.
 local function steps(old, new)
 	return {
-		bin   = step((new - old) & 0xff),
+		bin   = step(new - old),
 		bcd   = Search.isBcd(old) and Search.isBcd(new) and step(Search.bcdDecode(new) - Search.bcdDecode(old)) or nil,
 		digit = old <= 9 and new <= 9 and step((new - old) % 10) or nil,
 	}
