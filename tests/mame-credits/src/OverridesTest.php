@@ -21,22 +21,24 @@ final class OverridesTest extends TestCase {
 	}
 
 	public function testDiscoveredRowBecomesSuccess(): void {
-		$row = $this->overrides("# note\n\ngame start_mode=coin\n")->apply(['set' => 'game', 'status' => 'found', 'reason' => 'no_spend'], self::machine('game'));
-		$this->assertSame(['set' => 'game', 'status' => 'success', 'reason' => 'override', 'start_mode' => 'coin'], $row);
+		$row = $this->overrides("# note\n\ngame start_mode=coin\n")->apply(['set' => 'game', 'status' => 'found', 'reason' => 'no_spend', 'address' => '10'], self::machine('game'));
+		$this->assertSame(['set' => 'game', 'status' => 'success', 'reason' => 'override', 'address' => '10', 'start_mode' => 'coin'], $row);
 	}
 
-	public function testErrorsAndOtherSetsStay(): void {
+	public function testErrorsCounterlessAndOtherSetsStay(): void {
 		$overrides = $this->overrides("game start_mode=coin\n");
 		$error     = ['set' => 'game', 'status' => 'error', 'reason' => 'missing_files'];
-		$other     = ['set' => 'other', 'status' => 'found', 'reason' => 'no_start'];
+		$deaf      = ['set' => 'game', 'status' => 'found', 'reason' => 'needs_setup'];
+		$other     = ['set' => 'other', 'status' => 'found', 'reason' => 'no_start', 'address' => '10'];
 		$this->assertSame($error, $overrides->apply($error, self::machine('game')));
+		$this->assertSame($deaf, $overrides->apply($deaf, self::machine('game')));
 		$this->assertSame($other, $overrides->apply($other, self::machine('other')));
 	}
 
 	public function testClonesInheritTheirParent(): void {
 		$overrides = $this->overrides("game start_mode=coin\nclone2 start_mode=input\n");
-		$this->assertSame('coin', $overrides->apply(['set' => 'clone1', 'status' => 'found', 'reason' => ''], self::machine('clone1', 'game'))['start_mode']);
-		$this->assertSame('input', $overrides->apply(['set' => 'clone2', 'status' => 'found', 'reason' => ''], self::machine('clone2', 'game'))['start_mode']);
+		$this->assertSame('coin', $overrides->apply(['set' => 'clone1', 'status' => 'found', 'reason' => '', 'address' => '10'], self::machine('clone1', 'game'))['start_mode']);
+		$this->assertSame('input', $overrides->apply(['set' => 'clone2', 'status' => 'found', 'reason' => '', 'address' => '10'], self::machine('clone2', 'game'))['start_mode']);
 	}
 
 	public function testMalformedTokenFails(): void {
