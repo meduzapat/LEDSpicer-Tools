@@ -57,7 +57,7 @@ final class Job {
 	}
 
 	/**
-	 * Result row once MAME has exited, null while it still runs.
+	 * Result row once MAME has exited (every results column), null while it still runs.
 	 *
 	 * @return array<string, string>|null
 	 */
@@ -109,10 +109,15 @@ final class Job {
 	}
 
 	/**
-	 * @return array<string, string>
+	 * @return array<string, string> every results column, empty when the run did not report it.
 	 */
 	private function row(int $exitCode): array {
-		$row = ['set' => $this->machine->name, 'driver_status' => $this->machine->driverStatus, 'bios' => $this->machine->bios];
+		$row = [
+			...array_fill_keys(Results::COLUMNS, ''),
+			'set'           => $this->machine->name,
+			'driver_status' => $this->machine->driverStatus,
+			'bios'          => $this->machine->bios,
+		];
 		if ($this->timedOut)
 			return [...$row, 'status' => Status::Error->value, 'reason' => 'timeout'];
 		if ($exitCode !== 0)
