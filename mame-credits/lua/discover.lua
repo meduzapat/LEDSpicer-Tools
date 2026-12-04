@@ -533,6 +533,25 @@ local function adds(found, coin)
 	return change(found, old)
 end
 
+-- Coins a hinted counter up to ENCODE_CREDITS like the search does: a coin that adds nothing is the credit
+-- limit, and the credits seen settle an "any" encoding (a byte BCD cannot hold is binary). A loss is a start
+-- timer running out, which ends it without a limit.
+local function saturate(found, coin)
+	local deadline = emu.time() + BOOT_MAX
+	while value(found) < ENCODE_CREDITS and emu.time() < deadline do
+		local added = adds(found, coin)
+		if added == 0 then
+			found.limit = found.region.peek(found.offset)
+		end
+		if added <= 0 then
+			break
+		end
+	end
+	if found.encoding == "any" and not Search.isBcd(found.region.peek(found.offset)) then
+		found.encoding = "bin"
+	end
+end
+
 -- After a reset: waits the boot time, then coins until the counter holds `wanted` credits.
 -- Games may count coins before they accept a start, and may keep their credits through a reset.
 local function ready(found, coin, wanted, boot)
@@ -618,6 +637,7 @@ local function discover()
 		local found = located(list, hint)
 		if found and confirms(found, coins[1]) then
 			counters, boot, method = {found}, emu.time() - began, hint.method
+			saturate(found, coins[1])
 			break
 		end
 	end
