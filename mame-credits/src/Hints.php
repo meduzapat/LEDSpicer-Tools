@@ -68,7 +68,12 @@ final class Hints {
 		}
 		foreach ($this->previous as $rows)
 			$hints[] = self::hint('parent_previous', $rows[$machine->cloneof] ?? null, true);
-		return implode(';', array_unique(array_filter($hints)));
+		// One try per location, the best method's: a hint that fails costs its whole confirmation time
+		// (defence: the same location from previous_version and parent_previous outran -str).
+		$unique = [];
+		foreach (array_filter($hints) as $hint)
+			$unique[explode(',', $hint, 2)[1]] ??= $hint;
+		return implode(';', $unique);
 	}
 
 	/**

@@ -33,4 +33,13 @@ final class HintsTest extends TestCase {
 		$hints->record($results->row('p3'));
 		$this->assertSame('family,:maincpu,program,d00034,bcd', $hints->for($machines['p4'], $results));
 	}
+
+	public function testOneHintPerLocation(): void {
+		$machines = ['p' => self::machine('p', '', ''), 'c' => self::machine('c', 'p', 'p')];
+		mkdir("$this->temp/mame_0998");
+		$row = [...array_fill_keys(Results::COLUMNS, ''), 'status' => 'success', 'cpu' => ':maincpu', 'space' => 'program', 'address' => 'a037', 'encoding' => 'bin', 'verified' => 'yes'];
+		Tsv::write("$this->temp/mame_0998/results.tsv", Results::COLUMNS, [[...$row, 'set' => 'p'], [...$row, 'set' => 'c']]);
+		$hints = new Hints($machines, $this->temp, 'mame_0999', new Results("$this->temp/r.tsv"));
+		$this->assertSame('previous_version,:maincpu,program,a037,bin', $hints->for($machines['c'], new Results("$this->temp/r.tsv")));
+	}
 }
