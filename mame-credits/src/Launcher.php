@@ -165,7 +165,7 @@ final class Launcher {
 				unset($running[$index]);
 				// Also when coins went in but no credit was spent: coins during boot may have confused the search.
 				if (!$this->interrupted && !$job->powerCycled && in_array($row['reason'], ['no_reaction', 'no_spend', 'no_start'], true)) {
-					$running[] = $job->powerCycle();
+					$running[] = $job->powerCycle($this->options->verify);
 					continue;
 				}
 				// Still deaf after a power cycle: waiting for a first-boot setup (calibration, settings), or broken.
@@ -216,17 +216,19 @@ final class Launcher {
 	}
 
 	/**
-	 * Records the row; MAME's log is kept for errors only.
+	 * Records the row; MAME's log is kept for errors and failed verifications only.
 	 *
 	 * @param array<string, string> $row
 	 */
 	private function finish(Job $job, array $row, Results $results): void {
 		if ($this->options->verify) {
-			// The stored result stands; the run only confirms it, at the same location.
+			// The stored result stands; the run only confirms it, at the same location. The run may settle a
+			// stored "any" encoding, a hinted one stays.
 			$stored = $results->row($row['set']);
 			$row    = $this->overrides->apply($row, $job->machine);
-			$same   = $row['status'] === Status::Success->value && Hints::location($row) === Hints::location($stored);
+			$same   = Hints::location([...$row, 'encoding' => $stored['encoding']]) === Hints::location($stored);
 			$results->add([...$stored, 'verified' => $same ? 'yes' : 'no']);
+			$this->log($job, $row['set'], $same ? null : sprintf("verify: %s:%s %s\n", $row['status'], $row['reason'], Hints::location($row) ?? ''));
 			return;
 		}
 		$family = $this->hints->family($job->machine);
@@ -237,9 +239,16 @@ final class Launcher {
 		];
 		$this->hints->record($row);
 		$results->add($row);
-		$log = "$this->resultsDir/logs/{$row['set']}.log";
-		if ($row['status'] === Status::Error->value)
-			rename($job->logFile(), $log);
+		$this->log($job, $row['set'], $row['status'] === Status::Error->value ? '' : null);
+	}
+
+	/**
+	 * Keeps MAME's log under `$note`, or removes a stale one when null.
+	 */
+	private function log(Job $job, string $set, ?string $note): void {
+		$log = "$this->resultsDir/logs/$set.log";
+		if ($note !== null)
+			file_put_contents($log, $note . file_get_contents($job->logFile()));
 		elseif (is_file($log))
 			unlink($log);
 	}

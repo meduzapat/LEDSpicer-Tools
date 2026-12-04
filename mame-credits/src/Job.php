@@ -78,11 +78,13 @@ final class Job {
 	 * The same run again on the NVRAM this one saved, like switching the cabinet off and on:
 	 * games that initialize their NVRAM on first boot (robotron) only work from the second, and
 	 * discover.lua lets it boot before coins (altbeast counts boot coins up to its credit limit).
+	 *
+	 * @param bool $keepHints verify runs have nothing but their hint; a discovery drops them, as a hint
+	 *                        can lead the first run astray (a parent's coin total, cencourt).
 	 */
-	public function powerCycle(): self {
+	public function powerCycle(bool $keepHints): self {
 		unlink($this->resultFile());
-		// Without hints: a hint can lead the first run astray (a parent's coin total, cencourt).
-		$env = [...array_diff_key($this->env, ['MAMECREDITS_HINTS' => true]), 'MAMECREDITS_POWER_CYCLED' => '1'];
+		$env = [...($keepHints ? $this->env : array_diff_key($this->env, ['MAMECREDITS_HINTS' => true])), 'MAMECREDITS_POWER_CYCLED' => '1'];
 		return new self($this->machine, $this->tempDir, $this->command, $env, $this->timeout, true);
 	}
 

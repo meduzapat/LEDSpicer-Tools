@@ -40,6 +40,7 @@ final class LauncherTest extends TestCase {
 			'missing'  => 'error:missing_files',
 			'noresult' => 'error:timeout',
 			'nvinit'   => 'found:boot_only',
+			'nvok'     => 'success:',
 			'ok'       => 'success:',
 			'okclone'  => 'success:',
 		], $this->discover());
@@ -100,6 +101,21 @@ final class LauncherTest extends TestCase {
 		$this->assertSame('yes', $this->column('ok', 'verified'));
 		$this->assertSame('no', $this->column('okclone', 'verified'));
 		$this->assertSame('99', $this->column('okclone', 'address'));
+		$this->assertStringStartsWith("verify: success: :maincpu,program,10,bin\n", file_get_contents("$this->temp/results/mame_0999/logs/okclone.log"));
+	}
+
+	public function testVerifyKeepsTheHintThroughAPowerCycle(): void {
+		$this->discover('--sets', 'nvok');
+		$this->discover('--verify');
+		$this->assertSame('yes', $this->column('nvok', 'verified'));
+	}
+
+	public function testVerifyAcceptsASettledAnyEncoding(): void {
+		$this->discover('--sets', 'ok');
+		$this->edit('ok', ['encoding' => 'any']);
+		$this->discover('--verify');
+		$this->assertSame('yes', $this->column('ok', 'verified'));
+		$this->assertSame('any', $this->column('ok', 'encoding'));
 	}
 
 	public function testOtherVersionsVerifiedResultIsTheFirstHint(): void {
