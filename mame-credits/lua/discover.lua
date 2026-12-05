@@ -584,29 +584,10 @@ local function ready(found, coin, wanted, boot)
 	return value(found) >= wanted
 end
 
--- Waits while coins are still being credited (kicker credits one queued coin every 3.5 s): counted during
--- a press, they would read as the press adding credits.
-local function settle(counters)
-	local deadline = emu.time() + BOOT_MAX
-	local rising
-	repeat
-		local before = {}
-		for index, found in ipairs(counters) do
-			before[index] = value(found)
-		end
-		wait(START_HOLD + START_SETTLE)
-		rising = false
-		for index, found in ipairs(counters) do
-			rising = rising or value(found) > before[index]
-		end
-	until not rising or emu.time() > deadline
-end
-
 -- Presses each input, in up to START_ROUNDS rounds, until counters lose credits; returns the input
 -- token, the cost and the counters that paid. Without a loss, returns whether any input changed a counter.
 -- A press adds no credits: a counter that rises follows the inputs (sound, coin totals) and is `excluded`.
 local function start(counters, inputs, excluded)
-	settle(counters)
 	local changed = false
 	for round = 1, START_ROUNDS do
 		if round > 1 then
