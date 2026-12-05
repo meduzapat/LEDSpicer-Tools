@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace LEDSpicerTools\MameCredits;
 
 /**
- * One headless MAME process for one set, in its own temporary directory.
+ * One headless MAME process for one set, in its own temporary directory (created by the caller).
  */
 final class Job {
 
@@ -43,8 +43,6 @@ final class Job {
 		private readonly int $timeout,
 		public readonly bool $powerCycled = false,
 	) {
-		if (!$powerCycled)
-			mkdir($tempDir, 0700, true);
 		$this->started = microtime(true);
 		$this->killAt  = $this->started + $timeout;
 		$this->process = proc_open(

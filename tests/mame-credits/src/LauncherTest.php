@@ -121,6 +121,13 @@ final class LauncherTest extends TestCase {
 		$this->assertSame('yes', $this->column('nvok', 'verified'));
 	}
 
+	public function testSeedSkipsThePowerCycle(): void {
+		mkdir("$this->temp/nvram-defaults/nvok", 0755, true);
+		$this->discover('--sets', 'nvok');
+		$this->assertSame('success', $this->column('nvok', 'status'));
+		$this->assertSame('no', $this->column('nvok', 'power_cycle'));
+	}
+
 	public function testVerifyAcceptsASettledAnyEncoding(): void {
 		$this->discover('--sets', 'ok');
 		$this->edit('ok', ['encoding' => 'any']);

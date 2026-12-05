@@ -202,6 +202,11 @@ final class Launcher {
 
 	private function start(Machine $machine, Results $results): Job {
 		$tempDir = "$this->tempRoot/{$machine->name}";
+		mkdir($tempDir, 0700, true);
+		// A seed is the set's NVRAM saved right after its first-boot setup by hand (calibration, settings).
+		$seed = "{$this->options->data}/nvram-defaults/{$machine->name}";
+		if (is_dir($seed))
+			self::copy($seed, "$tempDir/nvram/{$machine->name}");
 		$env     = $this->options->verify
 			? ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name))]
 			: ['MAMECREDITS_HINTS' => $this->hints->for($machine, $results)];
@@ -251,6 +256,16 @@ final class Launcher {
 			file_put_contents($log, $note . file_get_contents($job->logFile()));
 		elseif (is_file($log))
 			unlink($log);
+	}
+
+	private static function copy(string $from, string $to): void {
+		mkdir($to, 0700, true);
+		foreach (array_diff(scandir($from), ['.', '..']) as $entry) {
+			if (is_dir("$from/$entry"))
+				self::copy("$from/$entry", "$to/$entry");
+			else
+				copy("$from/$entry", "$to/$entry");
+		}
 	}
 
 	private static function remove(string $path): void {

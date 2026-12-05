@@ -29,6 +29,10 @@ The tool runs the first `mame` on `PATH` and takes only the rompath from MAME's 
 directories and ignores the user's other settings and plugins. Results go to the current directory,
 or to `--data DIR`.
 
+Games that need a first-boot setup (calibration, settings) start from a seed: the set's NVRAM folder saved
+right after that setup by hand, with no coins, in `nvram-defaults/<set>/` under the data directory. Each run
+starts from a copy of it.
+
 | Step | Command | |
 |---|---|---|
 | Discover | `discover.php` | Every set with coins, or `--sets a,b` / `--sets @file`. Resumable: interrupt and run again to continue |

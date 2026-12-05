@@ -9,11 +9,11 @@ echo "$@" > "$(dirname "$MAMECREDITS_OUT")/args"
 nvram=$(echo "$@" | sed -n 's/.*-nvram_directory \([^ ]*\).*/\1/p')
 case "$1" in
 	nvinit)     # reacts only once its NVRAM exists, like a game initializing it on first boot
-		if [ -f "$nvram/nvinit" ]; then printf 'status=found\nreason=boot_only\n' > "$MAMECREDITS_OUT"
-		else mkdir -p "$nvram" && touch "$nvram/nvinit" && printf 'status=found\nreason=no_reaction\n' > "$MAMECREDITS_OUT"; fi ;;
+		if [ -d "$nvram/nvinit" ]; then printf 'status=found\nreason=boot_only\n' > "$MAMECREDITS_OUT"
+		else mkdir -p "$nvram/nvinit" && printf 'status=found\nreason=no_reaction\n' > "$MAMECREDITS_OUT"; fi ;;
 	nvok)       # a counter once its NVRAM exists; like discover.lua, verify mode finds nothing without a hint
-		if [ -f "$nvram/nvok" ] && [ "$MAMECREDITS_MODE" != verify -o -n "$MAMECREDITS_HINTS" ]; then printf 'status=success\nreason=\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' > "$MAMECREDITS_OUT"
-		else mkdir -p "$nvram" && touch "$nvram/nvok" && printf 'status=found\nreason=no_reaction\n' > "$MAMECREDITS_OUT"; fi ;;
+		if [ -d "$nvram/nvok" ] && [ "$MAMECREDITS_MODE" != verify -o -n "$MAMECREDITS_HINTS" ]; then printf 'status=success\nreason=\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' > "$MAMECREDITS_OUT"
+		else mkdir -p "$nvram/nvok" && printf 'status=found\nreason=no_reaction\n' > "$MAMECREDITS_OUT"; fi ;;
 	ok|okclone) # a counter at :maincpu program 10, reported under the first hint's method
 		method=${MAMECREDITS_HINTS%%,*}
 		printf 'status=success\nreason=\nmethod=%s\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' "${method:-search}" > "$MAMECREDITS_OUT" ;;
