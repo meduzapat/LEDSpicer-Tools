@@ -228,6 +228,17 @@ local function regions()
 						read = function() return space:read_range(first, last, 8) end,
 						peek = function(offset) return space:read_u8(first + offset - 1) end,
 					}
+					-- A word addressed space (Cinematronics: barrier keeps its credits in the low byte of a word)
+					-- reads only the high byte per address: its words are read whole and its bytes numbered
+					-- low byte first, address = word * 2 + half.
+					if space.shift == -1 then
+						region.first, region.last = first * 2, last * 2 + 1
+						region.read = function() return space:read_range(first, last, 16) end
+						region.peek = function(offset)
+							local word = space:read_u16(first + (offset - 1) // 2)
+							return offset % 2 == 1 and word & 0xff or word >> 8
+						end
+					end
 					if held then
 						used[held.tag] = true
 						local share, size = held.share, math.min(held.share.size, last - first + 1)

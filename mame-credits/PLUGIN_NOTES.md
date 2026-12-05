@@ -34,6 +34,8 @@ Coin slots are shared or per player (`credits1=`/`credits2=`), and continues may
   (`manager.machine.memory.shares[tag]:read_u8(offset)`); a memory mapper moves those at runtime.
   `space=ram` means `cpu` is a RAM device tag (main RAM a CPU installs at startup, PlayStation based
   boards) and `address` an offset: `emu.item(manager.machine.devices[tag].items["0/m_pointer"]):read(offset)`.
+  A word addressed space (`space.shift == -1`, Cinematronics) reports byte addresses, low byte first:
+  `read_u16(address >> 1)`, low byte when `address` is even, high byte when odd.
 - **Encodings:** `bin`, `bcd`, `any` (never seen above 9: read as binary), `digits` / `digits_le`
   (one decimal digit per byte, size 2).
 - **Per player:** `credits1=`/`credits2=` when each player has a counter (TMNT); coinage can differ per
