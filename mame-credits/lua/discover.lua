@@ -584,10 +584,29 @@ local function ready(found, coin, wanted, boot)
 	return value(found) >= wanted
 end
 
+-- Waits while coins are still being credited (kicker credits one queued coin every 3.5 s): counted during
+-- a press, they would read as the press adding credits.
+local function settle(counters)
+	local deadline = emu.time() + BOOT_MAX
+	local rising
+	repeat
+		local before = {}
+		for index, found in ipairs(counters) do
+			before[index] = value(found)
+		end
+		wait(START_HOLD + START_SETTLE)
+		rising = false
+		for index, found in ipairs(counters) do
+			rising = rising or value(found) > before[index]
+		end
+	until not rising or emu.time() > deadline
+end
+
 -- Presses each input, in up to START_ROUNDS rounds, until counters lose credits; returns the input
 -- token, the cost and the counters that paid. Without a loss, returns whether any input changed a counter.
 -- A press adds no credits: a counter that rises follows the inputs (sound, coin totals) and is `excluded`.
 local function start(counters, inputs, excluded)
+	settle(counters)
 	local changed = false
 	for round = 1, START_ROUNDS do
 		if round > 1 then
@@ -678,27 +697,28 @@ local function discover()
 		result.lockout_suspected = #counters > 0 and "yes" or "no"
 	end
 
-	-- Without a credit taken, Start is tried again from a reset: a coin, then Start at once, before a start
-	-- countdown runs out (PGM: 6 s) and the game starts by itself. When every counter rose on a press
-	-- (hharry: coin totals confirm before the credits), the search runs once more without them.
-	local token, cost, paid, again = nil, nil, nil, true
-	while #counters > 0 do
-		if not counters[1].autoStart then
-			token, cost, paid = start(counters, startInputs(1), excluded)
-			counters = kept(counters, excluded)
-		end
-		if not token and #counters > 0 then
+	-- Start is tried right after the coins, then from a reset when the leader starts by itself or missed: a coin,
+	-- then Start at once, before a start countdown runs out (PGM: 6 s). Counters that rose on a press are gone,
+	-- a new leader starts over; when none is left (hharry: coin totals confirm before the credits), the search
+	-- runs once more without them.
+	local token, cost, paid, again, reset = nil, nil, nil, true, false
+	while #counters > 0 and not token do
+		local leader = counters[1]
+		if leader.autoStart or reset then
 			softReset()
-			ready(counters[1], coins[1], 1, boot)
-			token, cost, paid = start(counters, startInputs(1), excluded)
-			counters = kept(counters, excluded)
+			ready(leader, coins[1], 1, boot)
 		end
-		if #counters > 0 or not again then
+		token, cost, paid = start(counters, startInputs(1), excluded)
+		counters = kept(counters, excluded)
+		if #counters == 0 and again then
+			softReset()
+			counters, saturated, boot = findCounters(list, coins[1], excluded)
+			again, reset = false, false
+		elseif counters[1] == leader and (reset or leader.autoStart) then
 			break
+		else
+			reset = true
 		end
-		softReset()
-		counters, saturated, boot = findCounters(list, coins[1], excluded)
-		again = false
 	end
 	if #counters == 0 then
 		result.status, result.reason = "found", next(excluded) and "no_start" or "no_reaction"
