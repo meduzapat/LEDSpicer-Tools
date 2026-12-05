@@ -8,10 +8,13 @@
 gauntlet start_mode=input credit_buys=extend credit_scope=per_player start1_field=P1_BUTTON2 start2_field=P2_BUTTON2
 
 # The coin starts the game; there is no start input (screenshots: Gun Fight's timer runs, Sea Wolf shows
-# TIME 61, Final Lap's race is on the starting grid right after the coin).
-gunfight start_mode=coin credit_buys=play
-seawolf  start_mode=coin credit_buys=play
-finallap start_mode=coin credit_buys=play
+# TIME 61, Final Lap's race is on the starting grid right after the coin; played: Super Monaco GP races and
+# keeps taking credits game after game, Double Axle shows the credit for a second, then its track selection).
+gunfight  start_mode=coin credit_buys=play
+seawolf   start_mode=coin credit_buys=play
+finallap  start_mode=coin credit_buys=play
+smgp      start_mode=coin credit_buys=play
+dblaxleul start_mode=coin credit_buys=play
 
 # Sells play time per coin; the join input is not known yet (PlayChoice-10 menu, to test).
 nintendo/playch10.cpp start_mode=input credit_buys=extend
