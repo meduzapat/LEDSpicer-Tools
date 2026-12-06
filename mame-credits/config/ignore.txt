@@ -1,0 +1,94 @@
+# Sets not worth discovering, skipped as skipped:<cause>; clones follow their parent.
+# One entry per line: <set or driver source file> <cause>. Driver entries cover every set of the driver.
+# A key may end in @<MAME version>: @0.264, @>0.264, @>=0.264, @<0.270, @<=0.270, @0.250-0.264;
+# a versioned line's values go over the key's general ones.
+
+# Fruit machines and video poker that -listxml does not label as gambling.
+barcrest/mpu4vid.cpp  fruit_machine
+bfm/bfmsys85.cpp      fruit_machine
+maygay/maygayv1.cpp   fruit_machine
+igt/peplus.cpp        video_poker
+merit/meritm.cpp      gambling
+
+# Bar touchscreen trivia and gambling (Midway Touchmaster).
+midway/tmaster.cpp  bar_touchscreen
+
+# Neo Geo MVS board test sets and gambling.
+ng_mv1    test_board
+ng_mv2f   test_board
+ng_mv4f   test_board
+jockeygp  gambling
+vliner    gambling
+
+# Fruit, medal, pachinko and gambling machines -listxml does not label as gambling.
+bfm/bfm_sc2.cpp        fruit_machine
+jpm/guab.cpp           fruit_machine
+konami/konmedal.cpp    medal
+konami/konmedal68k.cpp medal
+seta/jclub2.cpp        gambling
+playmark/sderby.cpp    gambling
+stern/supdrapo.cpp     video_poker
+tatsumi/kingdrby.cpp   gambling
+adp/adp.cpp            gambling
+misc/usgames.cpp       gambling
+misc/vroulet.cpp       gambling
+misc/roul.cpp          gambling
+misc/pokerout.cpp      video_poker
+misc/pachifev.cpp      pachinko
+misc/meyc8080.cpp      gambling
+misc/dynadice.cpp      gambling
+misc/smsmcorp.cpp      video_poker
+gametron/gatron.cpp    gambling
+misc/gei.cpp           gambling
+xtheball  gambling
+tdpgal    video_poker
+bwcasino  gambling
+sucasino  gambling
+jockeyc   gambling
+setaroul  gambling
+cluckypo  video_poker
+cocean1a  medal
+sxyreact  pachinko
+sxyreac2  pachinko
+pkgnsh    pachinko
+pkgnshdx  pachinko
+lottofun  gambling
+lottof2   gambling
+statusbj  gambling
+msbingo   gambling
+unkpacg   gambling
+
+# The first coin starts the game and later coins are lost.
+bbonk     coin_start
+blasto    coin_start
+grchamp   coin_start
+hustle    coin_start
+triplhnt  coin_start
+tgtpanic  coin_start
+
+# Test boards, 1970s oddities, free play only and sets that cannot be played.
+kontest   test_board
+cothello  old
+lazercmd  old
+poolshrk  old
+invmulti  free_play
+biofreak  free_play
+piratesh  broken
+slither   broken
+slrasslt  broken
+
+# Uncommon start or coin handling: coin-start, coin-for-time, multigames, trivia on other coin inputs,
+# 1970s hardware, player count selection, bootlegs and prototypes.
+misc/statriv2.cpp  trivia
+tm3k      touchscreen
+tm5k      touchscreen
+topgunnr  coin_start
+subs      coin_time
+wmg       multigame
+videight  multigame
+turbosub  uncommon
+m79amb    old
+ultratnk  old
+cocoloco  uncommon
+grudge    prototype
+pesadelo  bootleg

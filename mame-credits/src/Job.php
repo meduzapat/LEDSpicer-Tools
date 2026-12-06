@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace LEDSpicerTools\MameCredits;
 
 /**
- * One headless MAME process for one set, in its own temporary directory.
+ * One headless MAME process for one set, in its own temporary directory (created by the caller).
  */
 final class Job {
 
@@ -33,14 +33,16 @@ final class Job {
 
 	/**
 	 * @param string[] $command full MAME command line.
+	 * @param array<string, string> $env variables for discover.lua.
 	 */
 	public function __construct(
 		public readonly Machine $machine,
 		public readonly string $tempDir,
-		array $command,
-		int $timeout,
+		private readonly array $command,
+		private readonly array $env,
+		private readonly int $timeout,
+		public readonly bool $powerCycled = false,
 	) {
-		mkdir($tempDir, 0700, true);
 		$this->started = microtime(true);
 		$this->killAt  = $this->started + $timeout;
 		$this->process = proc_open(
@@ -48,12 +50,12 @@ final class Job {
 			[0 => ['file', '/dev/null', 'r'], 1 => ['file', "$tempDir/mame.log", 'w'], 2 => ['redirect', 1]],
 			$pipes,
 			null,
-			[...getenv(), 'MAMECREDITS_OUT' => $this->resultFile()]
+			[...getenv(), ...$env, 'MAMECREDITS_OUT' => $this->resultFile()]
 		);
 	}
 
 	/**
-	 * Result row once MAME has exited, null while it still runs.
+	 * Result row once MAME has exited (every results column), null while it still runs.
 	 *
 	 * @return array<string, string>|null
 	 */
@@ -68,6 +70,20 @@ final class Job {
 		$row = $this->row($status['signaled'] ? -1 : $status['exitcode']);
 		$row['elapsed'] = sprintf('%.1f', microtime(true) - $this->started);
 		return $row;
+	}
+
+	/**
+	 * The same run again on the NVRAM this one saved, like switching the cabinet off and on:
+	 * games that initialize their NVRAM on first boot (robotron) only work from the second, and
+	 * discover.lua lets it boot before coins (altbeast counts boot coins up to its credit limit).
+	 *
+	 * @param bool $keepHints verify runs have nothing but their hint; a discovery drops them, as a hint
+	 *                        can lead the first run astray (a parent's coin total, cencourt).
+	 */
+	public function powerCycle(bool $keepHints): self {
+		unlink($this->resultFile());
+		$env = [...($keepHints ? $this->env : array_diff_key($this->env, ['MAMECREDITS_HINTS' => true])), 'MAMECREDITS_POWER_CYCLED' => '1'];
+		return new self($this->machine, $this->tempDir, $this->command, $env, $this->timeout, true);
 	}
 
 	/**
@@ -93,10 +109,15 @@ final class Job {
 	}
 
 	/**
-	 * @return array<string, string>
+	 * @return array<string, string> every results column, empty when the run did not report it.
 	 */
 	private function row(int $exitCode): array {
-		$row = ['set' => $this->machine->name, 'driver_status' => $this->machine->driverStatus, 'bios' => $this->machine->bios];
+		$row = [
+			...array_fill_keys(Results::COLUMNS, ''),
+			'set'           => $this->machine->name,
+			'driver_status' => $this->machine->driverStatus,
+			'bios'          => $this->machine->bios,
+		];
 		if ($this->timedOut)
 			return [...$row, 'status' => Status::Error->value, 'reason' => 'timeout'];
 		if ($exitCode !== 0)

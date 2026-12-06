@@ -17,8 +17,11 @@ final class Mame {
 		'-joystickprovider', 'none', '-midiprovider', 'none',
 	];
 
+	/// Environment for every run: with a display present, SDL opens a window even under -video none.
+	public const RUN_ENV = ['SDL_VIDEODRIVER' => 'dummy'];
+
 	/// Writable directories redirected into the per-run temporary directory.
-	private const RUN_DIRECTORIES = ['nvram', 'cfg', 'diff'];
+	private const RUN_DIRECTORIES = ['nvram', 'cfg', 'diff', 'snapshot'];
 
 	/// Full build string, e.g. "0.264 (mame0264-140-gd062c313a35-dirty)".
 	public readonly string $build;
@@ -83,8 +86,17 @@ final class Mame {
 	}
 
 	private static function run(array $command, array $stdout): void {
-		$process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => $stdout, 2 => ['file', '/dev/null', 'w']], $pipes);
-		$code    = proc_close($process);
+		$pipes = [];
+		$process = proc_open(
+			$command,
+			[
+				0 => ['file', '/dev/null', 'r'],
+				1 => $stdout,
+				2 => ['file', '/dev/null', 'w']
+			],
+			$pipes
+		);
+		$code = proc_close($process);
 		if ($code !== 0)
 			throw new \RuntimeException(implode(' ', $command) . " failed with exit code $code");
 	}
