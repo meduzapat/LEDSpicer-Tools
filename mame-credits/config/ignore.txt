@@ -76,3 +76,19 @@ biofreak  free_play
 piratesh  broken
 slither   broken
 slrasslt  broken
+
+# Uncommon start or coin handling: coin-start, coin-for-time, multigames, trivia on other coin inputs,
+# 1970s hardware, player count selection, bootlegs and prototypes.
+misc/statriv2.cpp  trivia
+tm3k      touchscreen
+tm5k      touchscreen
+topgunnr  coin_start
+subs      coin_time
+wmg       multigame
+videight  multigame
+turbosub  uncommon
+m79amb    old
+ultratnk  old
+cocoloco  uncommon
+grudge    prototype
+pesadelo  bootleg
