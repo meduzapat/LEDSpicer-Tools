@@ -336,11 +336,15 @@ local function isDigit(value)
 end
 
 -- A found counter: where it is and how it counts, nil for a digit without tens (a display digit
--- cycling 0-9). A "digits" counter has wrapped past 9, so its tens digit is the neighbour holding 1-9:
+-- cycling 0-9) or a scaled counter off the main CPU (sound CPUs count coin sounds in parts: ninjakd2a).
+-- A "digits" counter has wrapped past 9, so its tens digit is the neighbour holding 1-9:
 -- before it (address = tens, "digits") or after it ("digits_le").
 local function counter(list, candidate, state)
 	local index, offset = Search.split(candidate)
 	local region   = list[index]
+	if state.unit and region.rank > 1 then
+		return nil
+	end
 	local found    = {
 		candidate = candidate, state = state, region = region, offset = offset, address = region.first + offset - 1, size = 1,
 		encoding = state.unit and "bin/" .. state.unit or Search.encodingName(state.encoding), unit = state.unit,
@@ -492,7 +496,9 @@ local function located(list, hint)
 		local address = base and base + hint.address
 		if address and address >= region.first and address <= region.last then
 			local offset = address - region.first + 1
-			local found  = {region = region, offset = offset, address = address, size = 1, encoding = hint.encoding}
+			local found  = {
+				region = region, offset = offset, address = address, size = 1, encoding = hint.encoding, unit = Search.unit(hint.encoding),
+			}
 			if hint.encoding == "digits" then
 				found.tens, found.offset, found.size = offset, offset + 1, 2
 			elseif hint.encoding == "digits_le" then
@@ -503,30 +509,31 @@ local function located(list, hint)
 	end
 end
 
--- Coins until a hinted counter steps CONFIRM_CHANGES times alike while keeping still when idle, like the
--- search requires; sets its coinage. Losing credits in the long idle is a start timer (auto start).
+-- Coins until a hinted counter confirms the way the search confirms one, searching its byte alone (the ones
+-- digit of a digits pair); sets its coinage. Losing credits in the long idle is a start timer (auto start).
 local function confirms(found, coin)
-	local deadline, steps, since, last = emu.time() + BOOT_MAX, 0, 0, value(found)
-	while steps < CONFIRM_CHANGES and emu.time() < deadline do
+	local search, deadline = Search.new(), emu.time() + BOOT_MAX
+	local function byte()
+		return {string.char(found.region.peek(found.offset))}
+	end
+	local before, state = byte(), nil
+	repeat
 		wait(IDLE)
-		if value(found) ~= last then
-			steps, last = 0, value(found)
-		end
+		local quiet = byte()
+		search:idle(before, quiet, CONFIRM_CHANGES)
 		press(coin, HOLD)
 		wait(SETTLE)
-		since = since + 1
-		local now = value(found)
-		if now > last then
-			local alike = now - last == found.credits and since == found.spacing
-			found.credits, found.spacing, steps, since = now - last, since, alike and steps + 1 or 1, 0
-		elseif since >= Search.MAX_SPACING then
-			steps = 0
-		end
-		last = now
+		before = byte()
+		search:coin(quiet, before)
+		state = (search:confirmed(CONFIRM_CHANGES)[1] or {}).state
+	until state or emu.time() > deadline
+	if not state then
+		return false
 	end
 	wait(LONG_IDLE)
-	found.autoStart = value(found) < last
-	return steps == CONFIRM_CHANGES and value(found) <= last
+	search:idle(before, byte(), CONFIRM_CHANGES)
+	found.credits, found.spacing, found.autoStart = state.credits, state.spacing, state.autoStart
+	return search:count() == 1
 end
 
 -- Credits a counter gained since `old` ({byte, credits}), negative for a loss; a counter still "any"
@@ -622,12 +629,12 @@ local function start(counters, inputs, excluded)
 			for index, found in ipairs(counters) do
 				changed = changed or value(found) ~= before[index].credits
 				-- More than MAX_STEP credits gone is no start, the byte is no credit counter; a scaled counter loses
-				-- whole credits only (thndrx2: 12 per credit).
+				-- exactly one credit (thndrx2: 12).
 				local loss = -change(found, before[index])
 				if loss < 0 then
 					excluded[where(found)] = true
 				end
-				local whole = not found.unit or before[index].byte - found.region.peek(found.offset) == loss * found.unit
+				local whole = not found.unit or loss == 1 and before[index].byte - found.region.peek(found.offset) == found.unit
 				loss = loss <= Search.MAX_STEP and whole and not excluded[where(found)] and loss or 0
 				if loss > 0 and (cost == nil or loss < cost) then
 					cost, paid = loss, {}
