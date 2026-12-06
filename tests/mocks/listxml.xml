@@ -2,6 +2,7 @@
 <mame build="0.999 (mock)">
 	<machine name="ok" sourcefile="mock/ok.cpp">
 		<description>Runs and reports</description>
+		<year>1985</year>
 		<biosset name="bios1" description="First"/>
 		<biosset name="bios2" description="Second" default="yes"/>
 		<input players="2" coins="2"><control type="joy"/></input>
@@ -25,5 +26,6 @@
 	<machine name="console" sourcefile="mock/other.cpp"><input players="2"/></machine>
 	<machine name="broken" sourcefile="mock/other.cpp"><input players="1" coins="1"/><driver status="preliminary" emulation="preliminary" savestate="unsupported"/></machine>
 	<machine name="poker" sourcefile="mock/other.cpp"><input players="1" coins="1"><control type="gambling"/></input></machine>
+	<machine name="oldie" sourcefile="mock/other.cpp"><year>197?</year><input players="1" coins="1"/></machine>
 	<machine name="mahjong" sourcefile="mock/other.cpp"><input players="1" coins="1"><control type="mahjong"/><control type="hanafuda"/></input></machine>
 </mame>

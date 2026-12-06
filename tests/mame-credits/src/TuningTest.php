@@ -18,8 +18,8 @@ final class TuningTest extends TestCase {
 
 	public function testLimitsAndLuaSettings(): void {
 		$tuning = $this->tuning("x/slow.cpp seconds=900 timeout=1800 boot=300 quiet_boot=30\n");
-		$slow   = new Machine('slow', 'x/slow.cpp', '', '', '', 'good', 2, 2, false, false, false, true, []);
-		$other  = new Machine('other', 'x/fast.cpp', '', '', '', 'good', 2, 2, false, false, false, true, []);
+		$slow   = new Machine('slow', 'x/slow.cpp', '', '', '', 'good', 2, 2, false, false, false, true, [], '1985');
+		$other  = new Machine('other', 'x/fast.cpp', '', '', '', 'good', 2, 2, false, false, false, true, [], '1985');
 		$this->assertSame([900, 1800], $tuning->limits($slow, 300, 600));
 		$this->assertSame([300, 600], $tuning->limits($other, 300, 600));
 		$this->assertSame('boot=300,quiet_boot=30', $tuning->lua($slow));
@@ -28,8 +28,8 @@ final class TuningTest extends TestCase {
 
 	public function testDrcOffAddsNodrc(): void {
 		$tuning = $this->tuning("x/slow.cpp drc=0\n");
-		$slow   = new Machine('slow', 'x/slow.cpp', '', '', '', 'good', 2, 2, false, false, false, true, []);
-		$other  = new Machine('other', 'x/fast.cpp', '', '', '', 'good', 2, 2, false, false, false, true, []);
+		$slow   = new Machine('slow', 'x/slow.cpp', '', '', '', 'good', 2, 2, false, false, false, true, [], '1985');
+		$other  = new Machine('other', 'x/fast.cpp', '', '', '', 'good', 2, 2, false, false, false, true, [], '1985');
 		$this->assertSame(['-nodrc'], $tuning->arguments($slow));
 		$this->assertSame([], $tuning->arguments($other));
 	}

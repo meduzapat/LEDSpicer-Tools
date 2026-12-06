@@ -17,7 +17,7 @@ final class OverridesTest extends TestCase {
 	}
 
 	private static function machine(string $name, string $cloneof = ''): Machine {
-		return new Machine($name, 'x/drv.cpp', $cloneof, $cloneof, '', 'good', 2, 2, false, false, false, true, []);
+		return new Machine($name, 'x/drv.cpp', $cloneof, $cloneof, '', 'good', 2, 2, false, false, false, true, [], '1985');
 	}
 
 	private static function row(string $set, string $status, string $reason, string $address = ''): array {
