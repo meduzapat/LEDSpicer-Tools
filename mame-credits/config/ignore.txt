@@ -19,3 +19,60 @@ ng_mv2f   test_board
 ng_mv4f   test_board
 jockeygp  gambling
 vliner    gambling
+
+# Fruit, medal, pachinko and gambling machines -listxml does not label as gambling.
+bfm/bfm_sc2.cpp        fruit_machine
+jpm/guab.cpp           fruit_machine
+konami/konmedal.cpp    medal
+konami/konmedal68k.cpp medal
+seta/jclub2.cpp        gambling
+playmark/sderby.cpp    gambling
+stern/supdrapo.cpp     video_poker
+tatsumi/kingdrby.cpp   gambling
+adp/adp.cpp            gambling
+misc/usgames.cpp       gambling
+misc/vroulet.cpp       gambling
+misc/roul.cpp          gambling
+misc/pokerout.cpp      video_poker
+misc/pachifev.cpp      pachinko
+misc/meyc8080.cpp      gambling
+misc/dynadice.cpp      gambling
+misc/smsmcorp.cpp      video_poker
+gametron/gatron.cpp    gambling
+misc/gei.cpp           gambling
+xtheball  gambling
+tdpgal    video_poker
+bwcasino  gambling
+sucasino  gambling
+jockeyc   gambling
+setaroul  gambling
+cluckypo  video_poker
+cocean1a  medal
+sxyreact  pachinko
+sxyreac2  pachinko
+pkgnsh    pachinko
+pkgnshdx  pachinko
+lottofun  gambling
+lottof2   gambling
+statusbj  gambling
+msbingo   gambling
+unkpacg   gambling
+
+# The first coin starts the game and later coins are lost.
+bbonk     coin_start
+blasto    coin_start
+grchamp   coin_start
+hustle    coin_start
+triplhnt  coin_start
+tgtpanic  coin_start
+
+# Test boards, 1970s oddities, free play only and sets that cannot be played.
+kontest   test_board
+cothello  old
+lazercmd  old
+poolshrk  old
+invmulti  free_play
+biofreak  free_play
+piratesh  broken
+slither   broken
+slrasslt  broken
