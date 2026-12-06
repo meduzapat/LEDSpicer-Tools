@@ -66,8 +66,11 @@ hustle    coin_start
 triplhnt  coin_start
 tgtpanic  coin_start
 
-# Test boards, free play only and sets that cannot be played.
+# Test boards, 1970s oddities, free play only and sets that cannot be played.
 kontest   test_board
+cothello  old
+lazercmd  old
+poolshrk  old
 invmulti  free_play
 biofreak  free_play
 piratesh  broken
@@ -75,7 +78,7 @@ slither   broken
 slrasslt  broken
 
 # Uncommon start or coin handling: coin-start, coin-for-time, multigames, trivia on other coin inputs,
-# player count selection, bootlegs and prototypes.
+# 1970s hardware, player count selection, bootlegs and prototypes.
 misc/statriv2.cpp  trivia
 # Touchmaster by set too: 0.289 runs them although tmaster.cpp is ignored above.
 tm        touchscreen
@@ -90,7 +93,32 @@ subs      coin_time
 wmg       multigame
 videight  multigame
 turbosub  uncommon
+m79amb    old
+ultratnk  old
 cocoloco  uncommon
 grudge    prototype
 pesadelo  bootleg
 
+# 1971-1977 sets that fail: discrete logic, timed plays and other early setups (year from -listxml).
+280zzzap  old
+barricad  old
+blockade  old
+breakout  old
+copsnrob  old
+depthch   old
+dominos4  old
+flyball   old
+gmissile  old
+mirco21   old
+maze      old
+mineswpr  old
+pong      old
+pongd     old
+rebound   old
+robotbwl  old
+spacewar  old
+sprint2   old
+sprint2a  old
+sprint8   old
+tank8     old
+tornbase  old

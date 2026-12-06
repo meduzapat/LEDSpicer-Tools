@@ -24,7 +24,6 @@ final class MachineTest extends TestCase {
 		$this->assertSame('bios2', $machine->bios);
 		$this->assertSame('imperfect', $machine->driverStatus);
 		$this->assertSame(2, $machine->coins);
-		$this->assertSame('1985', $machine->year);
 		$this->assertSame('ok', self::machine('okclone')->cloneof);
 	}
 
@@ -38,7 +37,6 @@ final class MachineTest extends TestCase {
 			['broken', 'preliminary'],
 			['poker', 'gambling'],
 			['mahjong', 'mahjong'],
-			['oldie', 'old'],
 		];
 	}
 

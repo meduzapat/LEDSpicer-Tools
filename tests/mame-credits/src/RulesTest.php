@@ -18,7 +18,7 @@ final class RulesTest extends TestCase {
 	}
 
 	private static function machine(string $name, string $cloneof, string $sourcefile): Machine {
-		return new Machine($name, $sourcefile, $cloneof, $cloneof, '', 'good', 2, 2, false, false, false, true, [], '1985');
+		return new Machine($name, $sourcefile, $cloneof, $cloneof, '', 'good', 2, 2, false, false, false, true, []);
 	}
 
 	public function testMostSpecificWinsPerValue(): void {

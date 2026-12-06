@@ -12,7 +12,7 @@ final class Machine {
 	/// Serialized field order in the index cache.
 	public const FIELDS = [
 		'name', 'sourcefile', 'cloneof', 'romof', 'bios', 'driver_status',
-		'players', 'coins', 'isbios', 'isdevice', 'ismechanical', 'runnable', 'controls', 'year',
+		'players', 'coins', 'isbios', 'isdevice', 'ismechanical', 'runnable', 'controls',
 	];
 
 	/// MAME driver statuses, best first.
@@ -41,8 +41,6 @@ final class Machine {
 		public readonly bool $isRunnable,
 		/** @var string[] -listxml control types */
 		public readonly array $controls,
-		/// -listxml year, may hold "?" ("197?", "19??").
-		public readonly string $year,
 	) {}
 
 	/**
@@ -56,8 +54,6 @@ final class Machine {
 			$this->isMechanical => 'mechanical',
 			!$this->isRunnable  => 'not_runnable',
 			$this->coins === 0  => 'no_coins',
-			// 1970s and older games start and take coins in their own ways (discrete logic, timed plays).
-			preg_match('/^19[0-7]/', $this->year) === 1 => 'old',
 			array_search($this->driverStatus, self::STATUSES, true) > array_search($status, self::STATUSES, true)
 				=> $this->driverStatus,
 			default             => $this->skippedControl(),
@@ -79,7 +75,6 @@ final class Machine {
 		$bios   = '';
 		$driver = '';
 		$input  = null;
-		$year   = '';
 		foreach ($node->childNodes as $child) {
 			if (!$child instanceof \DOMElement)
 				continue;
@@ -87,7 +82,6 @@ final class Machine {
 				'biosset' => $bios = $child->getAttribute('default') === 'yes' ? $child->getAttribute('name') : $bios,
 				'driver'  => $driver = $child->getAttribute('status'),
 				'input'   => $input = $child,
-				'year'    => $year = $child->textContent,
 				default   => null,
 			};
 		}
@@ -108,7 +102,6 @@ final class Machine {
 				fn(\DOMElement $control): string => $control->getAttribute('type'),
 				iterator_to_array($input->getElementsByTagName('control'))
 			))) : [],
-			$year,
 		);
 	}
 
@@ -121,7 +114,6 @@ final class Machine {
 			(int) $row[6], (int) $row[7],
 			$row[8] === '1', $row[9] === '1', $row[10] === '1', $row[11] === '1',
 			$row[12] === '' ? [] : explode(',', $row[12]),
-			$row[13],
 		);
 	}
 
@@ -134,7 +126,7 @@ final class Machine {
 			(string) $this->players, (string) $this->coins,
 			(string) (int) $this->isBios, (string) (int) $this->isDevice,
 			(string) (int) $this->isMechanical, (string) (int) $this->isRunnable,
-			implode(',', $this->controls), $this->year,
+			implode(',', $this->controls),
 		];
 	}
 }
