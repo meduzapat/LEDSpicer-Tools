@@ -343,7 +343,7 @@ local function counter(list, candidate, state)
 	local region   = list[index]
 	local found    = {
 		candidate = candidate, state = state, region = region, offset = offset, address = region.first + offset - 1, size = 1,
-		encoding = Search.encodingName(state.encoding),
+		encoding = state.unit and "bin/" .. state.unit or Search.encodingName(state.encoding), unit = state.unit,
 		credits = state.credits, spacing = state.spacing,
 		autoStart = state.autoStart, limit = state.limit,
 	}
@@ -367,10 +367,13 @@ local function value(found)
 	return found.tens and found.region.peek(found.tens) * 10 + ones or ones
 end
 
--- Most plausible first: fewest credits per coin pattern (coinage defaults to 1 coin, 1 credit),
--- then the region rank, then the lowest address.
+-- Most plausible first: plain before scaled, fewest credits per coin pattern (coinage defaults to 1 coin,
+-- 1 credit), then the region rank, then the lowest address.
 local function sort(counters)
 	table.sort(counters, function(a, b)
+		if (a.unit == nil) ~= (b.unit == nil) then
+			return a.unit == nil
+		end
 		if a.credits ~= b.credits then
 			return a.credits < b.credits
 		end
@@ -618,12 +621,14 @@ local function start(counters, inputs, excluded)
 			local paid, cost = {}, nil
 			for index, found in ipairs(counters) do
 				changed = changed or value(found) ~= before[index].credits
-				-- More than MAX_STEP credits gone is no start, the byte is no credit counter.
+				-- More than MAX_STEP credits gone is no start, the byte is no credit counter; a scaled counter loses
+				-- whole credits only (thndrx2: 12 per credit).
 				local loss = -change(found, before[index])
 				if loss < 0 then
 					excluded[where(found)] = true
 				end
-				loss = loss <= Search.MAX_STEP and not excluded[where(found)] and loss or 0
+				local whole = not found.unit or before[index].byte - found.region.peek(found.offset) == loss * found.unit
+				loss = loss <= Search.MAX_STEP and whole and not excluded[where(found)] and loss or 0
 				if loss > 0 and (cost == nil or loss < cost) then
 					cost, paid = loss, {}
 				end

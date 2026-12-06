@@ -37,7 +37,7 @@ Coin slots are shared or per player (`credits1=`/`credits2=`), and continues may
   A word addressed space (`space.shift == -1`, Cinematronics) reports byte addresses, low byte first:
   `read_u16(address >> 1)`, low byte when `address` is even, high byte when odd.
 - **Encodings:** `bin`, `bcd`, `any` (never seen above 9: read as binary), `digits` / `digits_le`
-  (one decimal digit per byte, size 2).
+  (one decimal digit per byte, size 2), `bin/N` (binary in N parts per credit: credits = value // N, thndrx2 `bin/12`).
 - **Per player:** `credits1=`/`credits2=` when each player has a counter (TMNT); coinage can differ per
   slot (`coinage=1/1|1/2`, Neo Geo MVS).
 - **Launch message DIPs:** read the switches in `dips=` live and report their setting names (free play,

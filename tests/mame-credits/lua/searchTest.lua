@@ -90,6 +90,16 @@ test("two credits per coin", function()
 	assert(only(feed(Search.new(), {0, 2, 4, 6})).credits == 2)
 end)
 
+test("binary steps above MAX_STEP are a scaled counter, one credit per coin", function()
+	local state = only(feed(Search.new(), {0, 12, 24, 36}))
+	assert(state.spacing == 1 and state.credits == 1 and state.unit == 12)
+	assert(Search.unit("bin/12") == 12 and Search.unit("bin") == nil and Search.decode(72, "bin/12") == 6)
+end)
+
+test("a scaled step is one coin: longer patterns stay within MAX_STEP", function()
+	assert(#feed(Search.new(), {0, 12, 12, 24, 24, 36}):confirmed(3) == 0)
+end)
+
 test("missed step drops", function()
 	assert(#feed(Search.new(), {0, 1, 2, 2}):confirmed(1) == 0)
 end)

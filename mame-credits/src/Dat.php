@@ -20,7 +20,8 @@ final class Dat {
 		; credits[N]=cpu,space,address,size,encoding  credit counter (N per player when credits are per player)
 		;   space "share": cpu is a memory share tag and address an offset in it (a memory mapper moves it)
 		;   space "ram": cpu is a RAM device tag and address an offset in it (memory a CPU installs at startup)
-		;   encoding: bin, bcd, any (bin or bcd, never seen above 9), digits / digits_le (one decimal digit per byte)
+		;   encoding: bin, bcd, any (bin or bcd, never seen above 9), digits / digits_le (one decimal digit per byte),
+		;             bin/N (binary, N per credit)
 		; family=name        the credits of the @name: entry
 		; start_mode=        input (start input after a credit), coin (the game starts at the price)
 		; credit_buys=extend coins add health or time, no credit is spent at start: startN is the join input

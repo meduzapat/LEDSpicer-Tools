@@ -26,6 +26,10 @@ local CANDIDATES_MAX = 1000000
 local MAX_STEP = 9
 Search.MAX_STEP = MAX_STEP
 
+-- Highest binary step per credit of a scaled counter: games with fractional coinage count credits in
+-- parts (thndrx2 adds 12 per credit); 60 covers every coinage of up to 6 coins or credits.
+local MAX_UNIT = 60
+
 -- Offsets (1 based) where two equally long strings differ, nil when more than `limit` do.
 function Search.diff(a, b, limit)
 	local changed = {}
@@ -58,20 +62,25 @@ function Search.encodingName(encoding)
 	return encoding.bin and encoding.bcd and "any" or encoding.bcd and "bcd" or encoding.digit and "digits" or "bin"
 end
 
+-- The binary step per credit of a scaled encoding ("bin/12"), nil for any other encoding.
+function Search.unit(name)
+	return tonumber(name:match("^bin/(%d+)$"))
+end
+
 -- Credits a byte holds under an encoding name.
 function Search.decode(value, name)
-	return name == "bcd" and Search.bcdDecode(value) or value
+	return name == "bcd" and Search.bcdDecode(value) or value // (Search.unit(name) or 1)
 end
 
-local function step(credits)
-	return credits >= 0 and credits <= MAX_STEP and credits or nil
+local function step(credits, most)
+	return credits >= 0 and credits <= (most or MAX_STEP) and credits or nil
 end
 
--- Credits one coin added per encoding, 0 to MAX_STEP, nil when the encoding cannot explain old -> new
--- (0x09 -> 0x10 is 7 in binary, 1 in BCD). Binary never wraps: a boot RAM test clearing 0xff to 0x00 (crush)
--- is no coin, and as one it rules out BCD for good.
+-- Credits one coin added per encoding, 0 to MAX_STEP (binary: MAX_UNIT, a scaled counter's credit), nil
+-- when the encoding cannot explain old -> new (0x09 -> 0x10 is 7 in binary, 1 in BCD). Binary never wraps:
+-- a boot RAM test clearing 0xff to 0x00 (crush) is no coin, and as one it rules out BCD for good.
 local STEPS = {
-	bin   = function(old, new) return step(new - old) end,
+	bin   = function(old, new) return step(new - old, MAX_UNIT) end,
 	bcd   = function(old, new)
 		return Search.isBcd(old) and Search.isBcd(new) and step(Search.bcdDecode(new) - Search.bcdDecode(old)) or nil
 	end,
@@ -122,7 +131,8 @@ end
 -- The shortest pattern a candidate repeated at least once: sets its coins (`spacing`) and the credits they add,
 -- and keeps the encodings that fit it (0x07 0x08 0x09 0x10: BCD +1 each, binary only as a longer pattern).
 -- A pattern adds 1 to MAX_STEP credits: a byte toggling between two values adds 10 as digits, one restarted
--- after an auto start may not have stepped again yet.
+-- after an auto start may not have stepped again yet. A binary byte adding more each coin is a scaled counter,
+-- one credit per coin in `unit` parts.
 local function coinage(state)
 	for length = 1, MAX_SPACING do
 		local bit = 1 << (length - 1)
@@ -133,11 +143,12 @@ local function coinage(state)
 					for back = 0, length - 1 do
 						credits = credits + added(name, state.history, back)
 					end
-					if credits >= 1 and credits <= MAX_STEP then
+					local scaled = credits > MAX_STEP and length == 1 and name == "bin"
+					if credits >= 1 and (credits <= MAX_STEP or scaled) then
 						for other, lengths in pairs(state.encoding) do
 							state.encoding[other] = lengths & bit ~= 0 and lengths or nil
 						end
-						state.spacing, state.credits = length, credits
+						state.spacing, state.credits, state.unit = length, scaled and 1 or credits, scaled and credits or nil
 						return true
 					end
 				end
@@ -249,7 +260,7 @@ function Search:save()
 	for candidate, state in pairs(self.candidates) do
 		copy[candidate] = {
 			value = state.value, history = state.history, coins = state.coins, still = state.still, changes = state.changes,
-			spacing = state.spacing, credits = state.credits, autoStart = state.autoStart, limit = state.limit,
+			spacing = state.spacing, credits = state.credits, unit = state.unit, autoStart = state.autoStart, limit = state.limit,
 			encoding = {bin = state.encoding.bin, bcd = state.encoding.bcd, digit = state.encoding.digit},
 		}
 	end
