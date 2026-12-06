@@ -14,6 +14,9 @@ case "$1" in
 	nvok)       # a counter once its NVRAM exists; like discover.lua, verify mode finds nothing without a hint
 		if [ -d "$nvram/nvok" ] && [ "$MAMECREDITS_MODE" != verify -o -n "$MAMECREDITS_HINTS" ]; then printf 'status=success\nreason=\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' > "$MAMECREDITS_OUT"
 		else mkdir -p "$nvram/nvok" && printf 'status=found\nreason=no_reaction\n' > "$MAMECREDITS_OUT"; fi ;;
+	seeded)     # its coins stay in NVRAM: a power cycle only works on a fresh copy of its seed
+		if [ -f "$nvram/seeded/coins" ] || [ -z "$MAMECREDITS_POWER_CYCLED" ]; then mkdir -p "$nvram/seeded" && touch "$nvram/seeded/coins" && printf 'status=found\nreason=no_reaction\n' > "$MAMECREDITS_OUT"
+		else printf 'status=success\nreason=\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' > "$MAMECREDITS_OUT"; fi ;;
 	ok|okclone) # a counter at :maincpu program 10, reported under the first hint's method
 		method=${MAMECREDITS_HINTS%%,*}
 		printf 'status=success\nreason=\nmethod=%s\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' "${method:-search}" > "$MAMECREDITS_OUT" ;;

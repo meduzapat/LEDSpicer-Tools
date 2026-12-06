@@ -165,6 +165,9 @@ final class Launcher {
 				unset($running[$index]);
 				// Also when coins went in but no credit was spent: coins during boot may have confused the search.
 				if (!$this->interrupted && !$job->powerCycled && in_array($row['reason'], ['no_reaction', 'no_spend', 'no_start'], true)) {
+					// A seeded set powers up on its seed again: the first run's coins stay in its NVRAM (term2: a
+					// wrong hint's coins left it at its credit limit).
+					$this->seed($job->machine, $job->tempDir);
 					$running[] = $job->powerCycle($this->options->verify);
 					continue;
 				}
@@ -203,10 +206,7 @@ final class Launcher {
 	private function start(Machine $machine, Results $results): Job {
 		$tempDir = "$this->tempRoot/{$machine->name}";
 		mkdir($tempDir, 0700, true);
-		// A seed is the set's NVRAM saved right after its first-boot setup by hand (calibration, settings).
-		$seed = "{$this->options->data}/nvram-defaults/{$machine->name}";
-		if (is_dir($seed))
-			self::copy($seed, "$tempDir/nvram/{$machine->name}");
+		$this->seed($machine, $tempDir);
 		$env     = $this->options->verify
 			? ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name))]
 			: ['MAMECREDITS_HINTS' => $this->hints->for($machine, $results)];
@@ -256,6 +256,20 @@ final class Launcher {
 			file_put_contents($log, $note . file_get_contents($job->logFile()));
 		elseif (is_file($log))
 			unlink($log);
+	}
+
+	/**
+	 * Puts the set's seed in place: its NVRAM saved right after its first-boot setup by hand (calibration,
+	 * settings).
+	 */
+	private function seed(Machine $machine, string $tempDir): void {
+		$seed  = "{$this->options->data}/nvram-defaults/{$machine->name}";
+		$nvram = "$tempDir/nvram/{$machine->name}";
+		if (!is_dir($seed))
+			return;
+		if (is_dir($nvram))
+			self::remove($nvram);
+		self::copy($seed, $nvram);
 	}
 
 	private static function copy(string $from, string $to): void {

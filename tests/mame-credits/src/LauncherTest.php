@@ -43,6 +43,7 @@ final class LauncherTest extends TestCase {
 			'nvok'     => 'success:',
 			'ok'       => 'success:',
 			'okclone'  => 'success:',
+			'seeded'   => 'found:needs_setup',
 		], $this->discover());
 		$this->assertFileExists("$this->temp/results/mame_0999/logs/crash.log");
 	}
@@ -126,6 +127,13 @@ final class LauncherTest extends TestCase {
 		$this->discover('--sets', 'nvok');
 		$this->assertSame('success', $this->column('nvok', 'status'));
 		$this->assertSame('no', $this->column('nvok', 'power_cycle'));
+	}
+
+	public function testPowerCycleStartsFromTheSeedAgain(): void {
+		mkdir("$this->temp/nvram-defaults/seeded", 0755, true);
+		$this->discover('--sets', 'seeded');
+		$this->assertSame('success', $this->column('seeded', 'status'));
+		$this->assertSame('yes', $this->column('seeded', 'power_cycle'));
 	}
 
 	public function testVerifyAcceptsASettledAnyEncoding(): void {
