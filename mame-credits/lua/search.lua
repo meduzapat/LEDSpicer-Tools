@@ -1,7 +1,8 @@
 -- Credit counter search, independent of MAME: works on RAM snapshots.
 -- A snapshot is a list of strings, one per scanned region.
--- A candidate is a byte that stays still while idle and steps a constant number of credits
--- every `spacing` coins: the coinage is `spacing` coins for `step` credits.
+-- A candidate is a byte that stays still while idle and repeats the credits each coin adds every `spacing`
+-- coins: the coinage is `spacing` coins for `credits` credits, also when the coins add unequal steps
+-- (2 coins 3 credits: +1 +2; 3 coins 4 credits: +1 +1 +2).
 -- Encodings: binary, packed BCD, or one decimal digit per byte ("digit", wraps 9 -> 0 into a
 -- neighbouring tens byte).
 
@@ -11,7 +12,7 @@ Search.__index = Search
 -- Bytes compared at once when looking for changes.
 local CHUNK = 64
 
--- Highest coins per step expected; a candidate that does not step again within it is dropped.
+-- Longest coin pattern expected; a candidate that does not step again within it is dropped.
 local MAX_SPACING = 4
 Search.MAX_SPACING = MAX_SPACING
 
@@ -63,21 +64,36 @@ function Search.decode(value, name)
 end
 
 local function step(credits)
-	return credits >= 1 and credits <= MAX_STEP and credits or nil
+	return credits >= 0 and credits <= MAX_STEP and credits or nil
 end
 
--- Credits added by old -> new per encoding, e.g. {bin = 7, bcd = 1} for 0x09 -> 0x10. Binary never wraps:
--- a boot RAM test clearing 0xff to 0x00 (crush) is no coin, and as one it rules out BCD for good.
-local function steps(old, new)
-	return {
-		bin   = step(new - old),
-		bcd   = Search.isBcd(old) and Search.isBcd(new) and step(Search.bcdDecode(new) - Search.bcdDecode(old)) or nil,
-		digit = old <= 9 and new <= 9 and step((new - old) % 10) or nil,
-	}
+-- Credits one coin added per encoding, 0 to MAX_STEP, nil when the encoding cannot explain old -> new
+-- (0x09 -> 0x10 is 7 in binary, 1 in BCD). Binary never wraps: a boot RAM test clearing 0xff to 0x00 (crush)
+-- is no coin, and as one it rules out BCD for good.
+local STEPS = {
+	bin   = function(old, new) return step(new - old) end,
+	bcd   = function(old, new)
+		return Search.isBcd(old) and Search.isBcd(new) and step(Search.bcdDecode(new) - Search.bcdDecode(old)) or nil
+	end,
+	digit = function(old, new) return old <= 9 and new <= 9 and (new - old) % 10 or nil end,
+}
+
+-- Encodings in the order a counter reports them when more than one explains its steps.
+local PREFERRED = {"bcd", "bin", "digit"}
+
+-- A candidate keeps its last bytes, newest lowest, enough for the step MAX_SPACING coins back.
+local HISTORY = (1 << (8 * (MAX_SPACING + 2))) - 1
+
+-- Every pattern length still possible, one bit per length.
+local LENGTHS = (1 << MAX_SPACING) - 1
+
+-- Credits the coin `back` coins before the latest one added, under an encoding.
+local function added(name, history, back)
+	return STEPS[name](history >> (8 * (back + 1)) & 0xff, history >> (8 * back) & 0xff)
 end
 
 function Search.new()
-	return setmetatable({candidates = {}, coins = 0}, Search)
+	return setmetatable({candidates = {}}, Search)
 end
 
 local function key(region, offset)
@@ -103,15 +119,46 @@ local function loses(encoding, old, new)
 	return false
 end
 
+-- The shortest pattern a candidate repeated at least once: sets its coins (`spacing`) and the credits they add,
+-- and keeps the encodings that fit it (0x07 0x08 0x09 0x10: BCD +1 each, binary only as a longer pattern).
+-- A pattern adds 1 to MAX_STEP credits: a byte toggling between two values adds 10 as digits, one restarted
+-- after an auto start may not have stepped again yet.
+local function coinage(state)
+	for length = 1, MAX_SPACING do
+		local bit = 1 << (length - 1)
+		if state.coins >= 2 * length then
+			for _, name in ipairs(PREFERRED) do
+				if (state.encoding[name] or 0) & bit ~= 0 then
+					local credits = 0
+					for back = 0, length - 1 do
+						credits = credits + added(name, state.history, back)
+					end
+					if credits >= 1 and credits <= MAX_STEP then
+						for other, lengths in pairs(state.encoding) do
+							state.encoding[other] = lengths & bit ~= 0 and lengths or nil
+						end
+						state.spacing, state.credits = length, credits
+						return true
+					end
+				end
+			end
+		end
+	end
+	-- After an auto start the history starts over and the coinage found before stands until it repeats.
+	return state.spacing ~= nil and state.coins < 2 * state.spacing
+end
+
 -- Drops candidates that changed without input, except a candidate stepped `changes` times that lost
 -- credits: the game started by itself (a start timer ran out) and the candidate is marked autoStart.
+-- A candidate's `encoding` maps each encoding still possible to the pattern lengths it still fits.
 function Search:idle(before, after, changes)
 	for candidate, state in pairs(self.candidates) do
 		local region, offset = Search.split(candidate)
 		local new = after[region]:byte(offset)
 		if before[region]:byte(offset) ~= new then
-			if state.changes >= changes and loses(state.encoding, state.value, new) then
-				state.value, state.autoStart = new, true
+			if state.changes >= changes and coinage(state) and loses(state.encoding, state.value, new) then
+				-- Its coinage stays; the history starts over at the new value.
+				state.value, state.autoStart, state.history, state.coins = new, true, new, 0
 			else
 				self.candidates[candidate] = nil
 			end
@@ -119,48 +166,59 @@ function Search:idle(before, after, changes)
 	end
 end
 
--- Adds every byte that stepped credits and is not a candidate yet, within the memory bounds.
+-- Adds every byte that stepped credits and is not a candidate yet, within the memory bounds. The seeding step
+-- only starts the history: it may be a boot clear or a reset (term2 drops 4 -> 0 before counting from 0).
 function Search:seed(before, after)
 	local count = self:count()
 	for region = 1, #before do
 		for _, offset in ipairs(Search.diff(before[region], after[region], CHANGED_MAX) or {}) do
 			local candidate = key(region, offset)
-			local encoding  = steps(before[region]:byte(offset), after[region]:byte(offset))
-			if next(encoding) and not self.candidates[candidate] then
+			local old, new  = before[region]:byte(offset), after[region]:byte(offset)
+			local credits   = STEPS.bin(old, new) or STEPS.bcd(old, new) or STEPS.digit(old, new)
+			if credits and credits > 0 and not self.candidates[candidate] then
 				if count == CANDIDATES_MAX then
 					return
 				end
-				self.candidates[candidate] = {value = after[region]:byte(offset), last = self.coins, changes = 1, encoding = encoding}
+				self.candidates[candidate] = {
+					value = new, history = new, coins = 0, still = 0, changes = 1,
+					encoding = {bin = LENGTHS, bcd = LENGTHS, digit = LENGTHS},
+				}
 				count = count + 1
 			end
 		end
 	end
 end
 
--- Applies one coin: advances or drops candidates, then seeds new ones.
+-- Applies one coin: advances or drops candidates, then seeds new ones. A pattern length stays possible while
+-- each coin adds what the coin that many coins before it added.
+-- `coins` counts the coins since seeding, each with its step in `history`.
 function Search:coin(before, after)
-	self.coins = self.coins + 1
 	for candidate, state in pairs(self.candidates) do
 		local region, offset = Search.split(candidate)
-		local new     = after[region]:byte(offset)
-		local elapsed = self.coins - state.last
-		if new == state.value then
-			if elapsed >= (state.spacing or MAX_SPACING) then
-				self.candidates[candidate] = nil
-			end
-		else
-			local encoding = steps(state.value, new)
-			for name, credits in pairs(encoding) do
-				if state.encoding[name] ~= credits then
-					encoding[name] = nil
+		local new = after[region]:byte(offset)
+		state.history = (state.history << 8 | new) & HISTORY
+		state.coins   = state.coins + 1
+		state.still   = new == state.value and state.still + 1 or 0
+		state.changes = new == state.value and state.changes or state.changes + 1
+		for name, lengths in pairs(state.encoding) do
+			local credits = added(name, state.history, 0)
+			for length = 1, MAX_SPACING do
+				if not credits or (state.coins > length and added(name, state.history, length) ~= credits) then
+					lengths = lengths & ~(1 << (length - 1))
 				end
 			end
-			if not next(encoding) or (state.spacing or elapsed) ~= elapsed then
-				self.candidates[candidate] = nil
-			else
-				state.spacing, state.value, state.last, state.encoding = elapsed, new, self.coins, encoding
-				state.changes = state.changes + 1
-			end
+			state.encoding[name] = lengths ~= 0 and lengths or nil
+		end
+		-- A confirmed coinage that no longer fits is a counter that stopped (credit limit) or none at all.
+		local fits = not state.spacing and next(state.encoding) ~= nil
+		for _, lengths in pairs(state.encoding) do
+			fits = fits or lengths & (1 << (state.spacing - 1)) ~= 0
+		end
+		-- A dropped candidate keeps its last value: the credit limit when it stopped by wrapping (term2: 4 -> 0).
+		if state.still == MAX_SPACING or not fits then
+			self.candidates[candidate] = nil
+		else
+			state.value = new
 		end
 	end
 	self:seed(before, after)
@@ -174,11 +232,11 @@ function Search:count()
 	return count
 end
 
--- Candidates that stepped at least `changes` times, as a list of {candidate, state}.
+-- Candidates that stepped at least `changes` times and repeated their pattern, as a list of {candidate, state}.
 function Search:confirmed(changes)
 	local list = {}
 	for candidate, state in pairs(self.candidates) do
-		if state.changes >= changes then
+		if state.changes >= changes and coinage(state) then
 			list[#list + 1] = {candidate = candidate, state = state}
 		end
 	end
@@ -190,16 +248,16 @@ function Search:save()
 	local copy = {}
 	for candidate, state in pairs(self.candidates) do
 		copy[candidate] = {
-			value = state.value, last = state.last, changes = state.changes, spacing = state.spacing, autoStart = state.autoStart,
-			limit = state.limit,
+			value = state.value, history = state.history, coins = state.coins, still = state.still, changes = state.changes,
+			spacing = state.spacing, credits = state.credits, autoStart = state.autoStart, limit = state.limit,
 			encoding = {bin = state.encoding.bin, bcd = state.encoding.bcd, digit = state.encoding.digit},
 		}
 	end
-	return {candidates = copy, coins = self.coins}
+	return {candidates = copy}
 end
 
 function Search:restore(saved)
-	self.candidates, self.coins = saved.candidates, saved.coins
+	self.candidates = saved.candidates
 end
 
 return Search

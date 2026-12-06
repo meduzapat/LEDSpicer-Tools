@@ -43,7 +43,7 @@ end)
 
 test("one credit per coin, BCD told apart at ten", function()
 	local state = only(feed(Search.new(), {0x07, 0x08, 0x09, 0x10, 0x11}))
-	assert(state.spacing == 1 and state.encoding.bcd == 1 and not state.encoding.bin)
+	assert(state.spacing == 1 and state.credits == 1 and state.encoding.bcd and not state.encoding.bin)
 end)
 
 test("one digit per byte wraps at ten", function()
@@ -53,16 +53,41 @@ end)
 
 test("ambiguous encoding below ten", function()
 	local state = only(feed(Search.new(), {0, 1, 2, 3}))
-	assert(state.encoding.bin == 1 and state.encoding.bcd == 1)
+	assert(state.encoding.bin and state.encoding.bcd)
 end)
 
 test("two coins per credit", function()
 	local state = only(feed(Search.new(), {0, 1, 1, 2, 2, 3}))
-	assert(state.spacing == 2)
+	assert(state.spacing == 2 and state.credits == 1)
+end)
+
+test("two coins three credits, unequal steps", function()
+	local state = only(feed(Search.new(), {0, 1, 3, 4, 6, 7}))
+	assert(state.spacing == 2 and state.credits == 3)
+end)
+
+test("three coins four credits confirm once the pattern repeats", function()
+	assert(#feed(Search.new(), {0, 1, 2, 4, 5, 6, 8}):confirmed(3) == 0)
+	local state = only(feed(Search.new(), {0, 1, 2, 4, 5, 6, 8, 9}))
+	assert(state.spacing == 3 and state.credits == 4)
+end)
+
+test("a byte toggling between two values is no counter", function()
+	assert(#feed(Search.new(), {3, 7, 3, 7, 3, 7, 3}):confirmed(3) == 0)
+end)
+
+test("a confirmed counter that stops drops at once", function()
+	local search = feed(Search.new(), {0, 1, 2, 3})
+	only(search)
+	assert(feed(search, {3, 3}):count() == 0)
+end)
+
+test("a pattern that stops drops", function()
+	assert(feed(Search.new(), {0, 1, 3, 4, 6, 7, 7}):count() == 0)
 end)
 
 test("two credits per coin", function()
-	assert(only(feed(Search.new(), {0, 2, 4, 6})).encoding.bin == 2)
+	assert(only(feed(Search.new(), {0, 2, 4, 6})).credits == 2)
 end)
 
 test("missed step drops", function()
@@ -100,7 +125,7 @@ end)
 test("a boot clear from 0xff seeds nothing, BCD survives past 9", function()
 	local search = feed(Search.new(), {0xff, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x10})
 	local state  = only(search)
-	assert(state.encoding.bcd == 1 and not state.encoding.bin, "expected BCD only")
+	assert(state.encoding.bcd and not state.encoding.bin, "expected BCD only")
 end)
 
 test("restore keeps a credit limit", function()

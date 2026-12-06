@@ -344,7 +344,7 @@ local function counter(list, candidate, state)
 	local found    = {
 		candidate = candidate, state = state, region = region, offset = offset, address = region.first + offset - 1, size = 1,
 		encoding = Search.encodingName(state.encoding),
-		credits = state.encoding.bcd or state.encoding.bin or state.encoding.digit, spacing = state.spacing,
+		credits = state.credits, spacing = state.spacing,
 		autoStart = state.autoStart, limit = state.limit,
 	}
 	if found.encoding == "digits" then
@@ -367,7 +367,7 @@ local function value(found)
 	return found.tens and found.region.peek(found.tens) * 10 + ones or ones
 end
 
--- Most plausible first: fewest credits per step (coinage defaults to 1 coin, 1 credit),
+-- Most plausible first: fewest credits per coin pattern (coinage defaults to 1 coin, 1 credit),
 -- then the region rank, then the lowest address.
 local function sort(counters)
 	table.sort(counters, function(a, b)
@@ -453,10 +453,13 @@ local function findCounters(list, coin, excluded)
 				end
 			end
 		end
-		-- The leader stopping is the credit limit for the whole search.
-		-- A dropped leader may be seeded again by the same coin: compare the state, not the key.
-		if search.candidates[leader.candidate] ~= leader.state then
-			saved.candidates[leader.candidate].limit = leader.state.value
+		-- The leader stopping is the credit limit for the whole search; stopped, it keeps what the round settled
+		-- (ninjakd2 shows BCD in a round's last coins). A dropped leader may be seeded again by the same coin:
+		-- compare the state, not the key.
+		local stopped = search.candidates[leader.candidate]
+		if stopped ~= leader.state then
+			local kept = stopped and stopped.limit and stopped or saved.candidates[leader.candidate]
+			kept.limit, saved.candidates[leader.candidate] = leader.state.value, kept
 			search:restore(saved)
 			saturated = true
 		end

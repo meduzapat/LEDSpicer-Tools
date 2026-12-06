@@ -4,7 +4,7 @@ Offline discovery of the data a MAME plugin needs to report coins, credits and g
 For each set it runs MAME headless, inserts coins, presses start inputs and compares RAM, then records:
 
 - Credit counter location (CPU, address space, address), size and encoding (binary, BCD, decimal digits).
-- Coins per credit, shared or per-player credits.
+- Coinage (N coins for M credits, also with unequal steps such as 2 coins for 3 credits), shared or per-player credits.
 - How the game starts: a start input per player and its credit cost, a start timer, or at the price.
 - Free play availability and default, launch DIP switches, suspected coin lockout.
 
