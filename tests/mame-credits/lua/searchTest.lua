@@ -72,6 +72,10 @@ test("three coins four credits confirm once the pattern repeats", function()
 	assert(state.spacing == 3 and state.credits == 4)
 end)
 
+test("pattern steps more than one apart are no coinage", function()
+	assert(#feed(Search.new(), {0, 1, 4, 5, 8, 9, 12}):confirmed(3) == 0)
+end)
+
 test("a byte toggling between two values is no counter", function()
 	assert(#feed(Search.new(), {3, 7, 3, 7, 3, 7, 3}):confirmed(3) == 0)
 end)

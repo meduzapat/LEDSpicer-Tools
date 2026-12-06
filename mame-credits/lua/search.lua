@@ -130,8 +130,9 @@ end
 
 -- The shortest pattern a candidate repeated at least once: sets its coins (`spacing`) and the credits they add,
 -- and keeps the encodings that fit it (0x07 0x08 0x09 0x10: BCD +1 each, binary only as a longer pattern).
--- A pattern adds 1 to MAX_STEP credits: a byte toggling between two values adds 10 as digits, one restarted
--- after an auto start may not have stepped again yet. A binary byte adding more each coin is a scaled counter,
+-- A pattern adds 1 to MAX_STEP credits as evenly as its coins allow, its steps one apart at most (3 coins
+-- 4 credits: +1 +1 +2): a byte toggling between two values adds 10 as digits, tiles step +1 +3 (spinlbrk),
+-- one restarted after an auto start may not have stepped again yet. A binary byte adding more each coin is a scaled counter,
 -- one credit per coin in `unit` parts.
 local function coinage(state)
 	for length = 1, MAX_SPACING do
@@ -139,12 +140,13 @@ local function coinage(state)
 		if state.coins >= 2 * length then
 			for _, name in ipairs(PREFERRED) do
 				if (state.encoding[name] or 0) & bit ~= 0 then
-					local credits = 0
+					local credits, low, high = 0, math.huge, 0
 					for back = 0, length - 1 do
-						credits = credits + added(name, state.history, back)
+						local step = added(name, state.history, back)
+						credits, low, high = credits + step, math.min(low, step), math.max(high, step)
 					end
 					local scaled = credits > MAX_STEP and length == 1 and name == "bin"
-					if credits >= 1 and (credits <= MAX_STEP or scaled) then
+					if credits >= 1 and (credits <= MAX_STEP or scaled) and high - low <= 1 then
 						for other, lengths in pairs(state.encoding) do
 							state.encoding[other] = lengths & bit ~= 0 and lengths or nil
 						end
