@@ -99,7 +99,8 @@ cocoloco  uncommon
 grudge    prototype
 pesadelo  bootleg
 
-# 1971-1977 sets that fail: discrete logic, timed plays and other early setups (year from -listxml).
+# 1970s sets that fail: discrete logic, timed plays and other early setups (year from -listxml);
+# the 1970s sets that work stay.
 280zzzap  old
 barricad  old
 blockade  old
@@ -122,3 +123,28 @@ sprint2a  old
 sprint8   old
 tank8     old
 tornbase  old
+abaseb    old
+acombat3  old
+acombat4  old
+strfight  old
+atarifb1  old
+atarifb4  old
+blueshrk  old
+bsktball  old
+cane      old
+clowns    old
+fireone   old
+frogs     old
+headon1   old
+headonmz  old
+headons   old
+hocrash   old
+supcrash  old
+llander   old
+micon2    old
+smiconk   old
+spacwalk  old
+sspeedr   old
+starfirea old
+warrior   old
+wolfpack  old
