@@ -80,8 +80,14 @@ slrasslt  broken
 # Uncommon start or coin handling: coin-start, coin-for-time, multigames, trivia on other coin inputs,
 # 1970s hardware, player count selection, bootlegs and prototypes.
 misc/statriv2.cpp  trivia
+# Touchmaster by set too: 0.289 runs them although tmaster.cpp is ignored above.
+tm        touchscreen
+tm2k      touchscreen
 tm3k      touchscreen
+tm4k      touchscreen
 tm5k      touchscreen
+tm7k      touchscreen
+tm8k      touchscreen
 topgunnr  coin_start
 subs      coin_time
 wmg       multigame
