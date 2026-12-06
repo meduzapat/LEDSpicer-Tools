@@ -98,3 +98,27 @@ ultratnk  old
 cocoloco  uncommon
 grudge    prototype
 pesadelo  bootleg
+
+# 1971-1977 sets that fail: discrete logic, timed plays and other early setups (year from -listxml).
+280zzzap  old
+barricad  old
+blockade  old
+breakout  old
+copsnrob  old
+depthch   old
+dominos4  old
+flyball   old
+gmissile  old
+mirco21   old
+maze      old
+mineswpr  old
+pong      old
+pongd     old
+rebound   old
+robotbwl  old
+spacewar  old
+sprint2   old
+sprint2a  old
+sprint8   old
+tank8     old
+tornbase  old
