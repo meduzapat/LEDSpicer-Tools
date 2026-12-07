@@ -301,11 +301,12 @@ local function regions()
 		elseif not hasSpaces(device) then
 			-- Byte arrays a device keeps outside every address space, read through its save state items:
 			-- Konami tilemap chips hold rackemup's and suratk's credits, reached by the CPU through handlers.
+			-- Items named after a tag are memory shares, read above.
 			for name, index in pairs(device.items) do
 				local item = emu.item(index)
-				if item.size == 1 and item.count <= ITEM_MAX then
+				if item.size == 1 and item.count <= ITEM_MAX and not name:find(":", 1, true) then
 					list[#list + 1] = {
-						cpu = tag, space = "item:" .. name, first = 0, last = item.count - 1, rank = 3,
+						cpu = tag, space = "item:" .. name, first = 0, last = item.count - 1, rank = 3, item = true,
 						read = function() return item:read_block(0, item.count) end,
 						peek = function(offset) return item:read(offset - 1) end,
 					}
@@ -390,7 +391,9 @@ local function counter(list, candidate, state)
 		autoStart = state.autoStart, limit = state.limit,
 	}
 	if found.encoding == "digits" then
-		found.tens = isDigit(region.peek(offset - 1)) and offset - 1 or isDigit(region.peek(offset + 1)) and offset + 1
+		local size = region.last - region.first + 1
+		found.tens = offset > 1 and isDigit(region.peek(offset - 1)) and offset - 1
+			or offset < size and isDigit(region.peek(offset + 1)) and offset + 1
 		if not found.tens then
 			return nil
 		end
@@ -452,15 +455,18 @@ local function findCounters(list, coin, excluded)
 		before = after
 	end
 
+	-- Device byte arrays only when no address space holds a counter: their timers and sound registers step
+	-- like credits too, and took over sets the address spaces solved (rimrockn, gt99).
 	local function found()
-		local counters = {}
+		local counters, items = {}, {}
 		for _, entry in ipairs(search:confirmed(CONFIRM_CHANGES)) do
 			local found = counter(list, entry.candidate, entry.state)
 			if found and not excluded[where(found)] then
-				counters[#counters + 1] = found
+				local kept = found.region.item and items or counters
+				kept[#kept + 1] = found
 			end
 		end
-		return sort(counters)
+		return sort(#counters > 0 and counters or items)
 	end
 
 	-- The long idle may still drop what a coin confirmed: a slow timer.
