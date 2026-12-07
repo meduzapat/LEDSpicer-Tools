@@ -84,6 +84,9 @@ mausuke@0.289    broken
 # Uncommon start or coin handling: coin-start, coin-for-time, multigames, trivia on other coin inputs,
 # 1970s hardware, player count selection, bootlegs, prototypes and odd counters (relief: half credits, +3 then +4;
 # kchamp: first credit taken at coin-in; todruaga, digdug2: credits inside the Namco I/O chip, no state).
+# relief: 2 credits to play, 1 to continue, continues on its own (no countdown).
+# todruaga, digdug2 are doable with extra work: MAME's namcoio (56xx/58xx) registering its state as save
+# items would let the item search find the credits.
 misc/statriv2.cpp  trivia
 # Touchmaster by set too: 0.289 runs them although tmaster.cpp is ignored above.
 tm        touchscreen
