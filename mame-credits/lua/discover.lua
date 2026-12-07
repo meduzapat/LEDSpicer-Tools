@@ -150,12 +150,14 @@ local function dipReferences(freePlay)
 	return table.concat(list, ",")
 end
 
--- Inputs that may start a game for a player: its start input, then its buttons in order.
+-- Inputs that may start a game for a player: its start input, its buttons in order, then its pedal
+-- (roadblst: "press pedal to start").
 local function startInputs(player)
 	local inputs = {field("START" .. player)}
 	for number = 1, MAX_BUTTONS do
 		inputs[#inputs + 1] = field("P" .. player .. "_BUTTON" .. number)
 	end
+	inputs[#inputs + 1] = field("P" .. player .. "_PEDAL")
 	return inputs
 end
 
@@ -199,12 +201,22 @@ local SHARE_MAX = 0x100000
 -- with hundreds of megabytes reached 9 GB. Counters live in small work RAM, not in PC-class main memory.
 local REGION_MAX = 0x4000000
 
+-- The main CPU: the first CPU of the device tree, whatever its tag (draco's is :cdp1802, racedriv's
+-- :mainpcb:maincpu).
+local function mainCpu()
+	for tag, device in pairs(machine.devices) do
+		if device.state and device.spaces["program"] then
+			return tag
+		end
+	end
+end
+
 -- Readable RAM of every address space, each share once; shares no space maps are read directly.
 -- A map names shares relative to the device owning the map, so shares match by their last tag part.
 -- A memory mapper (System 16B/18: Sega 315-5195) moves shares at runtime: a mapped share is read through
 -- the space while a sample of it matches the share, through the share once it does not.
 local function regions()
-	local shares, banks, used, list = {}, {}, {}, {}
+	local shares, banks, used, list, main = {}, {}, {}, {}, mainCpu()
 	for tag, share in pairs(machine.memory.shares) do
 		shares[tag:match("[^:]+$")] = {tag = tag, share = share}
 	end
@@ -224,7 +236,7 @@ local function regions()
 					local first, last = entry.address_start, entry.address_end
 					local region = {
 						cpu = tag, space = name, first = first, last = last,
-						rank = (tag == ":maincpu" and 0 or 2) + (entry.write.handlertype == "ram" and 0 or 1),
+						rank = (tag == main and 0 or 2) + (entry.write.handlertype == "ram" and 0 or 1),
 						read = function() return space:read_range(first, last, 8) end,
 						peek = function(offset) return space:read_u8(first + offset - 1) end,
 					}
@@ -269,7 +281,7 @@ local function regions()
 			local block = emu.item(device.items["0/m_pointer"])
 			if size <= REGION_MAX then
 				list[#list + 1] = {
-					cpu = tag, space = "ram", first = 0, last = size - 1, rank = tag:find("^:maincpu:") and 0 or 2,
+					cpu = tag, space = "ram", first = 0, last = size - 1, rank = tag:sub(1, #main + 1) == main .. ":" and 0 or 2,
 					read = function() return block:read_block(0, size) end,
 					peek = function(offset) return block:read(offset - 1) end,
 				}
@@ -320,8 +332,9 @@ local function wait(seconds)
 	end
 end
 
+-- An analog input (pedal) is pressed fully: 1 barely moves it.
 local function press(switch, seconds)
-	switch:set_value(1)
+	switch:set_value(switch.is_analog and switch.mask or 1)
 	wait(seconds)
 	switch:set_value(0)
 end
