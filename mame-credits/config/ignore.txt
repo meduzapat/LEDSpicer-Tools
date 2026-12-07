@@ -78,7 +78,7 @@ slither   broken
 slrasslt  broken
 
 # Uncommon start or coin handling: coin-start, coin-for-time, multigames, trivia on other coin inputs,
-# 1970s hardware, player count selection, bootlegs and prototypes.
+# 1970s hardware, player count selection, bootlegs, prototypes and odd counters (relief: half credits, +3 then +4).
 misc/statriv2.cpp  trivia
 # Touchmaster by set too: 0.289 runs them although tmaster.cpp is ignored above.
 tm        touchscreen
@@ -98,6 +98,7 @@ ultratnk  old
 cocoloco  uncommon
 grudge    prototype
 pesadelo  bootleg
+relief    uncommon
 
 # 1970s sets that fail: discrete logic, timed plays and other early setups (year from -listxml);
 # the 1970s sets that work stay.
