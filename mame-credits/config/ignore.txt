@@ -76,9 +76,10 @@ biofreak  free_play
 piratesh  broken
 slither   broken
 slrasslt  broken
-# MAME 0.289 segfaults on start (0.264 runs them).
+# MAME 0.289 crashes them (0.264 runs them): cninjabl2, stoneage on start, mausuke in the run.
 cninjabl2@0.289  broken
 stoneage@0.289   broken
+mausuke@0.289    broken
 
 # Uncommon start or coin handling: coin-start, coin-for-time, multigames, trivia on other coin inputs,
 # 1970s hardware, player count selection, bootlegs, prototypes and odd counters (relief: half credits, +3 then +4).

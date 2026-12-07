@@ -22,4 +22,4 @@ sega/segas18.cpp     quiet_boot=30
 # A soft reset (F3) once the game runs crashes the recompiled cores (segfault, heap corruption);
 # the interpreters reset fine and use the same RAM.
 konami/zr107.cpp@0.264 drc=0
-mausuke              drc=0
+mausuke@0.264        drc=0
