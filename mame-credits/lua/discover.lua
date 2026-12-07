@@ -197,6 +197,10 @@ local SAMPLE = 64
 -- 32 MB one) would stall every snapshot and hold no credit counter. Mapped ones are still read through the space.
 local SHARE_MAX = 0x100000
 
+-- Largest device byte array searched: chip RAM holding credits is small (suratk's K052109: 24 KB); bigger
+-- items are flash and ROM copies (rdft: 2 MB of sound flash) that ran a full run out of memory.
+local ITEM_MAX = 0x10000
+
 -- Largest RAM range scanned: every snapshot copies it, several are held at once, and one run on a board
 -- with hundreds of megabytes reached 9 GB. Counters live in small work RAM, not in PC-class main memory.
 local REGION_MAX = 0x4000000
@@ -299,7 +303,7 @@ local function regions()
 			-- Konami tilemap chips hold rackemup's and suratk's credits, reached by the CPU through handlers.
 			for name, index in pairs(device.items) do
 				local item = emu.item(index)
-				if item.size == 1 and item.count <= SHARE_MAX then
+				if item.size == 1 and item.count <= ITEM_MAX then
 					list[#list + 1] = {
 						cpu = tag, space = "item:" .. name, first = 0, last = item.count - 1, rank = 3,
 						read = function() return item:read_block(0, item.count) end,
