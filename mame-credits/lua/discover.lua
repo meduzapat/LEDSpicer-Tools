@@ -211,7 +211,15 @@ local function mainCpu()
 	end
 end
 
--- Readable RAM of every address space, each share once; shares no space maps are read directly.
+local function hasSpaces(device)
+	for _ in pairs(device.spaces) do
+		return true
+	end
+	return false
+end
+
+-- Readable RAM of every address space, each share once; shares no space maps are read directly, and so
+-- are byte arrays of devices without an address space (save state items).
 -- A map names shares relative to the device owning the map, so shares match by their last tag part.
 -- A memory mapper (System 16B/18: Sega 315-5195) moves shares at runtime: a mapped share is read through
 -- the space while a sample of it matches the share, through the share once it does not.
@@ -285,6 +293,19 @@ local function regions()
 					read = function() return block:read_block(0, size) end,
 					peek = function(offset) return block:read(offset - 1) end,
 				}
+			end
+		elseif not hasSpaces(device) then
+			-- Byte arrays a device keeps outside every address space, read through its save state items:
+			-- Konami tilemap chips hold rackemup's and suratk's credits, reached by the CPU through handlers.
+			for name, index in pairs(device.items) do
+				local item = emu.item(index)
+				if item.size == 1 and item.count <= SHARE_MAX then
+					list[#list + 1] = {
+						cpu = tag, space = "item:" .. name, first = 0, last = item.count - 1, rank = 3,
+						read = function() return item:read_block(0, item.count) end,
+						peek = function(offset) return item:read(offset - 1) end,
+					}
+				end
 			end
 		end
 	end

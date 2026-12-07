@@ -34,6 +34,8 @@ Coin slots are shared or per player (`credits1=`/`credits2=`), and continues may
   (`manager.machine.memory.shares[tag]:read_u8(offset)`); a memory mapper moves those at runtime.
   `space=ram` means `cpu` is a RAM device tag (main RAM a CPU installs at startup, PlayStation based
   boards) and `address` an offset: `emu.item(manager.machine.devices[tag].items["0/m_pointer"]):read(offset)`.
+  `space=item:<name>` means `cpu` is a device tag and `address` an index in its save state item `<name>`
+  (chip RAM no CPU maps as RAM: rackemup's K007342): `emu.item(manager.machine.devices[tag].items[name]):read(address)`.
   A word addressed space (`space.shift == -1`, Cinematronics) reports byte addresses, low byte first:
   `read_u16(address >> 1)`, low byte when `address` is even, high byte when odd.
 - **Encodings:** `bin`, `bcd`, `any` (never seen above 9: read as binary), `digits` / `digits_le`
