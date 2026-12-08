@@ -809,6 +809,10 @@ local function startSecond(run, result, chosen, coin2)
 		result.coins_per_credit = result.coins_per_credit .. "|" .. chosen.spacing .. "/" .. added
 	elseif added then
 		second, coin = findCounters(run.list, coin2, run.excluded)[1], coin2
+		-- Player 1's counter again: COIN2 credits it too, slower than adds() waits (800fath).
+		if second and where(second) == where(chosen) then
+			second = chosen
+		end
 	end
 	local inputs  = startInputs(2)
 	local started = nil
