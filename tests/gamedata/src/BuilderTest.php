@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LEDSpicerTools\GameData;
+
+use LEDSpicerTools\Common\Rules;
+use LEDSpicerTools\Tests\TempDirectory;
+use PHPUnit\Framework\TestCase;
+
+final class BuilderTest extends TestCase {
+
+	use TempDirectory;
+
+	private const MOCKS = __DIR__ . '/../../mocks/gamedata';
+
+	private function build(string $overrides = ''): Builder {
+		file_put_contents("$this->temp/ignore.txt", "fruity strength_tester\n");
+		file_put_contents("$this->temp/overrides.txt", $overrides);
+		return new Builder(
+			new ListXml(self::MOCKS . '/listxml.xml'),
+			new Filter(new Catver(self::MOCKS . '/catver.ini'), new Rules("$this->temp/ignore.txt", false, '0.264'), ['Slot Machine']),
+			new Rules("$this->temp/overrides.txt", true, '0.264')
+		);
+	}
+
+	public function testWritesTheFixtureAsSpecified(): void {
+		$lines = $this->build()->lines;
+		$this->assertSame([
+			'<GD v="2" mame="0.264"/>',
+			'<L id="1"><C t="joy" w="4"/></L>',
+			'<L id="2"><C t="joy" w="8"/></L>',
+			'<L id="3"><C t="dial"/></L>',
+			'<L id="4"><C t="joy" w="8"/><C t="joy" w="8"/></L>',
+			'<L id="5"><C t="only_buttons"/></L>',
+			'<L id="6"><C t="joy" w="2"/><C t="joy" w="vertical2"/><C t="joy" w="vertical2"/></L>',
+			'<L id="7"><C t="joy" w="analog"/><C t="joy" w="8"/><C t="dial"/><C t="joy"/></L>',
+			'<M n="1942" ps="2" cs="2" c="2,2" b="2"/>',
+			'<M n="alphie" ps="1" c="6" b="1"/>',
+			'<M n="mixed" ps="1" cs="1" c="7" b="4"/>',
+			'<M n="orphan" ps="1" cs="1" c="2" b="1"/>',
+			'<M n="pacland" ps="2" cs="2" c="5,5" b="3"/>',
+			'<M n="puckman" ps="2" cs="2" c="1,1"/>',
+			'<K n="pacman"/>',
+			'<K n="puckmanb" cs="1"/>',
+			'<M n="robotron" ps="2" cs="3" c="4,4"/>',
+			'<M n="sfx" ps="3" cs="1" c="2,,3" b="6,0,2"/>',
+			'<K n="sfxc" cs="0" b="0"/>',
+		], $lines);
+		$this->assertSame([], Check::errors($lines));
+	}
+
+	public function testReportsExclusionsAndReviews(): void {
+		$this->assertSame([
+			['mixed', 'unknown_control', 'warpdrive'],
+			['mixed', 'buttons_differ', 'P1:2,4,2'],
+			['abios', 'bios', ''],
+			['adevice', 'device', ''],
+			['mech', 'mechanical', ''],
+			['noplay', 'no_players', ''],
+			['poker', 'control', 'gambling'],
+			['silent', 'no_input', ''],
+			['slots', 'category', 'Slot Machine / Video Slot'],
+			['unlisted', 'no_category', ''],
+			['fruity', 'ignored', 'strength_tester'],
+		], $this->build()->report);
+	}
+
+	public function testOverridesGoOverListXmlAndReachClones(): void {
+		$lines = $this->build("puckman c=joy:8,joy:8 b=1\nunlisted arcade=yes\nslots arcade=yes ps=2\n")->lines;
+		$this->assertContains('<M n="puckman" ps="2" cs="2" c="1,1" b="1"/>', $lines);
+		$this->assertContains('<K n="pacman"/>', $lines);
+		$this->assertContains('<M n="unlisted" ps="1" cs="1" c="1"/>', $lines);
+		$this->assertContains('<M n="slots" ps="2" cs="1" c="2" b="5"/>', $lines);
+	}
+
+	public function testUnknownOverrideFails(): void {
+		$this->expectException(\UnexpectedValueException::class);
+		$this->build("puckman w=8\n");
+	}
+}

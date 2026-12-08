@@ -1,0 +1,36 @@
+# Excluded catver categories, one per line; each covers its subcategories ("Music" covers "Music / Player",
+# not "Music Game / Dance").
+# A set reviewed as arcade (overrides.txt arcade=yes) is not checked.
+
+# Gambling, fruit and prize machines.
+Casino
+Slot Machine
+Electromechanical
+Medal Game
+Tabletop / Mahjong
+Tabletop / Hanafuda
+
+# Not arcade games.
+System
+Utilities
+Computer
+Computer Graphic Workstation
+Game Console
+Handheld
+Calculator
+Telephone
+Printer
+Radio
+Watch
+TV Bundle
+Digital Camera
+Digital Simulator
+Medical Equipment
+Tablet
+Player
+Music
+Misc. / Print Club
+Misc. / Laserdisc Simulator
+Misc. / VTR Control
+Misc. / Credit Card Terminal
+Misc. / Digital MultiMeter

@@ -6,6 +6,7 @@ Each tool lives in its own directory and is independent of LEDSpicer's code; cla
 
 | Tool | Description |
 |---|---|
+| [gamedata](gamedata/) | Generates LEDSpicer's gameData v2 file (players, coins, controls) from MAME's -listxml. |
 | [mame-credits](mame-credits/) | Discovers per-game credit counters, start inputs and free play by running MAME headless. |
 
 ## Branches
