@@ -205,9 +205,12 @@ local ITEM_MAX = 0x10000
 -- with hundreds of megabytes reached 9 GB. Counters live in small work RAM, not in PC-class main memory.
 local REGION_MAX = 0x4000000
 
--- The main CPU: the first CPU of the device tree, whatever its tag (draco's is :cdp1802, racedriv's
--- :mainpcb:maincpu).
+-- The main CPU: :maincpu, else the first CPU of the device tree (draco's is :cdp1802, racedriv's
+-- :mainpcb:maincpu; rimrockn lists its sound CPU first).
 local function mainCpu()
+	if machine.devices[":maincpu"] then
+		return ":maincpu"
+	end
 	for tag, device in pairs(machine.devices) do
 		if device.state and device.spaces["program"] then
 			return tag
@@ -222,12 +225,12 @@ local function hasSpaces(device)
 	return false
 end
 
--- Readable RAM of every address space, each share once; shares no space maps are read directly, and so
--- are byte arrays of devices without an address space (save state items).
+-- Readable RAM of every address space, each share once; shares no space maps are read directly, and with
+-- `items` so are byte arrays of devices without an address space (save state items).
 -- A map names shares relative to the device owning the map, so shares match by their last tag part.
 -- A memory mapper (System 16B/18: Sega 315-5195) moves shares at runtime: a mapped share is read through
 -- the space while a sample of it matches the share, through the share once it does not.
-local function regions()
+local function regions(items)
 	local shares, banks, used, list, main = {}, {}, {}, {}, mainCpu()
 	for tag, share in pairs(machine.memory.shares) do
 		shares[tag:match("[^:]+$")] = {tag = tag, share = share}
@@ -298,7 +301,7 @@ local function regions()
 					peek = function(offset) return block:read(offset - 1) end,
 				}
 			end
-		elseif not hasSpaces(device) then
+		elseif items and not hasSpaces(device) then
 			-- Byte arrays a device keeps outside every address space, read through its save state items:
 			-- Konami tilemap chips hold rackemup's and suratk's credits, reached by the CPU through handlers.
 			-- Items named after a tag are memory shares, read above.
@@ -306,7 +309,7 @@ local function regions()
 				local item = emu.item(index)
 				if item.size == 1 and item.count <= ITEM_MAX and not name:find(":", 1, true) then
 					list[#list + 1] = {
-						cpu = tag, space = "item:" .. name, first = 0, last = item.count - 1, rank = 3, item = true,
+						cpu = tag, space = "item:" .. name, first = 0, last = item.count - 1, rank = 3,
 						read = function() return item:read_block(0, item.count) end,
 						peek = function(offset) return item:read(offset - 1) end,
 					}
@@ -455,18 +458,15 @@ local function findCounters(list, coin, excluded)
 		before = after
 	end
 
-	-- Device byte arrays only when no address space holds a counter: their timers and sound registers step
-	-- like credits too, and took over sets the address spaces solved (rimrockn, gt99).
 	local function found()
-		local counters, items = {}, {}
+		local counters = {}
 		for _, entry in ipairs(search:confirmed(CONFIRM_CHANGES)) do
 			local found = counter(list, entry.candidate, entry.state)
 			if found and not excluded[where(found)] then
-				local kept = found.region.item and items or counters
-				kept[#kept + 1] = found
+				counters[#counters + 1] = found
 			end
 		end
-		return sort(#counters > 0 and counters or items)
+		return sort(counters)
 	end
 
 	-- The long idle may still drop what a coin confirmed: a slow timer.
@@ -724,10 +724,15 @@ local function discover()
 	end
 
 	-- Hints first: a confirmed hint replaces the search; verify mode only checks them.
-	local list = regions()
+	-- Device byte arrays are read from the start only when a hint points into one.
+	local hinted, items = hints(), false
+	for _, hint in ipairs(hinted) do
+		items = items or hint.space:find("^item:") ~= nil
+	end
+	local list = regions(items)
 	local counters, saturated, boot, method, excluded = {}, false, nil, "search", {}
 	local began = emu.time()
-	for _, hint in ipairs(hints()) do
+	for _, hint in ipairs(hinted) do
 		local found = located(list, hint)
 		if found and confirms(found, coins[1]) then
 			counters, boot, method = {found}, emu.time() - began, hint.method
@@ -742,10 +747,14 @@ local function discover()
 	if #counters == 0 then
 		counters, saturated, boot = findCounters(list, coins[1], excluded)
 	end
+	-- Second search: coin lockout off, and device byte arrays too (rackemup's credits are in its K007342).
+	-- Only then: their timers and sound registers step like credits and took over sets the address spaces
+	-- solve (rimrockn, gt99).
 	if #counters == 0 then
 		machine.options.entries.coin_lockout:value(false)
+		list = regions(true)
 		counters, saturated, boot = findCounters(list, coins[1], excluded)
-		result.lockout_suspected = #counters > 0 and "yes" or "no"
+		result.lockout_suspected = #counters > 0 and not counters[1].region.space:find("^item:") and "yes" or "no"
 	end
 
 	-- Start is tried right after the coins, then from a reset when the leader starts by itself or missed: a coin,
