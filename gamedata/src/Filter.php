@@ -28,7 +28,8 @@ final class Filter {
 	public function reason(Machine $machine, bool $arcade): ?array {
 		$cause    = $this->ignore->lookup(...$machine->ruleKeys())['cause'] ?? null;
 		$control  = array_values(array_intersect($machine->types, Machine::EXCLUDED_CONTROLS))[0] ?? null;
-		$category = $this->catver->category($machine->name);
+		// A clone catver doesn't know yet takes its parent's category.
+		$category = $this->catver->category($machine->name) ?? $this->catver->category($machine->cloneof);
 		return match (true) {
 			$cause !== null            => ['ignored', $cause],
 			$machine->isBios           => ['bios', ''],

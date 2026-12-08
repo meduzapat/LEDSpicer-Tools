@@ -36,7 +36,7 @@ A set is excluded, first matching reason:
 | `no_players` | 0 players. |
 | `control` | A keypad, keyboard, mahjong, hanafuda or gambling control (detail: the type). |
 | `no_input` | No control other than buttons alone, and no buttons. |
-| `no_category` | Not in catver.ini. |
+| `no_category` | Not in catver.ini; a clone takes its parent's category first. |
 | `category` | A category in `config/categories.txt` (detail: the category). |
 
 Kept sets to review: `unknown_control` (a control type the tool does not know, written as a joystick) and
