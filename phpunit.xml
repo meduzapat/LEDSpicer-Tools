@@ -8,6 +8,9 @@
 		<testsuite name="common">
 			<directory>tests/common</directory>
 		</testsuite>
+		<testsuite name="gamedata">
+			<directory>tests/gamedata</directory>
+		</testsuite>
 		<testsuite name="mame-credits">
 			<directory>tests/mame-credits</directory>
 		</testsuite>

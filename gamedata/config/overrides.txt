@@ -1,0 +1,8 @@
+# Reviewed values for MAME data bugs, applied over -listxml before filtering and writing.
+# One set per line: <set or driver source file> <name>=<value> ...; clones follow their parent.
+#   ps, cs, b  as in gameData v2 (b one value or one per player).
+#   c          controls per player: players comma separated, controls "+" separated, each type[:ways...],
+#              e.g. c=joy:8,joy:8+dial.
+#   arcade=yes keep the set whatever its catver category.
+# A key may end in @<MAME version>: @0.264, @>0.264, @>=0.264, @<0.270, @<=0.270, @0.250-0.264;
+# a versioned line's values go over the key's general ones.

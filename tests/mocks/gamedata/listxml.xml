@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<mame build="0.264 (mock)">
+	<machine name="puckman" sourcefile="namco/pacman.cpp">
+		<input players="2" coins="2"><control type="joy" player="1" ways="4"/><control type="joy" player="2" ways="4"/></input>
+	</machine>
+	<machine name="pacman" sourcefile="namco/pacman.cpp" cloneof="puckman">
+		<input players="2" coins="2"><control type="joy" player="1" ways="4"/><control type="joy" player="2" ways="4"/></input>
+	</machine>
+	<machine name="puckmanb" sourcefile="namco/pacman.cpp" cloneof="puckman">
+		<input players="2" coins="1"><control type="joy" player="1" ways="4"/><control type="joy" player="2" ways="4"/></input>
+	</machine>
+	<machine name="pacland" sourcefile="namco/pacland.cpp">
+		<input players="2" coins="2"><control type="only_buttons" player="1" buttons="3"/><control type="only_buttons" player="2" buttons="3"/></input>
+	</machine>
+	<machine name="robotron" sourcefile="midway/williams.cpp">
+		<input players="2" coins="3"><control type="doublejoy" player="1" ways="8" ways2="8"/><control type="doublejoy" player="2" ways="8" ways2="8"/></input>
+	</machine>
+	<machine name="alphie" sourcefile="misc/alphie.cpp">
+		<input players="1"><control type="triplejoy" buttons="1" ways="2" ways2="vertical2" ways3="vertical2"/></input>
+	</machine>
+	<machine name="sfx" sourcefile="misc/sfx.cpp">
+		<input players="3" coins="1"><control type="joy" player="1" buttons="6" ways="8"/><control type="dial" player="3" buttons="2"/></input>
+	</machine>
+	<machine name="sfxc" sourcefile="misc/sfx.cpp" cloneof="sfx">
+		<input players="3" coins="0"><control type="joy" player="1" ways="8"/><control type="dial" player="3"/></input>
+	</machine>
+	<machine name="mixed" sourcefile="misc/mixed.cpp">
+		<input players="1" coins="1"><control type="dial" buttons="2"/><control type="stick" buttons="4"/><control type="joy" buttons="2" ways="8"/><control type="warpdrive"/></input>
+	</machine>
+	<machine name="orphan" sourcefile="misc/orphan.cpp" cloneof="abios">
+		<input players="1" coins="1"><control type="joy" buttons="1" ways="8"/></input>
+	</machine>
+	<machine name="1942" sourcefile="capcom/1942.cpp">
+		<input players="2" coins="2"><control type="joy" player="1" buttons="2" ways="8"/><control type="joy" player="2" buttons="2" ways="8"/></input>
+	</machine>
+	<machine name="abios" sourcefile="misc/orphan.cpp" isbios="yes"><input players="1" coins="1"><control type="joy" ways="8"/></input></machine>
+	<machine name="adevice" sourcefile="misc/dev.cpp" isdevice="yes" runnable="no"/>
+	<machine name="mech" sourcefile="misc/mech.cpp" ismechanical="yes"><input players="1" coins="1"><control type="joy" ways="8"/></input></machine>
+	<machine name="noplay" sourcefile="misc/noplay.cpp"><input players="0" coins="1"/></machine>
+	<machine name="poker" sourcefile="misc/poker.cpp"><input players="1" coins="1"><control type="gambling" buttons="8"/></input></machine>
+	<machine name="silent" sourcefile="misc/silent.cpp"><input players="1" coins="1"/></machine>
+	<machine name="slots" sourcefile="misc/slots.cpp"><input players="1" coins="1"><control type="only_buttons" buttons="5"/></input></machine>
+	<machine name="unlisted" sourcefile="misc/unlisted.cpp"><input players="1" coins="1"><control type="joy" ways="8"/></input></machine>
+	<machine name="fruity" sourcefile="misc/fruity.cpp"><input players="1" coins="1"><control type="only_buttons" buttons="4"/></input></machine>
+</mame>
