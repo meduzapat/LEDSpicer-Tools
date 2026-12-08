@@ -794,6 +794,9 @@ local function startFirst(run)
 end
 
 -- Second player: shared credits, or its own counter fed by its own coin slot, then its start input.
+-- Its own counter counts only once its start spends from it: a byte that only steps with COIN2 may be a coin
+-- tally; unproven, the entry stays player 1's. Each player's counter keeps its own location (smashtv6: P1 on
+-- the sound CPU, P2 on the main CPU). Last, so the encodings settled by every step are written.
 -- False when the slot adds more than MAX_STEP credits: no credit counter does (mvsc2: a sound RAM byte took +52).
 local function startSecond(run, result, chosen, coin2)
 	result.credit_scope = "shared"
@@ -805,19 +808,28 @@ local function startSecond(run, result, chosen, coin2)
 	if added and added > 0 then
 		result.coins_per_credit = result.coins_per_credit .. "|" .. chosen.spacing .. "/" .. added
 	elseif added then
-		local own = findCounters(run.list, coin2, run.excluded)
-		if #own > 0 then
-			result.credit_scope, second, coin = "per_player", own[1], coin2
-			result.address          = result.address .. string.format("|%x", select(3, location(second)))
-			result.coins_per_credit = result.coins_per_credit .. "|" .. second.spacing .. "/" .. second.credits
-		end
+		second, coin = findCounters(run.list, coin2, run.excluded)[1], coin2
 	end
-	local inputs = startInputs(2)
-	if #inputs > 0 then
+	local inputs  = startInputs(2)
+	local started = nil
+	if second and #inputs > 0 then
 		softReset()
-		local started = ready(second, coin, START2_CREDITS, run.boot) and start({second}, inputs, run.excluded)
+		started = ready(second, coin, START2_CREDITS, run.boot) and start({second}, inputs, run.excluded)
 		if started then
 			result.start2_field, result.start2_cost = started.token, started.cost
+		end
+	end
+	result.encoding = chosen.encoding
+	if second ~= chosen then
+		result.credit_scope = started and "per_player" or ""
+		if started then
+			local cpu, space, address = location(second)
+			result.cpu              = result.cpu .. "|" .. cpu
+			result.space            = result.space .. "|" .. space
+			result.address          = result.address .. string.format("|%x", address)
+			result.size             = result.size .. "|" .. second.size
+			result.encoding         = result.encoding .. "|" .. second.encoding
+			result.coins_per_credit = result.coins_per_credit .. "|" .. second.spacing .. "/" .. second.credits
 		end
 	end
 	return true
@@ -868,8 +880,6 @@ local function discover()
 		result.reason = "implausible"
 		return result
 	end
-	-- Later steps may have settled an "any" encoding.
-	result.encoding = chosen.encoding
 	result.status, result.reason, result.method = "success", "", run.method
 	return result
 end
