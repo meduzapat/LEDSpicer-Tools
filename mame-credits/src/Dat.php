@@ -86,11 +86,15 @@ final class Dat {
 	 * @return string[]
 	 */
 	private static function lines(array $row): array {
-		$addresses = explode('|', $row['address']);
-		$lines     = [];
-		foreach ($addresses as $player => $address) {
-			$key     = count($addresses) > 1 ? 'credits' . ($player + 1) : 'credits';
-			$lines[] = "$key={$row['cpu']},{$row['space']},$address,{$row['size']},{$row['encoding']}";
+		// Per player counters: each column holds every player's value, "|" separated.
+		$columns = array_map(fn(string $column): array => explode('|', $row[$column]), ['cpu', 'space', 'address', 'size', 'encoding']);
+		$players = count($columns[2]);
+		if (count(array_unique(array_map('count', $columns))) !== 1)
+			throw new \UnexpectedValueException("{$row['set']}: per player columns differ in count");
+		$lines = [];
+		for ($player = 0; $player < $players; $player++) {
+			$key     = $players > 1 ? 'credits' . ($player + 1) : 'credits';
+			$lines[] = "$key=" . implode(',', array_column($columns, $player));
 		}
 		$lines = [implode("\n", $lines), "start_mode={$row['start_mode']}"];
 		if ($row['credit_buys'] === 'extend')

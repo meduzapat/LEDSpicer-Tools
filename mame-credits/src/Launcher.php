@@ -19,6 +19,9 @@ final class Launcher {
 	/// coins during boot may have confused the search.
 	private const POWER_CYCLE = ['no_reaction', 'no_spend', 'no_start'];
 
+	/// Columns that place every player's counter: a verify run finds each at the stored place.
+	private const PLACE = ['cpu' => true, 'space' => true, 'address' => true];
+
 	private bool $interrupted = false;
 
 	private Hints $hints;
@@ -248,7 +251,8 @@ final class Launcher {
 			// stored "any" encoding, a hinted one stays.
 			$stored = $results->row($row['set']);
 			$row    = $this->overrides->apply($row, $job->machine);
-			$same   = Hints::location([...$row, 'encoding' => $stored['encoding']]) === Hints::location($stored);
+			$same   = Hints::location([...$row, 'encoding' => $stored['encoding']]) === Hints::location($stored)
+				&& array_intersect_key($row, self::PLACE) == array_intersect_key($stored, self::PLACE);
 			$results->add([...$stored, 'verified' => $same ? 'yes' : 'no']);
 			$this->log($job, $row['set'], $same ? null : sprintf("verify: %s:%s %s\n", $row['status'], $row['reason'], Hints::location($row) ?? ''));
 			return;

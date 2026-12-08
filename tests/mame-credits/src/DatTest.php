@@ -26,13 +26,14 @@ final class DatTest extends TestCase {
 			$rows[$name]     = self::row($name, 'bios', 'd00034');
 		}
 		$machines['solo']  = new Machine('solo', '', '', '', '', 'good', 2, 2, false, false, false, true, []);
-		$rows['solo']      = [...self::row('solo', '', '4e6e|4e6f'), 'credit_buys' => 'extend'];
+		$rows['solo']      = [...self::row('solo', '', '4e6e|4e6f'), 'cpu' => ':maincpu|:sub', 'space' => 'program|program',
+			'size' => '1|1', 'encoding' => 'bcd|bin', 'credit_buys' => 'extend'];
 		$rows['unchecked'] = self::row('unchecked', '', '1234', 'no');
 		Dat::write("$this->temp/credits.dat", $rows, $machines, 'test');
 		$dat = file_get_contents("$this->temp/credits.dat");
 		$this->assertStringContainsString("@bios:\ncredits=:maincpu,program,d00034,1,bcd\n\n", $dat);
 		$this->assertStringContainsString("p1:\np2:\np3:\nfamily=bios\nstart_mode=input\nstart1=START1,1\n", $dat);
-		$this->assertStringContainsString("solo:\ncredits1=:maincpu,program,4e6e,1,bcd\ncredits2=:maincpu,program,4e6f,1,bcd\nstart_mode=input\ncredit_buys=extend\n", $dat);
+		$this->assertStringContainsString("solo:\ncredits1=:maincpu,program,4e6e,1,bcd\ncredits2=:sub,program,4e6f,1,bin\nstart_mode=input\ncredit_buys=extend\n", $dat);
 		$this->assertStringNotContainsString('unchecked', $dat);
 	}
 
