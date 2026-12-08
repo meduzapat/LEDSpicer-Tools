@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LEDSpicerTools\MameCredits;
+namespace LEDSpicerTools\Common;
 
 /**
  * A config file of per-set rules: "<key> <tokens>" per line, "#" starts a comment.
@@ -64,16 +64,16 @@ final class Rules {
 	}
 
 	/**
-	 * Merged values for a machine, empty when no rule names it.
+	 * Merged values of the keys, least specific first (driver source file, parent, set): later keys win.
+	 * Empty when no rule names any of them.
 	 *
 	 * @return array<string, string>
 	 */
-	public function lookup(Machine $machine): array {
-		return [
-			...$this->entries[$machine->sourcefile] ?? [],
-			...$this->entries[$machine->cloneof] ?? [],
-			...$this->entries[$machine->name] ?? [],
-		];
+	public function lookup(string ...$keys): array {
+		$values = [];
+		foreach ($keys as $key)
+			$values = [...$values, ...$this->entries[$key] ?? []];
+		return $values;
 	}
 
 	/**

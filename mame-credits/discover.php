@@ -5,13 +5,19 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\Mame;
+use LEDSpicerTools\Common\Rules;
+
 // Any warning is a bug: crash loudly.
 set_error_handler(function (int $severity, string $message, string $file, int $line): never {
 	throw new \ErrorException($message, 0, $severity, $file, $line);
 });
 
+// LEDSpicerTools\<Tool>\<Class> lives in <tool>/src/<Class>.php; Common is shared by the tools.
 spl_autoload_register(function (string $class): void {
-	require __DIR__ . '/src/' . substr($class, strlen(__NAMESPACE__) + 1) . '.php';
+	$directories = ['Common' => '/../common/src/', 'MameCredits' => '/src/'];
+	[, $tool, $name] = explode('\\', $class);
+	require __DIR__ . $directories[$tool] . "$name.php";
 });
 
 $options = new Options(array_slice($argv, 1));

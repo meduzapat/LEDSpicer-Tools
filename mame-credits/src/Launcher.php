@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\Mame;
+use LEDSpicerTools\Common\Rules;
+
 /**
  * Selects sets, runs them in parallel through MAME and records every outcome.
  */
@@ -105,7 +108,7 @@ final class Launcher {
 	}
 
 	private function skipReason(Machine $machine): ?string {
-		return $machine->skipReason($this->options->status) ?? $this->ignore->lookup($machine)['cause'] ?? null;
+		return $machine->skipReason($this->options->status) ?? $this->ignore->lookup(...$machine->ruleKeys())['cause'] ?? null;
 	}
 
 	/**
@@ -228,8 +231,8 @@ final class Launcher {
 		return new Job(
 			$machine,
 			$tempDir,
-			$this->mame->command($machine, $tempDir, $this->script, $seconds, [...$this->tuning->arguments($machine), ...$this->options->extra]),
-			[...Mame::RUN_ENV, ...$env, 'MAMECREDITS_TUNING' => $this->tuning->lua($machine)],
+			Job::command($this->mame, $machine, $tempDir, $this->script, $seconds, [...$this->tuning->arguments($machine), ...$this->options->extra]),
+			[...$env, 'MAMECREDITS_TUNING' => $this->tuning->lua($machine)],
 			$timeout
 		);
 	}

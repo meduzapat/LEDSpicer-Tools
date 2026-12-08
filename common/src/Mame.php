@@ -2,26 +2,12 @@
 
 declare(strict_types=1);
 
-namespace LEDSpicerTools\MameCredits;
+namespace LEDSpicerTools\Common;
 
 /**
- * The MAME binary: identity, user configuration and per-set command lines.
+ * The MAME binary: identity and user configuration.
  */
 final class Mame {
-
-	/// MAME options that keep every run headless, deterministic and away from the user's setup.
-	private const RUN_OPTIONS = [
-		'-noreadconfig', '-noplugins',
-		'-video', 'none', '-sound', 'none', '-nothrottle', '-output', 'none',
-		'-keyboardprovider', 'none', '-mouseprovider', 'none', '-lightgunprovider', 'none',
-		'-joystickprovider', 'none', '-midiprovider', 'none',
-	];
-
-	/// Environment for every run: with a display present, SDL opens a window even under -video none.
-	public const RUN_ENV = ['SDL_VIDEODRIVER' => 'dummy'];
-
-	/// Writable directories redirected into the per-run temporary directory.
-	private const RUN_DIRECTORIES = ['nvram', 'cfg', 'diff', 'snapshot'];
 
 	/// Full build string, e.g. "0.264 (mame0264-140-gd062c313a35-dirty)".
 	public readonly string $build;
@@ -53,21 +39,6 @@ final class Mame {
 	 */
 	public function writeListXml(string $path): void {
 		self::run([$this->binary, '-listxml'], ['file', $path, 'w']);
-	}
-
-	/**
-	 * Command line for one discovery run.
-	 *
-	 * @param string[] $extra user supplied MAME arguments.
-	 * @return string[]
-	 */
-	public function command(Machine $machine, string $tempDir, string $script, int $seconds, array $extra): array {
-		$command = [$this->binary, $machine->name, ...self::RUN_OPTIONS, '-rompath', $this->rompath, '-str', (string) $seconds];
-		foreach (self::RUN_DIRECTORIES as $directory)
-			array_push($command, "-{$directory}_directory", "$tempDir/$directory");
-		if ($machine->bios !== '')
-			array_push($command, '-bios', $machine->bios);
-		return [...$command, '-autoboot_script', $script, ...$extra];
 	}
 
 	/**

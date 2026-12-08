@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LEDSpicerTools\MameCredits;
+namespace LEDSpicerTools\Common;
 
 use LEDSpicerTools\Tests\TempDirectory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -17,19 +17,15 @@ final class RulesTest extends TestCase {
 		return new Rules("$this->temp/r.txt", $pairs, $version);
 	}
 
-	private static function machine(string $name, string $cloneof, string $sourcefile): Machine {
-		return new Machine($name, $sourcefile, $cloneof, $cloneof, '', 'good', 2, 2, false, false, false, true, []);
-	}
-
 	public function testMostSpecificWinsPerValue(): void {
 		$rules = $this->rules("# note\nx/drv.cpp a=1 b=1\nparent b=2 c=2\nclone c=3\n", true);
-		$this->assertSame(['a' => '1', 'b' => '2', 'c' => '3'], $rules->lookup(self::machine('clone', 'parent', 'x/drv.cpp')));
-		$this->assertSame([], $rules->lookup(self::machine('other', '', 'x/other.cpp')));
+		$this->assertSame(['a' => '1', 'b' => '2', 'c' => '3'], $rules->lookup('x/drv.cpp', 'parent', 'clone'));
+		$this->assertSame([], $rules->lookup('x/other.cpp', '', 'other'));
 	}
 
 	public function testOneWordIsTheCause(): void {
 		$rules = $this->rules("x/poker.cpp video_poker\n", false);
-		$this->assertSame(['cause' => 'video_poker'], $rules->lookup(self::machine('any', '', 'x/poker.cpp')));
+		$this->assertSame(['cause' => 'video_poker'], $rules->lookup('x/poker.cpp', '', 'any'));
 	}
 
 	public static function constraints(): array {
@@ -42,12 +38,12 @@ final class RulesTest extends TestCase {
 	#[DataProvider('constraints')]
 	public function testVersionConstraint(string $constraint, bool $applies): void {
 		$rules = $this->rules("game@$constraint a=1\n", true);
-		$this->assertSame($applies ? ['a' => '1'] : [], $rules->lookup(self::machine('game', '', 'x/drv.cpp')));
+		$this->assertSame($applies ? ['a' => '1'] : [], $rules->lookup('x/drv.cpp', '', 'game'));
 	}
 
 	public function testVersionedValuesGoOverGeneralOnesWhateverTheOrder(): void {
 		$rules = $this->rules("game@>=0.260 b=2\ngame a=1 b=1\n", true);
-		$this->assertSame(['a' => '1', 'b' => '2'], $rules->lookup(self::machine('game', '', 'x/drv.cpp')));
+		$this->assertSame(['a' => '1', 'b' => '2'], $rules->lookup('x/drv.cpp', '', 'game'));
 	}
 
 	public function testMalformedLinesFail(): void {

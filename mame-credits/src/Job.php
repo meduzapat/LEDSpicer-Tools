@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\Mame;
+
 /**
  * One headless MAME process for one set, in its own temporary directory (created by the caller).
  */
@@ -18,6 +20,20 @@ final class Job {
 		5 => 'no_such_system',
 		6 => 'config',
 	];
+
+	/// MAME options that keep every run headless, deterministic and away from the user's setup.
+	private const OPTIONS = [
+		'-noreadconfig', '-noplugins',
+		'-video', 'none', '-sound', 'none', '-nothrottle', '-output', 'none',
+		'-keyboardprovider', 'none', '-mouseprovider', 'none', '-lightgunprovider', 'none',
+		'-joystickprovider', 'none', '-midiprovider', 'none',
+	];
+
+	/// Environment for every run: with a display present, SDL opens a window even under -video none.
+	private const ENV = ['SDL_VIDEODRIVER' => 'dummy'];
+
+	/// Writable directories redirected into the run's temporary directory.
+	private const DIRECTORIES = ['nvram', 'cfg', 'diff', 'snapshot'];
 
 	/// Seconds between SIGTERM and SIGKILL on timeout.
 	private const KILL_GRACE = 5;
@@ -51,8 +67,23 @@ final class Job {
 			[0 => ['file', '/dev/null', 'r'], 1 => ['file', $this->logFile(), 'w'], 2 => ['redirect', 1]],
 			$pipes,
 			null,
-			[...getenv(), ...$env, 'MAMECREDITS_OUT' => $this->resultFile()]
+			[...getenv(), ...self::ENV, ...$env, 'MAMECREDITS_OUT' => $this->resultFile()]
 		);
+	}
+
+	/**
+	 * Command line for one discovery run.
+	 *
+	 * @param string[] $extra user supplied MAME arguments.
+	 * @return string[]
+	 */
+	public static function command(Mame $mame, Machine $machine, string $tempDir, string $script, int $seconds, array $extra): array {
+		$command = [$mame->binary, $machine->name, ...self::OPTIONS, '-rompath', $mame->rompath, '-str', (string) $seconds];
+		foreach (self::DIRECTORIES as $directory)
+			array_push($command, "-{$directory}_directory", "$tempDir/$directory");
+		if ($machine->bios !== '')
+			array_push($command, '-bios', $machine->bios);
+		return [...$command, '-autoboot_script', $script, ...$extra];
 	}
 
 	/**

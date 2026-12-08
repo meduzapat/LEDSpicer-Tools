@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\Rules;
+
 /**
  * Run settings for sets that need other than the defaults, see config/tuning.txt.
  * seconds and timeout replace the --seconds and --timeout limits, drc=0 runs MAME with -nodrc;
@@ -30,7 +32,7 @@ final class Tuning {
 	 * @return array{int, int} emulated seconds and wall clock timeout for the machine.
 	 */
 	public function limits(Machine $machine, int $seconds, int $timeout): array {
-		$values = $this->rules->lookup($machine);
+		$values = $this->rules->lookup(...$machine->ruleKeys());
 		return [(int) ($values['seconds'] ?? $seconds), (int) ($values['timeout'] ?? $timeout)];
 	}
 
@@ -38,14 +40,14 @@ final class Tuning {
 	 * @return string[] MAME arguments for the machine.
 	 */
 	public function arguments(Machine $machine): array {
-		return ($this->rules->lookup($machine)['drc'] ?? '1') === '0' ? ['-nodrc'] : [];
+		return ($this->rules->lookup(...$machine->ruleKeys())['drc'] ?? '1') === '0' ? ['-nodrc'] : [];
 	}
 
 	/**
 	 * MAMECREDITS_TUNING for discover.lua: "name=value,...".
 	 */
 	public function lua(Machine $machine): string {
-		$values = array_intersect_key($this->rules->lookup($machine), array_flip(self::LUA));
+		$values = array_intersect_key($this->rules->lookup(...$machine->ruleKeys()), array_flip(self::LUA));
 		return implode(',', array_map(fn(string $name, string $value): string => "$name=$value", array_keys($values), $values));
 	}
 }

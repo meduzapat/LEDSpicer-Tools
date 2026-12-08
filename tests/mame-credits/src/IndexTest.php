@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\Mame;
 use LEDSpicerTools\Tests\TempDirectory;
 use PHPUnit\Framework\TestCase;
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\Rules;
+
 /**
  * Reviewed per-set result values for what discovery cannot measure, see config/overrides.txt.
  */
@@ -22,7 +24,7 @@ final class Overrides {
 	 * @return array<string, string>
 	 */
 	public function apply(array $row, Machine $machine): array {
-		$values = $this->rules->lookup($machine);
+		$values = $this->rules->lookup(...$machine->ruleKeys());
 		if (!$values || $row['address'] === '')
 			return $row;
 		return [...$row, ...$values, 'status' => Status::Success->value, 'reason' => 'override'];

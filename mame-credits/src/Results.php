@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\Tsv;
+
 /**
  * The results file of one MAME version: one row per set, resumable, sorted by set on save.
  */

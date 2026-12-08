@@ -69,6 +69,15 @@ final class Machine {
 	}
 
 	/**
+	 * Keys config rules use for this machine, least specific first, see Rules::lookup().
+	 *
+	 * @return string[]
+	 */
+	public function ruleKeys(): array {
+		return [$this->sourcefile, $this->cloneof, $this->name];
+	}
+
+	/**
 	 * Builds a machine from a `<machine>` element of -listxml.
 	 */
 	public static function fromXml(\DOMElement $node): self {

@@ -1,7 +1,8 @@
 # LEDSpicer-Tools
 
 Standalone tools for the [LEDSpicer](https://github.com/meduzapat/LEDSpicer) project.
-Each tool lives in its own directory and is independent of LEDSpicer's code.
+Each tool lives in its own directory and is independent of LEDSpicer's code; classes the tools share
+(the MAME binary, per-set config rules, TSV files) live in `common/` (namespace `LEDSpicerTools\Common`).
 
 | Tool | Description |
 |---|---|
@@ -12,7 +13,7 @@ Each tool lives in its own directory and is independent of LEDSpicer's code.
 | Branch | Purpose |
 |---|---|
 | `main` | Releases (tagged through GitHub Releases). |
-| `development` | Trunk. Work branches off here and merges back through pull requests. |
+| `development` | Trunk. Work branches off here and is squashed back into it. |
 
 ## Tests
 

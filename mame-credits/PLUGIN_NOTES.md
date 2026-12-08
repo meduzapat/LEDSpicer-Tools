@@ -20,6 +20,9 @@ start: the join input in `credits.dat` is the start. Known from testing only (ov
 - **`game_started` comes from the credit counter going down**, not from an input: games also start
   by themselves when a countdown runs out (`auto_start=yes`, e.g. Psychic 5, PGM), and a start press
   without credits starts nothing.
+- **One `credits.dat` per MAME version** (`results/mame_<version>/`): locations move between versions, so the
+  plugin loads the file of the running version. `family=<name>` means the credits line of the `@<name>:` entry
+  (a BIOS family whose parents agree, e.g. Neo Geo).
 - **Locations:** `space=share` means `cpu` is a memory share tag and `address` an offset in it
   (`manager.machine.memory.shares[tag]:read_u8(offset)`); a memory mapper moves those at runtime.
   `space=ram` means `cpu` is a RAM device tag (main RAM a CPU installs at startup, PlayStation based

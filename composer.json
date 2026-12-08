@@ -29,6 +29,7 @@
 	},
 	"autoload-dev" : {
 		"psr-4" : {
+			"LEDSpicerTools\\Common\\" : "common/src/",
 			"LEDSpicerTools\\MameCredits\\" : "mame-credits/src/",
 			"LEDSpicerTools\\Tests\\" : "tests/tools/"
 		}
