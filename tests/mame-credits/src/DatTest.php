@@ -35,4 +35,14 @@ final class DatTest extends TestCase {
 		$this->assertStringContainsString("solo:\ncredits1=:maincpu,program,4e6e,1,bcd\ncredits2=:maincpu,program,4e6f,1,bcd\nstart_mode=input\ncredit_buys=extend\n", $dat);
 		$this->assertStringNotContainsString('unchecked', $dat);
 	}
+
+	public function testNumericSetNames(): void {
+		$rows = [];
+		foreach (['1942', '1943', 'abc'] as $name)
+			$rows[$name] = self::row($name, '', $name === 'abc' ? '1' : '2');
+		Dat::write("$this->temp/credits.dat", $rows, [], 'test');
+		$dat = file_get_contents("$this->temp/credits.dat");
+		$this->assertStringContainsString("1942:\n1943:\ncredits=:maincpu,program,2,", $dat);
+		$this->assertLessThan(strpos($dat, 'abc:'), strpos($dat, '1942:'));
+	}
 }

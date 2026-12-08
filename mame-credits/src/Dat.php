@@ -41,12 +41,13 @@ final class Dat {
 		$rows     = array_filter($rows, fn(array $row): bool => $row['status'] === Status::Success->value && $row['verified'] === 'yes');
 		$families = self::families($rows, $machines);
 		$entries  = [];
-		foreach ($rows as $set => $row) {
+		// Set names come from the rows: numeric keys ("1942") are integers.
+		foreach ($rows as $row) {
 			$lines  = self::lines($row);
 			$family = $families[$row['family']] ?? null;
 			if ($family !== null && $lines[0] === $family)
 				$lines[0] = "family={$row['family']}";
-			$entries[implode("\n", $lines)][] = $set;
+			$entries[implode("\n", $lines)][] = $row['set'];
 		}
 		$content = sprintf(self::HEADER, $build) . "\n";
 		foreach ($families as $name => $credits)
@@ -64,10 +65,10 @@ final class Dat {
 	 */
 	private static function families(array $rows, array $machines): array {
 		$votes = [];
-		foreach ($rows as $set => $row) {
+		foreach ($rows as $row) {
 			$family = $machines[$row['family']] ?? null;
-			if ($family !== null && $family->isBios && $machines[$set]->cloneof === '')
-				$votes[$family->name][self::lines($row)[0]][] = $set;
+			if ($family !== null && $family->isBios && $machines[$row['set']]->cloneof === '')
+				$votes[$family->name][self::lines($row)[0]][] = $row['set'];
 		}
 		$families = [];
 		foreach ($votes as $name => $byCredits) {
