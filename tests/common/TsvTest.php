@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace LEDSpicerTools\MameCredits;
+namespace LEDSpicerTools\Common;
 
 use LEDSpicerTools\Tests\TempDirectory;
 use PHPUnit\Framework\TestCase;

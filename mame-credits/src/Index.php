@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\Mame;
+use LEDSpicerTools\Common\Tsv;
+
 /**
  * All systems known to one MAME version, cached as TSV because -listxml is slow and large.
  */

@@ -2,23 +2,12 @@
 
 declare(strict_types=1);
 
-namespace LEDSpicerTools\MameCredits;
+namespace LEDSpicerTools\Common;
 
 /**
- * The MAME binary: identity, user configuration and per-set command lines.
+ * The MAME binary: identity and user configuration.
  */
 final class Mame {
-
-	/// MAME options that keep every run headless, deterministic and away from the user's setup.
-	private const RUN_OPTIONS = [
-		'-noreadconfig', '-noplugins',
-		'-video', 'none', '-sound', 'none', '-nothrottle', '-output', 'none',
-		'-keyboardprovider', 'none', '-mouseprovider', 'none', '-lightgunprovider', 'none',
-		'-joystickprovider', 'none', '-midiprovider', 'none',
-	];
-
-	/// Writable directories redirected into the per-run temporary directory.
-	private const RUN_DIRECTORIES = ['nvram', 'cfg', 'diff'];
 
 	/// Full build string, e.g. "0.264 (mame0264-140-gd062c313a35-dirty)".
 	public readonly string $build;
@@ -53,21 +42,6 @@ final class Mame {
 	}
 
 	/**
-	 * Command line for one discovery run.
-	 *
-	 * @param string[] $extra user supplied MAME arguments.
-	 * @return string[]
-	 */
-	public function command(Machine $machine, string $tempDir, string $script, int $seconds, array $extra): array {
-		$command = [$this->binary, $machine->name, ...self::RUN_OPTIONS, '-rompath', $this->rompath, '-str', (string) $seconds];
-		foreach (self::RUN_DIRECTORIES as $directory)
-			array_push($command, "-{$directory}_directory", "$tempDir/$directory");
-		if ($machine->bios !== '')
-			array_push($command, '-bios', $machine->bios);
-		return [...$command, '-autoboot_script', $script, ...$extra];
-	}
-
-	/**
 	 * @return string[]
 	 */
 	public function rompathDirectories(): array {
@@ -83,8 +57,17 @@ final class Mame {
 	}
 
 	private static function run(array $command, array $stdout): void {
-		$process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => $stdout, 2 => ['file', '/dev/null', 'w']], $pipes);
-		$code    = proc_close($process);
+		$pipes = [];
+		$process = proc_open(
+			$command,
+			[
+				0 => ['file', '/dev/null', 'r'],
+				1 => $stdout,
+				2 => ['file', '/dev/null', 'w']
+			],
+			$pipes
+		);
+		$code = proc_close($process);
 		if ($code !== 0)
 			throw new \RuntimeException(implode(' ', $command) . " failed with exit code $code");
 	}

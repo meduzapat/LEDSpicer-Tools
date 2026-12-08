@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\Mame;
+
 /**
- * One headless MAME process for one set, in its own temporary directory.
+ * One headless MAME process for one set, in its own temporary directory (created by the caller).
  */
 final class Job {
 
@@ -19,6 +21,20 @@ final class Job {
 		6 => 'config',
 	];
 
+	/// MAME options that keep every run headless, deterministic and away from the user's setup.
+	private const OPTIONS = [
+		'-noreadconfig', '-noplugins',
+		'-video', 'none', '-sound', 'none', '-nothrottle', '-output', 'none',
+		'-keyboardprovider', 'none', '-mouseprovider', 'none', '-lightgunprovider', 'none',
+		'-joystickprovider', 'none', '-midiprovider', 'none',
+	];
+
+	/// Environment for every run: with a display present, SDL opens a window even under -video none.
+	private const ENV = ['SDL_VIDEODRIVER' => 'dummy'];
+
+	/// Writable directories redirected into the run's temporary directory.
+	private const DIRECTORIES = ['nvram', 'cfg', 'diff', 'snapshot'];
+
 	/// Seconds between SIGTERM and SIGKILL on timeout.
 	private const KILL_GRACE = 5;
 
@@ -29,31 +45,49 @@ final class Job {
 		$started,
 		$killAt;
 
-	private bool $timedOut = false;
+	/// Stopping: on timeout or user interrupt.
+	private bool $killed = false;
 
 	/**
 	 * @param string[] $command full MAME command line.
+	 * @param array<string, string> $env variables for discover.lua.
 	 */
 	public function __construct(
 		public readonly Machine $machine,
 		public readonly string $tempDir,
-		array $command,
-		int $timeout,
+		private readonly array $command,
+		private readonly array $env,
+		private readonly int $timeout,
+		public readonly bool $powerCycled = false,
 	) {
-		mkdir($tempDir, 0700, true);
 		$this->started = microtime(true);
 		$this->killAt  = $this->started + $timeout;
 		$this->process = proc_open(
 			$command,
-			[0 => ['file', '/dev/null', 'r'], 1 => ['file', "$tempDir/mame.log", 'w'], 2 => ['redirect', 1]],
+			[0 => ['file', '/dev/null', 'r'], 1 => ['file', $this->logFile(), 'w'], 2 => ['redirect', 1]],
 			$pipes,
 			null,
-			[...getenv(), 'MAMECREDITS_OUT' => $this->resultFile()]
+			[...getenv(), ...self::ENV, ...$env, 'MAMECREDITS_OUT' => $this->resultFile()]
 		);
 	}
 
 	/**
-	 * Result row once MAME has exited, null while it still runs.
+	 * Command line for one discovery run.
+	 *
+	 * @param string[] $extra user supplied MAME arguments.
+	 * @return string[]
+	 */
+	public static function command(Mame $mame, Machine $machine, string $tempDir, string $script, int $seconds, array $extra): array {
+		$command = [$mame->binary, $machine->name, ...self::OPTIONS, '-rompath', $mame->rompath, '-str', (string) $seconds];
+		foreach (self::DIRECTORIES as $directory)
+			array_push($command, "-{$directory}_directory", "$tempDir/$directory");
+		if ($machine->bios !== '')
+			array_push($command, '-bios', $machine->bios);
+		return [...$command, '-autoboot_script', $script, ...$extra];
+	}
+
+	/**
+	 * Result row once MAME has exited (every results column), null while it still runs.
 	 *
 	 * @return array<string, string>|null
 	 */
@@ -71,12 +105,26 @@ final class Job {
 	}
 
 	/**
+	 * The same run again on the NVRAM this one saved, like switching the cabinet off and on:
+	 * games that initialize their NVRAM on first boot (robotron) only work from the second, and
+	 * discover.lua lets it boot before coins (altbeast counts boot coins up to its credit limit).
+	 *
+	 * @param bool $keepHints verify runs have nothing but their hint; a discovery drops them, as a hint
+	 *                        can lead the first run astray (a parent's coin total, cencourt).
+	 */
+	public function powerCycle(bool $keepHints): self {
+		unlink($this->resultFile());
+		$env = [...($keepHints ? $this->env : array_diff_key($this->env, ['MAMECREDITS_HINTS' => true])), 'MAMECREDITS_POWER_CYCLED' => '1'];
+		return new self($this->machine, $this->tempDir, $this->command, $env, $this->timeout, true);
+	}
+
+	/**
 	 * Stops MAME, used on timeout and on user interrupt.
 	 */
 	public function kill(): void {
-		if (!$this->timedOut) {
-			$this->timedOut = true;
-			$this->killAt   = microtime(true) + self::KILL_GRACE;
+		if (!$this->killed) {
+			$this->killed = true;
+			$this->killAt = microtime(true) + self::KILL_GRACE;
 			proc_terminate($this->process, SIGTERM);
 		}
 		elseif (microtime(true) >= $this->killAt) {
@@ -93,11 +141,16 @@ final class Job {
 	}
 
 	/**
-	 * @return array<string, string>
+	 * @return array<string, string> every results column, empty when the run did not report it.
 	 */
 	private function row(int $exitCode): array {
-		$row = ['set' => $this->machine->name, 'driver_status' => $this->machine->driverStatus, 'bios' => $this->machine->bios];
-		if ($this->timedOut)
+		$row = [
+			...array_fill_keys(Results::COLUMNS, ''),
+			'set'           => $this->machine->name,
+			'driver_status' => $this->machine->driverStatus,
+			'bios'          => $this->machine->bios,
+		];
+		if ($this->killed)
 			return [...$row, 'status' => Status::Error->value, 'reason' => 'timeout'];
 		if ($exitCode !== 0)
 			return [...$row, 'status' => Status::Error->value, 'reason' => self::EXIT_REASONS[$exitCode] ?? "exit_$exitCode"];

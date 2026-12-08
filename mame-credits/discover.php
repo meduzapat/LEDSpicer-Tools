@@ -5,13 +5,19 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\Mame;
+use LEDSpicerTools\Common\Rules;
+
 // Any warning is a bug: crash loudly.
 set_error_handler(function (int $severity, string $message, string $file, int $line): never {
 	throw new \ErrorException($message, 0, $severity, $file, $line);
 });
 
+// LEDSpicerTools\<Tool>\<Class> lives in <tool>/src/<Class>.php; Common is shared by the tools.
 spl_autoload_register(function (string $class): void {
-	require __DIR__ . '/src/' . substr($class, strlen(__NAMESPACE__) + 1) . '.php';
+	$directories = ['Common' => '/../common/src/', 'MameCredits' => '/src/'];
+	[, $tool, $name] = explode('\\', $class);
+	require __DIR__ . $directories[$tool] . "$name.php";
 });
 
 $options = new Options(array_slice($argv, 1));
@@ -19,4 +25,14 @@ if ($options->help) {
 	echo Options::USAGE;
 	exit(0);
 }
-exit((new Launcher($options, new Mame('mame'), __DIR__ . '/lua/discover.lua'))->run());
+$config   = __DIR__ . '/config';
+$mame     = new Mame('mame');
+$launcher = new Launcher(
+	$options,
+	$mame,
+	__DIR__ . '/lua/discover.lua',
+	new Overrides("$config/overrides.txt", $mame->version),
+	new Rules("$config/ignore.txt", false, $mame->version),
+	new Tuning("$config/tuning.txt", $mame->version)
+);
+exit($launcher->run());
