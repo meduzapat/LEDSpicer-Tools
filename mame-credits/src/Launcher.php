@@ -12,6 +12,10 @@ final class Launcher {
 	/// Seconds between process polls.
 	private const POLL_INTERVAL = 0.1;
 
+	/// Reasons that run a set once more after a power cycle; also when coins went in but no credit was spent:
+	/// coins during boot may have confused the search.
+	private const POWER_CYCLE = ['no_reaction', 'no_spend', 'no_start'];
+
 	private bool $interrupted = false;
 
 	private Hints $hints;
@@ -38,7 +42,7 @@ final class Launcher {
 	public function run(): int {
 		$begin = microtime(true);
 		$cache = "{$this->options->data}/cache/{$this->mame->folder}";
-		foreach ([$cache, "$this->resultsDir/logs", $this->tempRoot] as $directory) {
+		foreach ([$cache, "$this->resultsDir/logs"] as $directory) {
 			if (!is_dir($directory))
 				mkdir($directory, 0755, true);
 		}
@@ -54,11 +58,37 @@ final class Launcher {
 		if ($this->options->dat) {
 			Dat::write("$this->resultsDir/credits.dat", $results->rows(), $machines, $this->mame->build);
 			echo "$this->resultsDir/credits.dat\n";
-			rmdir($this->tempRoot);
 			return 0;
 		}
 		$this->hints = new Hints($machines, "{$this->options->data}/results", $this->mame->folder, $results);
-		$queue       = [];
+		[$queue, $skipped] = $this->queue($machines, $results);
+
+		mkdir($this->tempRoot, 0755, true);
+		pcntl_async_signals(true);
+		foreach ([SIGINT, SIGTERM] as $signal)
+			pcntl_signal($signal, fn() => $this->interrupted = true);
+
+		$this->runQueue($queue, $results);
+		$results->save();
+		rmdir($this->tempRoot);
+
+		$summary = [...$results->summary(), ...$skipped];
+		ksort($summary);
+		foreach ($summary as $key => $count)
+			printf("%8d  %s\n", $count, $key);
+		printf("Elapsed %.1fs%s\n", microtime(true) - $begin, $this->interrupted ? ', interrupted' : '');
+		return $this->interrupted ? 130 : 0;
+	}
+
+	/**
+	 * Requested sets to run, parents first (their results become their clones' hints), and the count of
+	 * skipped ones per "skipped:reason".
+	 *
+	 * @param array<string, Machine> $machines
+	 * @return array{Machine[], array<string, int>}
+	 */
+	private function queue(array $machines, Results $results): array {
+		$queue   = [];
 		$skipped = [];
 		foreach ($this->select($machines) as $machine) {
 			$reason = $this->skipReason($machine);
@@ -70,23 +100,8 @@ final class Launcher {
 				$queue[] = $machine;
 			}
 		}
-
-		pcntl_async_signals(true);
-		foreach ([SIGINT, SIGTERM] as $signal)
-			pcntl_signal($signal, fn() => $this->interrupted = true);
-
-		// Parents first: their results become their clones' hints.
 		usort($queue, fn(Machine $a, Machine $b): int => ($a->cloneof !== '') <=> ($b->cloneof !== ''));
-		$this->runQueue($queue, $results);
-		$results->save();
-		rmdir($this->tempRoot);
-
-		$summary = [...$results->summary(), ...$skipped];
-		ksort($summary);
-		foreach ($summary as $key => $count)
-			printf("%8d  %s\n", $count, $key);
-		printf("Elapsed %.1fs%s\n", microtime(true) - $begin, $this->interrupted ? ', interrupted' : '');
-		return $this->interrupted ? 130 : 0;
+		return [$queue, $skipped];
 	}
 
 	private function skipReason(Machine $machine): ?string {
@@ -163,8 +178,7 @@ final class Launcher {
 				if ($row === null)
 					continue;
 				unset($running[$index]);
-				// Also when coins went in but no credit was spent: coins during boot may have confused the search.
-				if (!$this->interrupted && !$job->powerCycled && in_array($row['reason'], ['no_reaction', 'no_spend', 'no_start'], true)) {
+				if (!$this->interrupted && !$job->powerCycled && in_array($row['reason'], self::POWER_CYCLE, true)) {
 					// A seeded set powers up on its seed again: the first run's coins stay in its NVRAM (term2: a
 					// wrong hint's coins left it at its credit limit).
 					$this->seed($job->machine, $job->tempDir);

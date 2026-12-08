@@ -2,26 +2,16 @@
 
 What discovery found that the runtime plugin (reading `credits.dat`) must handle.
 
-## What LEDSpicer receives
+## Protocol
 
-Coin interactions only, per player; game states (demo, in game, continue, game over) are a possible
-later version: the counter cannot tell demo from in game with 0 credits.
-
-| Event | Source | Lights |
-|---|---|---|
-| `coin` | The COINn input itself, desirable but optional | — |
-| `credit` | The credit counter goes up: enough coins paid a play | Coin slot stops blinking (or keeps, user mode); Start blinks |
-| `game_started` | The counter goes down: Start pressed, or a timer started the game | Start stops blinking |
-
-Two flows, told apart by `start_mode` in `credits.dat`:
+What the plugin reports to LEDSpicer is defined in the plugin repository (LEDSpicer-MAME-CoinOp,
+`PROTOCOL.md`). `start_mode` in `credits.dat` tells the two flows apart:
 
 - `input`: coin(s) → credit → Start (or the timer, `auto_start=yes`).
-- `coin`: coin(s) → the game starts at the price, Start never blinks. Auto starting games are single
-  player or have one coin slot per player, so the player is the slot's.
+- `coin`: coin(s) → the game starts at the price, Start never blinks.
 
 `credit_buys=extend` games (coins add health or time: Gauntlet, PlayChoice-10) never spend a credit at
-start: the join input in `credits.dat` gives `game_started`. Known from testing only (overrides).
-Coin slots are shared or per player (`credits1=`/`credits2=`), and continues may cost less than a play.
+start: the join input in `credits.dat` is the start. Known from testing only (overrides).
 
 ## Findings
 
@@ -42,5 +32,8 @@ Coin slots are shared or per player (`credits1=`/`credits2=`), and continues may
   (one decimal digit per byte, size 2), `bin/N` (binary in N parts per credit: credits = value // N, thndrx2 `bin/12`).
 - **Per player:** `credits1=`/`credits2=` when each player has a counter (TMNT); coinage can differ per
   slot (`coinage=1/1|1/2`, Neo Geo MVS).
+- **Start inputs** are the start input, a player button or the pedal (roadblst), as MAME input tokens.
+- **Not in `credits.dat`:** sets that never succeeded, or are ignored (see the profiler README, known issues).
+  The plugin reports them as unknown; users can profile them by hand.
 - **Launch message DIPs:** read the switches in `dips=` live and report their setting names (free play,
   coinage, cabinet, coin slots, players). Settings kept in EEPROM/NVRAM menus are not readable that way.

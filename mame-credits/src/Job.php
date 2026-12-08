@@ -29,7 +29,8 @@ final class Job {
 		$started,
 		$killAt;
 
-	private bool $timedOut = false;
+	/// Stopping: on timeout or user interrupt.
+	private bool $killed = false;
 
 	/**
 	 * @param string[] $command full MAME command line.
@@ -47,7 +48,7 @@ final class Job {
 		$this->killAt  = $this->started + $timeout;
 		$this->process = proc_open(
 			$command,
-			[0 => ['file', '/dev/null', 'r'], 1 => ['file', "$tempDir/mame.log", 'w'], 2 => ['redirect', 1]],
+			[0 => ['file', '/dev/null', 'r'], 1 => ['file', $this->logFile(), 'w'], 2 => ['redirect', 1]],
 			$pipes,
 			null,
 			[...getenv(), ...$env, 'MAMECREDITS_OUT' => $this->resultFile()]
@@ -90,9 +91,9 @@ final class Job {
 	 * Stops MAME, used on timeout and on user interrupt.
 	 */
 	public function kill(): void {
-		if (!$this->timedOut) {
-			$this->timedOut = true;
-			$this->killAt   = microtime(true) + self::KILL_GRACE;
+		if (!$this->killed) {
+			$this->killed = true;
+			$this->killAt = microtime(true) + self::KILL_GRACE;
 			proc_terminate($this->process, SIGTERM);
 		}
 		elseif (microtime(true) >= $this->killAt) {
@@ -118,7 +119,7 @@ final class Job {
 			'driver_status' => $this->machine->driverStatus,
 			'bios'          => $this->machine->bios,
 		];
-		if ($this->timedOut)
+		if ($this->killed)
 			return [...$row, 'status' => Status::Error->value, 'reason' => 'timeout'];
 		if ($exitCode !== 0)
 			return [...$row, 'status' => Status::Error->value, 'reason' => self::EXIT_REASONS[$exitCode] ?? "exit_$exitCode"];

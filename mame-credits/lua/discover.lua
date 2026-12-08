@@ -205,6 +205,13 @@ local ITEM_MAX = 0x10000
 -- with hundreds of megabytes reached 9 GB. Counters live in small work RAM, not in PC-class main memory.
 local REGION_MAX = 0x4000000
 
+-- Space name prefix of a device byte array: "item:<item name>".
+local ITEM = "item:"
+
+local function isItem(space)
+	return space:sub(1, #ITEM) == ITEM
+end
+
 -- The main CPU: :maincpu, else the first CPU of the device tree (draco's is :cdp1802, racedriv's
 -- :mainpcb:maincpu; rimrockn lists its sound CPU first).
 local function mainCpu()
@@ -218,6 +225,7 @@ local function mainCpu()
 	end
 end
 
+-- Whether a device has an address space: one without keeps its memory in save state items only.
 local function hasSpaces(device)
 	for _ in pairs(device.spaces) do
 		return true
@@ -225,13 +233,12 @@ local function hasSpaces(device)
 	return false
 end
 
--- Readable RAM of every address space, each share once; shares no space maps are read directly, and with
--- `items` so are byte arrays of devices without an address space (save state items).
+-- Readable RAM of every address space into `list`, each share once (`used` by tag).
 -- A map names shares relative to the device owning the map, so shares match by their last tag part.
 -- A memory mapper (System 16B/18: Sega 315-5195) moves shares at runtime: a mapped share is read through
 -- the space while a sample of it matches the share, through the share once it does not.
-local function regions(items)
-	local shares, banks, used, list, main = {}, {}, {}, {}, mainCpu()
+local function spaceRegions(list, used, main)
+	local shares, banks = {}, {}
 	for tag, share in pairs(machine.memory.shares) do
 		shares[tag:match("[^:]+$")] = {tag = tag, share = share}
 	end
@@ -249,7 +256,7 @@ local function regions(items)
 						used[held.tag], held = true, nil
 					end
 					local first, last = entry.address_start, entry.address_end
-					local region = {
+					local region      = {
 						cpu = tag, space = name, first = first, last = last,
 						rank = (tag == main and 0 or 2) + (entry.write.handlertype == "ram" and 0 or 1),
 						read = function() return space:read_range(first, last, 8) end,
@@ -287,9 +294,15 @@ local function regions(items)
 			end
 		end
 	end
-	-- RAM devices: memory a CPU installs at startup instead of mapping it (main RAM of the PlayStation based
-	-- boards: ZN, Namco System 11/12, System 573), read through their save state items like cheatfind does.
-	-- A RAM device is known by its items: other devices may also be called "ram" (bfcobra, multigam crashed).
+end
+
+-- Memory devices keep outside every address space, read through their save state items into `list`.
+-- RAM devices: memory a CPU installs at startup instead of mapping it (main RAM of the PlayStation based
+-- boards: ZN, Namco System 11/12, System 573), read like cheatfind does. A RAM device is known by its items:
+-- other devices may also be called "ram" (bfcobra, multigam crashed).
+-- With `items`, byte arrays of devices without an address space too: Konami tilemap chips hold rackemup's and
+-- suratk's credits, reached by the CPU through handlers. Items named after a tag are memory shares, read apart.
+local function deviceRegions(list, main, items)
 	for tag, device in pairs(machine.devices) do
 		if device.items["0/m_pointer"] and device.items["0/m_size"] then
 			local size  = emu.item(device.items["0/m_size"]):read(0)
@@ -302,14 +315,11 @@ local function regions(items)
 				}
 			end
 		elseif items and not hasSpaces(device) then
-			-- Byte arrays a device keeps outside every address space, read through its save state items:
-			-- Konami tilemap chips hold rackemup's and suratk's credits, reached by the CPU through handlers.
-			-- Items named after a tag are memory shares, read above.
 			for name, index in pairs(device.items) do
 				local item = emu.item(index)
 				if item.size == 1 and item.count <= ITEM_MAX and not name:find(":", 1, true) then
 					list[#list + 1] = {
-						cpu = tag, space = "item:" .. name, first = 0, last = item.count - 1, rank = 3,
+						cpu = tag, space = ITEM .. name, first = 0, last = item.count - 1, rank = 3,
 						read = function() return item:read_block(0, item.count) end,
 						peek = function(offset) return item:read(offset - 1) end,
 					}
@@ -317,6 +327,13 @@ local function regions(items)
 			end
 		end
 	end
+end
+
+-- Every readable region: address spaces, devices, then shares no space maps (rank 4).
+local function regions(items)
+	local list, used, main = {}, {}, mainCpu()
+	spaceRegions(list, used, main)
+	deviceRegions(list, main, items)
 	for tag, share in pairs(machine.memory.shares) do
 		if not used[tag] and share.size <= SHARE_MAX then
 			list[#list + 1] = {
@@ -383,11 +400,11 @@ end
 -- before it (address = tens, "digits") or after it ("digits_le").
 local function counter(list, candidate, state)
 	local index, offset = Search.split(candidate)
-	local region   = list[index]
+	local region        = list[index]
 	if state.unit and region.rank > 1 then
 		return nil
 	end
-	local found    = {
+	local found = {
 		candidate = candidate, state = state, region = region, offset = offset, address = region.first + offset - 1, size = 1,
 		encoding = state.unit and "bin/" .. state.unit or Search.encodingName(state.encoding), unit = state.unit,
 		credits = state.credits, spacing = state.spacing,
@@ -433,8 +450,19 @@ local function sort(counters)
 	return counters
 end
 
--- Coins until bytes step like a credit counter, leaving out the `excluded` locations; returns them sorted,
--- whether the credit limit was hit and the seconds the game took to count credits (its boot time, at most).
+-- The counters not `excluded`, in order.
+local function kept(counters, excluded)
+	local list = {}
+	for _, found in ipairs(counters) do
+		if not excluded[where(found)] then
+			list[#list + 1] = found
+		end
+	end
+	return list
+end
+
+-- Coins until bytes step like a credit counter, leaving out the `excluded` locations; returns them sorted
+-- and the seconds the game took to count credits (its boot time, at most).
 local function findCounters(list, coin, excluded)
 	local search   = Search.new()
 	local before   = snapshot(list)
@@ -461,25 +489,23 @@ local function findCounters(list, coin, excluded)
 	local function found()
 		local counters = {}
 		for _, entry in ipairs(search:confirmed(CONFIRM_CHANGES)) do
-			local found = counter(list, entry.candidate, entry.state)
-			if found and not excluded[where(found)] then
-				counters[#counters + 1] = found
-			end
+			counters[#counters + 1] = counter(list, entry.candidate, entry.state)
 		end
-		return sort(counters)
+		return sort(kept(counters, excluded))
 	end
 
 	-- The long idle may still drop what a coin confirmed: a slow timer.
 	local counters
 	repeat
 		cycle()
-		if #found() > 0 then
-			idle(LONG_IDLE)
-		end
 		counters = found()
+		if #counters > 0 then
+			idle(LONG_IDLE)
+			counters = found()
+		end
 	until #counters > 0 or emu.time() > deadline
 	if #counters == 0 then
-		return {}, false
+		return {}
 	end
 	local boot = emu.time() - began
 
@@ -518,7 +544,7 @@ local function findCounters(list, coin, excluded)
 
 	-- Candidates confirmed while counting up to ENCODE_CREDITS have not seen a long idle yet.
 	idle(LONG_IDLE)
-	return found(), saturated, boot
+	return found(), boot
 end
 
 -- Known locations to verify before searching, best first: "method,cpu,space,address,encoding;...".
@@ -629,17 +655,6 @@ local function saturate(found, coin)
 	end
 end
 
--- The counters not `excluded`, in order.
-local function kept(counters, excluded)
-	local list = {}
-	for _, found in ipairs(counters) do
-		if not excluded[where(found)] then
-			list[#list + 1] = found
-		end
-	end
-	return list
-end
-
 -- After a reset: waits the boot time, then coins until the counter holds `wanted` credits.
 -- Games may count coins before they accept a start, and may keep their credits through a reset.
 local function ready(found, coin, wanted, boot)
@@ -652,8 +667,8 @@ local function ready(found, coin, wanted, boot)
 	return value(found) >= wanted
 end
 
--- Presses each input, in up to START_ROUNDS rounds, until counters lose credits; returns the input
--- token, the cost and the counters that paid. Without a loss, returns whether any input changed a counter.
+-- Presses each input, in up to START_ROUNDS rounds, until counters lose credits; returns {token, cost, paid}
+-- (the input, the credits it took, the counters that paid) or nil, and whether any press changed a counter.
 -- A press adds no credits: a counter that rises follows the inputs (sound, coin totals) and is `excluded`.
 local function start(counters, inputs, excluded)
 	local changed = false
@@ -674,12 +689,13 @@ local function start(counters, inputs, excluded)
 				changed = changed or value(found) ~= before[index].credits
 				-- More than MAX_STEP credits gone is no start, the byte is no credit counter; a scaled counter loses
 				-- exactly one credit (thndrx2: 12).
+				local key  = where(found)
 				local loss = -change(found, before[index])
 				if loss < 0 then
-					excluded[where(found)] = true
+					excluded[key] = true
 				end
 				local whole = not found.unit or loss == 1 and before[index].byte - found.region.peek(found.offset) == found.unit
-				loss = loss <= Search.MAX_STEP and whole and not excluded[where(found)] and loss or 0
+				loss = loss <= Search.MAX_STEP and whole and not excluded[key] and loss or 0
 				if loss > 0 and (cost == nil or loss < cost) then
 					cost, paid = loss, {}
 				end
@@ -688,20 +704,15 @@ local function start(counters, inputs, excluded)
 				end
 			end
 			if cost then
-				return token(input), cost, paid
+				return {token = token(input), cost = cost, paid = paid}, true
 			end
 		end
 	end
 	return nil, changed
 end
 
-local function discover()
-	local coins = {field("COIN1"), field("COIN2")}
-	if not coins[1] then
-		return {status = "found", reason = "no_coin_field"}
-	end
-	local result = {freeplay = "none", lockout_suspected = "no", auto_start = "no"}
-
+-- Reports the free play switches and turns free play off; false when the game has no paid setting.
+local function disableFreePlay(result)
 	local switches = freePlaySwitches()
 	result.dips    = dipReferences(switches)
 	local disabled = false
@@ -710,7 +721,7 @@ local function discover()
 		result.freeplay_default = entry.on and "on" or "off"
 		if entry.on then
 			if not entry.off then
-				return {status = "found", reason = "freeplay_only", freeplay = entry.kind, freeplay_default = "on"}
+				return false
 			end
 			entry.switch.user_value, disabled = entry.off, true
 		end
@@ -718,103 +729,85 @@ local function discover()
 	if disabled then
 		softReset()
 	end
+	return true
+end
 
-	if os.getenv("MAMECREDITS_POWER_CYCLED") or tuning.quiet_boot then
-		wait(QUIET_BOOT)
-	end
-
-	-- Hints first: a confirmed hint replaces the search; verify mode only checks them.
+-- Finds the credit counters into `run`: the regions, the counters sorted, the boot time and the method.
+-- A confirmed hint replaces the search; verify mode only checks the hints and is false when none confirms.
+local function locate(run, result)
 	-- Device byte arrays are read from the start only when a hint points into one.
 	local hinted, items = hints(), false
 	for _, hint in ipairs(hinted) do
-		items = items or hint.space:find("^item:") ~= nil
+		items = items or isItem(hint.space)
 	end
-	local list = regions(items)
-	local counters, saturated, boot, method, excluded = {}, false, nil, "search", {}
+	run.list    = regions(items)
 	local began = emu.time()
 	for _, hint in ipairs(hinted) do
-		local found = located(list, hint)
-		if found and confirms(found, coins[1]) then
-			counters, boot, method = {found}, emu.time() - began, hint.method
-			saturate(found, coins[1])
-			break
+		local found = located(run.list, hint)
+		if found and confirms(found, run.coin) then
+			run.counters, run.boot, run.method = {found}, emu.time() - began, hint.method
+			saturate(found, run.coin)
+			return true
 		end
 	end
-	-- Like a search without a counter, so the launcher power cycles it the same way.
-	if #counters == 0 and os.getenv("MAMECREDITS_MODE") == "verify" then
-		return {status = "found", reason = "no_reaction"}
+	if os.getenv("MAMECREDITS_MODE") == "verify" then
+		return false
 	end
-	if #counters == 0 then
-		counters, saturated, boot = findCounters(list, coins[1], excluded)
-	end
+	run.counters, run.boot = findCounters(run.list, run.coin, run.excluded)
 	-- Second search: coin lockout off, and device byte arrays too (rackemup's credits are in its K007342).
 	-- Only then: their timers and sound registers step like credits and took over sets the address spaces
 	-- solve (rimrockn, gt99).
-	if #counters == 0 then
+	if #run.counters == 0 then
 		machine.options.entries.coin_lockout:value(false)
-		list = regions(true)
-		counters, saturated, boot = findCounters(list, coins[1], excluded)
-		result.lockout_suspected = #counters > 0 and not counters[1].region.space:find("^item:") and "yes" or "no"
+		run.list               = regions(true)
+		run.counters, run.boot = findCounters(run.list, run.coin, run.excluded)
+		result.lockout_suspected = #run.counters > 0 and not isItem(run.counters[1].region.space) and "yes" or "no"
 	end
+	return true
+end
 
-	-- Start is tried right after the coins, then from a reset when the leader starts by itself or missed: a coin,
-	-- then Start at once, before a start countdown runs out (PGM: 6 s). Counters that rose on a press are gone,
-	-- a new leader starts over; when none is left (hharry: coin totals confirm before the credits), the search
-	-- runs once more without them.
-	local token, cost, paid, again, reset = nil, nil, nil, true, false
-	while #counters > 0 and not token do
-		local leader = counters[1]
+-- Starts player 1, see start(): right after the coins, then from a reset when the leader starts by itself or
+-- missed: a coin, then Start at once, before a start countdown runs out (PGM: 6 s). Counters that rose on a
+-- press are gone, a new leader starts over; when none is left (hharry: coin totals confirm before the credits),
+-- the search runs once more without them.
+local function startFirst(run)
+	local started, changed, again, reset = nil, false, true, false
+	while #run.counters > 0 and not started do
+		local leader = run.counters[1]
 		if leader.autoStart or reset then
 			softReset()
-			ready(leader, coins[1], 1, boot)
+			ready(leader, run.coin, 1, run.boot)
 		end
-		token, cost, paid = start(counters, startInputs(1), excluded)
-		counters = kept(counters, excluded)
-		if #counters == 0 and again then
+		started, changed = start(run.counters, startInputs(1), run.excluded)
+		run.counters     = kept(run.counters, run.excluded)
+		if #run.counters == 0 and again then
 			softReset()
-			counters, saturated, boot = findCounters(list, coins[1], excluded)
-			again, reset = false, false
-		elseif counters[1] == leader and (reset or leader.autoStart) then
+			run.counters, run.boot = findCounters(run.list, run.coin, run.excluded)
+			again, reset           = false, false
+		elseif run.counters[1] == leader and (reset or leader.autoStart) then
 			break
 		else
 			reset = true
 		end
 	end
-	if #counters == 0 then
-		result.status, result.reason = "found", next(excluded) and "no_start" or "no_reaction"
-		return result
-	end
-	result.auto_start = counters[1].autoStart and "yes" or "no"
-	paid = token and paid
-	local chosen = (paid or counters)[1]
-	local cpu, space, address = location(chosen)
-	result.cpu, result.space = cpu, space
-	result.address, result.size, result.encoding = string.format("%x", address), chosen.size, chosen.encoding
-	result.max_credits      = chosen.limit and Search.decode(chosen.limit, chosen.encoding) or ""
-	result.coins_per_credit = chosen.spacing .. "/" .. chosen.credits
-	result.candidates       = #(paid or counters)
-	-- No credit spent: Start missed, or coins buy health or time (credit_buys=extend, an override after review).
-	if not token then
-		result.status, result.reason = "found", cost and "no_start" or "no_spend"
-		return result
-	end
-	result.start_mode, result.credit_buys, result.start1_field, result.start1_cost = "input", "play", token, cost
+	return started, changed
+end
 
-	-- Second player: shared credits, or its own counter fed by its own coin slot.
+-- Second player: shared credits, or its own counter fed by its own coin slot, then its start input.
+-- False when the slot adds more than MAX_STEP credits: no credit counter does (mvsc2: a sound RAM byte took +52).
+local function startSecond(run, result, chosen, coin2)
 	result.credit_scope = "shared"
-	local second, coin2 = chosen, coins[1]
-	local added = coins[2] and adds(chosen, coins[2])
-	-- No coin slot adds more than MAX_STEP credits to a credit counter (mvsc2: a sound RAM byte took +52).
+	local second, coin  = chosen, run.coin
+	local added         = coin2 and adds(chosen, coin2)
 	if added and added > Search.MAX_STEP then
-		result.status, result.reason = "found", "implausible"
-		return result
+		return false
 	end
 	if added and added > 0 then
 		result.coins_per_credit = result.coins_per_credit .. "|" .. chosen.spacing .. "/" .. added
 	elseif added then
-		local own = findCounters(list, coins[2], excluded)
+		local own = findCounters(run.list, coin2, run.excluded)
 		if #own > 0 then
-			result.credit_scope, second, coin2 = "per_player", own[1], coins[2]
+			result.credit_scope, second, coin = "per_player", own[1], coin2
 			result.address          = result.address .. string.format("|%x", select(3, location(second)))
 			result.coins_per_credit = result.coins_per_credit .. "|" .. second.spacing .. "/" .. second.credits
 		end
@@ -822,17 +815,62 @@ local function discover()
 	local inputs = startInputs(2)
 	if #inputs > 0 then
 		softReset()
-		local field2, cost2 = nil, nil
-		if ready(second, coin2, START2_CREDITS, boot) then
-			field2, cost2 = start({second}, inputs, excluded)
+		local started = ready(second, coin, START2_CREDITS, run.boot) and start({second}, inputs, run.excluded)
+		if started then
+			result.start2_field, result.start2_cost = started.token, started.cost
 		end
-		if field2 then
-			result.start2_field, result.start2_cost = field2, cost2
-		end
+	end
+	return true
+end
+
+local function discover()
+	local coins = {field("COIN1"), field("COIN2")}
+	if not coins[1] then
+		return {status = "found", reason = "no_coin_field"}
+	end
+	local result = {status = "found", freeplay = "none", lockout_suspected = "no", auto_start = "no"}
+	if not disableFreePlay(result) then
+		result.reason = "freeplay_only"
+		return result
+	end
+	if os.getenv("MAMECREDITS_POWER_CYCLED") or tuning.quiet_boot then
+		wait(QUIET_BOOT)
+	end
+
+	local run = {coin = coins[1], excluded = {}, method = "search"}
+	-- Like a search without a counter, so the launcher power cycles it the same way.
+	if not locate(run, result) then
+		result.reason = "no_reaction"
+		return result
+	end
+	local started, changed = startFirst(run)
+	if #run.counters == 0 then
+		result.reason = next(run.excluded) and "no_start" or "no_reaction"
+		return result
+	end
+	local candidates            = started and started.paid or run.counters
+	local chosen                = candidates[1]
+	local cpu, space, address   = location(chosen)
+	result.auto_start           = run.counters[1].autoStart and "yes" or "no"
+	result.cpu, result.space    = cpu, space
+	result.address, result.size = string.format("%x", address), chosen.size
+	result.encoding             = chosen.encoding
+	result.max_credits          = chosen.limit and Search.decode(chosen.limit, chosen.encoding) or ""
+	result.coins_per_credit     = chosen.spacing .. "/" .. chosen.credits
+	result.candidates           = #candidates
+	-- No credit spent: Start missed, or coins buy health or time (credit_buys=extend, an override after review).
+	if not started then
+		result.reason = changed and "no_start" or "no_spend"
+		return result
+	end
+	result.start_mode, result.credit_buys, result.start1_field, result.start1_cost = "input", "play", started.token, started.cost
+	if not startSecond(run, result, chosen, coins[2]) then
+		result.reason = "implausible"
+		return result
 	end
 	-- Later steps may have settled an "any" encoding.
 	result.encoding = chosen.encoding
-	result.status, result.reason, result.method = "success", "", method
+	result.status, result.reason, result.method = "success", "", run.method
 	return result
 end
 

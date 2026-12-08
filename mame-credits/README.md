@@ -43,6 +43,47 @@ starts from a copy of it.
 
 Arguments after `--` are passed to MAME.
 
+## How discovery works
+
+One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search.lua`):
+
+1. Free play switches are turned off; a game with no paid setting ends as `freeplay_only`.
+2. **Hints** first: known locations from other MAME versions, the parent, or the BIOS family once
+   3 parents agree. A hint is confirmed by coins the way the search confirms a counter; a confirmed hint
+   replaces the search.
+3. **Search**: coins go in while every readable byte is compared; a byte that steps with the coins
+   (1 or more credits per pattern of coins, steps differing by 1 at most) and holds through idle windows
+   is a counter. Regions, most plausible first: the main CPU's RAM (`:maincpu`, else the first CPU with a
+   program space), RAM devices, other CPUs, memory shares no CPU maps.
+4. **Second search**, only when the first finds nothing: coin lockout off, and byte arrays of devices
+   without an address space too (chip RAM such as Konami tilemap chips, `space=item:<name>`, up to 64 KB).
+   Searched earlier, their timers and sound registers stepped like credits and took over sets the first
+   search solves.
+5. **Start**: player 1's start input, then its buttons 1 to 8, then its pedal, in up to 3 rounds; the
+   counter must lose credits. Counters that rise on a press are dropped and the search runs once more
+   without them. A game that starts by itself is started again from a reset, coin then Start at once.
+6. **Second player**: shared credits, or its own counter fed by its own coin slot, then its start input.
+7. A set with no reaction, no credit spent or no start runs once more after a **power cycle** (the NVRAM the
+   first run saved, booting without coins first); still deaf, it is `needs_setup`.
+
+Verify runs check a success's own location only, on fresh directories.
+
+## Results
+
+| Status:reason | Meaning |
+|---|---|
+| `success` | Counter found and a start spent credits. `verified` says whether a verify run confirmed it. |
+| `success:override` | Found, completed from `overrides.txt`. |
+| `found:no_spend` | Counter found, no input spent a credit: missed start, coins buying time, or a start by coin. |
+| `found:no_start` | Counter found, but presses only changed bytes that follow the inputs. |
+| `found:no_reaction` | Nothing stepped with the coins. |
+| `found:needs_setup` | No reaction after a power cycle either: a first-boot setup (seed needed) or broken. |
+| `found:implausible` | The second coin slot added more credits than a credit counter takes. |
+| `found:freeplay_only`, `found:no_coin_field` | Nothing to discover. |
+| `error:timeout` | The emulated (`--seconds`) or wall clock (`--timeout`) limit ended the run. |
+| `error:script` | discover.lua failed; the traceback is in the set's log. |
+| `error:missing_files`, `error:fatal`, `error:exit_N` | MAME failed: ROMs missing, a fatal error, a crash. |
+
 ## Several MAME versions
 
 Results are kept per MAME version, named from the binary's version, so versions never overwrite each other.
@@ -63,7 +104,7 @@ sets not listed use the defaults. A key may carry a MAME version constraint (`ko
 
 | File | Purpose |
 |---|---|
-| `ignore.txt` | Sets not worth discovering (fruit machines, poker…), each with its cause. |
+| `ignore.txt` | Sets not worth discovering, each with its cause: fruit, gambling, medal, mechanical and non-arcade machines, games that are broken on a MAME version, and uncommon ones (no start input, odd counters). Users can still profile those by hand. |
 | `tuning.txt` | Run settings for sets needing other than the defaults (slow CD/HDD systems, boot behaviour, no DRC). |
 | `overrides.txt` | Reviewed behaviour discovery cannot measure (e.g. coins buying health), applied over the result. |
 
@@ -75,6 +116,25 @@ sets not listed use the defaults. A key may carry a MAME version constraint (`ko
 | `results/mame_<version>/credits.dat` | Verified entries only, consumed by the MAME plugin. |
 | `results/mame_<version>/logs/<set>.log` | MAME output of sets that ended in error. |
 | `cache/mame_<version>/index.tsv` | Systems from `mame -listxml`, built once per version. |
+
+## Known issues
+
+Kept for future research; none of them is marked preliminary by MAME.
+
+| Sets | Issue |
+|---|---|
+| 11beat, doncdoon, mayjin3, starsldr, vivdolls | MAME fatal error on 0.264 and 0.289 |
+| killbld100, roadburn, roadburn1 | MAME crashes (exit -1) on 0.264 and 0.289, also with `-nodrc` |
+| backfire, backfirea | MAME fatal error on 0.289 only |
+| cninjabl2, stoneage, mausuke | MAME crashes on 0.289 (segfault at boot), fine on 0.264: ignored `@0.289` |
+| spuzbobl | Missing files on 0.264 (BIOS) |
+| todruaga, digdug2 | Credits live inside the Namco 56xx/58xx I/O chip, which registers no save state: unreadable from Lua. Doable with a MAME patch registering namcoio's state with `save_item`. Ignored. |
+| kchamp | The first credit is taken at coin-in (counter = credits - 1), no counter step to confirm. Ignored. |
+| relief | 2 credits to play, 1 to continue, and continues on its own; counts half credits. Ignored. |
+| rdft, seibuspi family | First boot updates the sound flash for about 6 emulated minutes: needs a seed made after the update. |
+| CPS3 | Needs the CD copied to its flash on first boot: seeded. |
+| smashtv, trog | Credits in CMOS (Williams Y-unit); the mapped bytes are TMS34010 bit-address mirrors Start never drops. |
+| suratk | The search times out; longer runs find a worse counter. |
 
 ## Plugin
 
