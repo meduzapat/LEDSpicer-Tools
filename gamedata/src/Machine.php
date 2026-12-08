@@ -10,7 +10,11 @@ namespace LEDSpicerTools\GameData;
 final class Machine {
 
 	/// listxml control types that exclude a set.
-	public const EXCLUDED_CONTROLS = ['keypad', 'keyboard', 'mahjong', 'hanafuda', 'gambling'];
+	public const EXCLUDED_CONTROLS = ['keypad', 'mahjong', 'hanafuda', 'gambling'];
+
+	/// listxml control types that are not written: LEDSpicer has nothing to light for them, and on PC-based
+	/// arcade boards the keyboard is the board's own, not the players'.
+	public const IGNORED_CONTROLS = ['keyboard'];
 
 	/// Control types written as they are.
 	public const TYPES = ['mouse', 'lightgun', 'trackball', 'dial', 'paddle', 'pedal', 'positional', 'only_buttons'];
@@ -56,6 +60,8 @@ final class Machine {
 		foreach ($input?->getElementsByTagName('control') ?? [] as $control) {
 			$player  = (int) ($control->getAttribute('player') ?: 1);
 			$types[] = $control->getAttribute('type');
+			if (in_array($control->getAttribute('type'), self::IGNORED_CONTROLS, true))
+				continue;
 			$controls[$player][] = [
 				$control->getAttribute('type'),
 				array_values(array_filter([

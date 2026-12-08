@@ -34,7 +34,7 @@ A set is excluded, first matching reason:
 | `ignored` | Listed in `config/ignore.txt` (detail: its cause). |
 | `bios`, `device`, `mechanical`, `not_runnable` | From -listxml. |
 | `no_players` | 0 players. |
-| `control` | A keypad, keyboard, mahjong, hanafuda or gambling control (detail: the type). |
+| `control` | A keypad, mahjong, hanafuda or gambling control (detail: the type). A keyboard is ignored, as a control LEDSpicer cannot light. |
 | `no_input` | No control other than buttons alone, and no buttons. |
 | `no_category` | Not in catver.ini; a clone takes its parent's category first. |
 | `category` | A category in `config/categories.txt` (detail: the category). |

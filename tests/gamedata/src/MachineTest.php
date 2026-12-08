@@ -37,4 +37,10 @@ final class MachineTest extends TestCase {
 		$this->assertSame([2, 2], [$machine->players, $machine->coins]);
 		$this->assertSame([1 => 6, 3 => 0], $machine->withOverrides(['b' => '6,0,0'])->buttons);
 	}
+
+	public function testKeyboardIsIgnored(): void {
+		$machine = self::machine('<input players="1"><control type="keyboard" buttons="8"/><control type="lightgun" buttons="1"/></input>');
+		$this->assertSame([[1 => '<C t="lightgun"/>'], [1 => 1]], [$machine->layouts, $machine->buttons]);
+		$this->assertSame([], self::machine('<input players="1"><control type="keyboard"/></input>')->layouts);
+	}
 }
