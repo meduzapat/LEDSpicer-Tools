@@ -63,6 +63,7 @@ final class BuilderTest extends TestCase {
 			['slots', 'category', 'Slot Machine / Video Slot'],
 			['unlisted', 'no_category', ''],
 			['fruity', 'ignored', 'strength_tester'],
+			['broken', 'not_working', ''],
 		], $this->build()->report);
 	}
 

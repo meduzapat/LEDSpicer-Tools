@@ -42,4 +42,5 @@
 	<machine name="slots" sourcefile="misc/slots.cpp"><input players="1" coins="1"><control type="only_buttons" buttons="5"/></input></machine>
 	<machine name="unlisted" sourcefile="misc/unlisted.cpp"><input players="1" coins="1"><control type="joy" ways="8"/></input></machine>
 	<machine name="fruity" sourcefile="misc/fruity.cpp"><input players="1" coins="1"><control type="only_buttons" buttons="4"/></input></machine>
+	<machine name="broken" sourcefile="misc/broken.cpp"><driver status="preliminary"/><input players="1" coins="1"><control type="joy" ways="8"/></input></machine>
 </mame>

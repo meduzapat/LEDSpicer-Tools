@@ -30,6 +30,8 @@ final class Machine {
 		public readonly bool $isDevice,
 		public readonly bool $isMechanical,
 		public readonly bool $isRunnable,
+		/// False when MAME marks the driver not working ("preliminary").
+		public readonly bool $isWorking,
 		public readonly int $players,
 		public readonly int $coins,
 		/** @var string[] listxml control types */
@@ -86,6 +88,7 @@ final class Machine {
 			$node->getAttribute('isdevice') === 'yes',
 			$node->getAttribute('ismechanical') === 'yes',
 			$node->getAttribute('runnable') !== 'no',
+			$node->getElementsByTagName('driver')->item(0)?->getAttribute('status') !== 'preliminary',
 			(int) $input?->getAttribute('players'),
 			(int) $input?->getAttribute('coins'),
 			array_values(array_unique($types)),
@@ -126,7 +129,7 @@ final class Machine {
 		}
 		return new self(
 			$this->name, $this->sourcefile, $this->cloneof,
-			$this->isBios, $this->isDevice, $this->isMechanical, $this->isRunnable,
+			$this->isBios, $this->isDevice, $this->isMechanical, $this->isRunnable, $this->isWorking,
 			(int) ($values['ps'] ?? $this->players),
 			(int) ($values['cs'] ?? $this->coins),
 			$this->types, $layouts, $buttons, $notes,
