@@ -219,3 +219,43 @@ cr589fw   utility
 cr589fwa  utility
 decomult  multigame
 sgmt1     multigame
+
+# Seed review on 0.289 (Pat 2026-12-08): each set run by hand with a clean NVRAM.
+tst_galx   test_board
+tst_invd   test_board
+qbtrktst   test_board
+sentetst   test_board
+yunittst   test_board
+dotrikun   old
+headon     old
+hitme      old
+nostromo   old
+bilyard    old
+gorodki    old
+konek      old
+koroleva   old
+kot        old
+phklad     old
+phtetris   old
+sosterm    old
+decodark   multigame
+fourplay   multigame
+polyplay   multigame
+polyplay2  multigame
+chewing    gambling
+# aerofgtsg: its seed fails; dsfdcta: security; vaportrxp: error on startup; cruisin5: takes no coins.
+aerofgtsg  broken
+simpbowl   broken
+gunkids    broken
+kingyosu   broken
+shatekds   broken
+wantouch   broken
+ddr2mc     broken
+dsfdcta    broken
+vaportrxp  broken
+cruisin5   broken
+# virtpool: a coin counts the price down (3, 2, 1) and starts the game; bigbucks: setup on every boot;
+# gticlub: control error on every boot, a button press twice to go on (the search resets the game).
+virtpool   uncommon
+bigbucks   uncommon
+gticlub    uncommon
