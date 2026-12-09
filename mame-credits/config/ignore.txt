@@ -259,3 +259,7 @@ cruisin5   broken
 virtpool   uncommon
 bigbucks   uncommon
 gticlub    uncommon
+# asterion: a bootleg that holds 1 credit at most; ttchamp: 2 coins per credit, the first shows nothing,
+# credits outside readable memory.
+asterion   old
+ttchamp    uncommon

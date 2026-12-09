@@ -13,7 +13,7 @@
 konami/ksys573.cpp   seconds=900 timeout=1800 boot=300
 konami/djmain.cpp    seconds=900 timeout=1800 boot=300
 # Seeded, they still load for a minute or more after every reset before taking coins (seed review 0.289).
-taito/taitogn.cpp    seconds=900 timeout=1800 boot=300
+sony/taitogn.cpp     seconds=900 timeout=1800 boot=300
 itech/iteagle.cpp    seconds=900 timeout=1800 boot=300
 # Shows "Stand by" for about 3 emulated minutes before it takes coins.
 fax                  seconds=900 timeout=1800 boot=300
