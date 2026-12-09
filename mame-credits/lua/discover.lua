@@ -63,14 +63,18 @@ local function token(input)
 	return ioport:input_type_to_token(input.type, input.player)
 end
 
+-- An input: every field with the token, nil when none. Boards with modes declare a field per mode and read
+-- only the selected mode's (gmgalax: COIN1 of Galaxian and of Ghost Muncher), so all of them are pressed.
 local function field(name)
+	local fields = {}
 	for _, port in pairs(ioport.ports) do
 		for _, candidate in pairs(port.fields) do
 			if token(candidate) == name then
-				return candidate
+				fields[#fields + 1] = candidate
 			end
 		end
 	end
+	return fields[1] and fields
 end
 
 local function matches(text, list)
@@ -379,10 +383,14 @@ local function wait(seconds)
 end
 
 -- An analog input (pedal) is pressed fully: 1 barely moves it.
-local function press(switch, seconds)
-	switch:set_value(switch.is_analog and switch.mask or 1)
+local function press(input, seconds)
+	for _, switch in ipairs(input) do
+		switch:set_value(switch.is_analog and switch.mask or 1)
+	end
 	wait(seconds)
-	switch:set_value(0)
+	for _, switch in ipairs(input) do
+		switch:set_value(0)
+	end
 end
 
 local function softReset()
@@ -704,7 +712,7 @@ local function start(counters, inputs, excluded)
 				end
 			end
 			if cost then
-				return {token = token(input), cost = cost, paid = paid}, true
+				return {token = token(input[1]), cost = cost, paid = paid}, true
 			end
 		end
 	end
