@@ -52,7 +52,7 @@ Two players with identical `C` lists share one `L`. Give the most used layout th
 - `n` = machine name (first attribute).
 - `ps` = `input@players`.
 - `cs` = `input@coins`. Omit it when absent or 0; the emitter treats a missing `cs` as 0.
-- `c` = the `L` id per player, for players 1 to the highest player that has controls, comma separated. Players in between with no controls get an empty slot (`c="2,,2"`). Never list more slots than `ps`.
+- `c` = the `L` id per player, for players 1 to the highest player that has controls, comma separated. Players in between with no controls get an empty slot (`c="2,,2"`); the generator excludes such sets from -listxml as `control_gap` (a broken driver), so a slot is empty only through an override. Never list more slots than `ps`.
 - `b` = buttons per player, from that player's `control@buttons`. If all players with a slot have the same value, write it once (`b="2"`). Otherwise write a list with one entry per `c` slot, using `0` for empty slots (`b="6,0,2"`). Omit `b` when no player has buttons. If one player's controls report different button counts, use the highest and list the set in the review report.
 - `cab` is not written yet.
 
@@ -125,7 +125,7 @@ The emitter outputs Px_JOYSTICK1 and Px_JOYSTICK2, each with 8WAYS.
 <L id="3"><C t="dial"/></L>
 <M n="sfx" ps="3" cs="1" c="2,,3" b="6,0,2"/>
 ```
-Player 2 has an empty slot. PLAYER1..3 are still emitted, because they come from `ps`.
+Player 2 has an empty slot. PLAYER1..3 are still emitted, because they come from `ps`. The format allows this, but from -listxml the generator excludes such a set as `control_gap`.
 
 ### Mixed controls for one player (sort ways first)
 

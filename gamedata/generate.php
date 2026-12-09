@@ -27,28 +27,31 @@ if ($options->help) {
 	exit(0);
 }
 
-$path = $options->listXml;
-if ($options->mame !== '') {
-	$path = tempnam(sys_get_temp_dir(), 'gamedata-');
-	(new Mame($options->mame))->writeListXml($path);
-}
-$listXml = new ListXml($path);
-$catver  = new Catver($options->catver);
-if ($catver->version !== $listXml->version)
-	fwrite(STDERR, "Warning: catver.ini is for MAME " . ($catver->version ?: 'unknown') . ", -listxml is $listXml->version; sets it does not know are excluded as no_category.\n");
+// The -listxml dump of --mame goes away even when the build fails.
+$temp = $options->mame !== '' ? tempnam(sys_get_temp_dir(), 'gamedata-') : '';
+try {
+	if ($temp)
+		(new Mame($options->mame))->writeListXml($temp);
+	$listXml = new ListXml($temp ?: $options->listXml);
+	$catver  = new Catver($options->catver);
+	if ($catver->version !== $listXml->version)
+		fwrite(STDERR, "Warning: catver.ini is for MAME " . ($catver->version ?: 'unknown') . ", -listxml is $listXml->version; sets it does not know are excluded as no_category.\n");
 
-$config     = __DIR__ . '/config';
-$categories = array_filter(
-	array_map('trim', file("$config/categories.txt")),
-	fn(string $line): bool => $line !== '' && !str_starts_with($line, '#')
-);
-$builder = new Builder(
-	$listXml,
-	new Filter($catver, new Rules("$config/ignore.txt", false, $listXml->version), $categories),
-	new Rules("$config/overrides.txt", true, $listXml->version)
-);
-if ($options->mame !== '')
-	unlink($path);
+	$config     = __DIR__ . '/config';
+	$categories = array_filter(
+		array_map('trim', file("$config/categories.txt")),
+		fn(string $line): bool => $line !== '' && !str_starts_with($line, '#')
+	);
+	$builder = new Builder(
+		$listXml,
+		new Filter($catver, new Rules("$config/ignore.txt", false, $listXml->version), $categories),
+		new Rules("$config/overrides.txt", true, $listXml->version)
+	);
+}
+finally {
+	if ($temp)
+		unlink($temp);
+}
 
 Tsv::write($options->report(), Builder::REPORT, $builder->report);
 $errors = Check::errors($builder->lines);

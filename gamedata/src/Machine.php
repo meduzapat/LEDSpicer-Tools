@@ -52,6 +52,20 @@ final class Machine {
 	}
 
 	/**
+	 * The first player without controls before a player with them, or null. MAME leaves such a player
+	 * empty only in broken drivers; fewer players with controls than players is alternating play.
+	 */
+	public function gap(): ?int {
+		$players = array_keys($this->layouts);
+		sort($players);
+		foreach ($players as $index => $player) {
+			if ($player !== $index + 1)
+				return $index + 1;
+		}
+		return null;
+	}
+
+	/**
 	 * Builds a machine from a `<machine>` element of -listxml.
 	 */
 	public static function fromXml(\DOMElement $node): self {
