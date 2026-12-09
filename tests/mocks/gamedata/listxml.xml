@@ -19,10 +19,10 @@
 		<input players="1"><control type="triplejoy" buttons="1" ways="2" ways2="vertical2" ways3="vertical2"/></input>
 	</machine>
 	<machine name="sfx" sourcefile="misc/sfx.cpp">
-		<input players="3" coins="1"><control type="joy" player="1" buttons="6" ways="8"/><control type="dial" player="3" buttons="2"/></input>
+		<input players="3" coins="1"><control type="joy" player="1" buttons="6" ways="8"/><control type="only_buttons" player="2"/><control type="dial" player="3" buttons="2"/></input>
 	</machine>
 	<machine name="sfxc" sourcefile="misc/sfx.cpp" cloneof="sfx">
-		<input players="3" coins="0"><control type="joy" player="1" ways="8"/><control type="dial" player="3"/></input>
+		<input players="3" coins="0"><control type="joy" player="1" ways="8"/><control type="only_buttons" player="2"/><control type="dial" player="3"/></input>
 	</machine>
 	<machine name="mixed" sourcefile="misc/mixed.cpp">
 		<input players="1" coins="1"><control type="dial" buttons="2"/><control type="stick" buttons="4"/><control type="joy" buttons="2" ways="8"/><control type="warpdrive"/></input>
@@ -42,4 +42,6 @@
 	<machine name="slots" sourcefile="misc/slots.cpp"><input players="1" coins="1"><control type="only_buttons" buttons="5"/></input></machine>
 	<machine name="unlisted" sourcefile="misc/unlisted.cpp"><input players="1" coins="1"><control type="joy" ways="8"/></input></machine>
 	<machine name="fruity" sourcefile="misc/fruity.cpp"><input players="1" coins="1"><control type="only_buttons" buttons="4"/></input></machine>
+	<machine name="gap" sourcefile="misc/gap.cpp"><input players="2" coins="1"><control type="joy" player="2" ways="8"/></input></machine>
+	<machine name="alternate" sourcefile="misc/alternate.cpp"><input players="2" coins="2"><control type="joy" player="1" ways="8"/></input></machine>
 </mame>

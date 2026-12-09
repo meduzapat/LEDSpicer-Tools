@@ -27,6 +27,7 @@ final class Filter {
 	 */
 	public function reason(Machine $machine, bool $arcade): ?array {
 		$cause    = $this->ignore->lookup(...$machine->ruleKeys())['cause'] ?? null;
+		$gap      = $machine->gap();
 		$control  = array_values(array_intersect($machine->types, Machine::EXCLUDED_CONTROLS))[0] ?? null;
 		// A clone catver doesn't know yet takes its parent's category.
 		$category = $this->catver->category($machine->name) ?? $this->catver->category($machine->cloneof);
@@ -39,6 +40,7 @@ final class Filter {
 			$machine->players === 0    => ['no_players', ''],
 			$control !== null          => ['control', $control],
 			!self::hasInput($machine)  => ['no_input', ''],
+			$gap !== null              => ['control_gap', "P$gap"],
 			$arcade                    => null,
 			$category === null         => ['no_category', ''],
 			$this->excluded($category) => ['category', $category],

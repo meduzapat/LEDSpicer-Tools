@@ -35,6 +35,7 @@ A set is excluded, first matching reason:
 | `bios`, `device`, `mechanical`, `not_runnable` | From -listxml. |
 | `no_players` | 0 players. |
 | `control` | A keypad, mahjong, hanafuda or gambling control (detail: the type). A keyboard is ignored, as a control LEDSpicer cannot light. |
+| `control_gap` | A player without controls before one with them (detail: the player), a broken MAME driver. A set with controls for fewer players than it has (alternating play) is kept. |
 | `no_input` | No control other than buttons alone, and no buttons. |
 | `no_category` | Not in catver.ini; a clone takes its parent's category first. |
 | `category` | A category in `config/categories.txt` (detail: the category). |

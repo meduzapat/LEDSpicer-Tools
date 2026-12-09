@@ -30,21 +30,22 @@ final class BuilderTest extends TestCase {
 			'<GD v="2" mame="0.264"/>',
 			'<L id="1"><C t="joy" w="4"/></L>',
 			'<L id="2"><C t="joy" w="8"/></L>',
-			'<L id="3"><C t="dial"/></L>',
-			'<L id="4"><C t="joy" w="8"/><C t="joy" w="8"/></L>',
-			'<L id="5"><C t="only_buttons"/></L>',
+			'<L id="3"><C t="only_buttons"/></L>',
+			'<L id="4"><C t="dial"/></L>',
+			'<L id="5"><C t="joy" w="8"/><C t="joy" w="8"/></L>',
 			'<L id="6"><C t="joy" w="2"/><C t="joy" w="vertical2"/><C t="joy" w="vertical2"/></L>',
 			'<L id="7"><C t="joy" w="analog"/><C t="joy" w="8"/><C t="dial"/><C t="joy"/></L>',
 			'<M n="1942" ps="2" cs="2" c="2,2" b="2"/>',
 			'<M n="alphie" ps="1" c="6" b="1"/>',
+			'<M n="alternate" ps="2" cs="2" c="2"/>',
 			'<M n="mixed" ps="1" cs="1" c="7" b="4"/>',
 			'<M n="orphan" ps="1" cs="1" c="2" b="1"/>',
-			'<M n="pacland" ps="2" cs="2" c="5,5" b="3"/>',
+			'<M n="pacland" ps="2" cs="2" c="3,3" b="3"/>',
 			'<M n="puckman" ps="2" cs="2" c="1,1"/>',
 			'<K n="pacman"/>',
 			'<K n="puckmanb" cs="1"/>',
-			'<M n="robotron" ps="2" cs="3" c="4,4"/>',
-			'<M n="sfx" ps="3" cs="1" c="2,,3" b="6,0,2"/>',
+			'<M n="robotron" ps="2" cs="3" c="5,5"/>',
+			'<M n="sfx" ps="3" cs="1" c="2,3,4" b="6,0,2"/>',
 			'<K n="sfxc" cs="0" b="0"/>',
 		], $lines);
 		$this->assertSame([], Check::errors($lines));
@@ -63,6 +64,7 @@ final class BuilderTest extends TestCase {
 			['slots', 'category', 'Slot Machine / Video Slot'],
 			['unlisted', 'no_category', ''],
 			['fruity', 'ignored', 'strength_tester'],
+			['gap', 'control_gap', 'P1'],
 		], $this->build()->report);
 	}
 
