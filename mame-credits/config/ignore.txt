@@ -263,3 +263,8 @@ gticlub    uncommon
 # credits outside readable memory.
 asterion   old
 ttchamp    uncommon
+# Big Buck Hunter II, Shooter's Challenge, Call of the Wild: money mode, Start opens a players menu picked
+# with the gun, money is taken after it.
+bbh2sp     uncommon
+bbhsc      uncommon
+bbhcotw    uncommon
