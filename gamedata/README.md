@@ -33,7 +33,6 @@ A set is excluded, first matching reason:
 |---|---|
 | `ignored` | Listed in `config/ignore.txt` (detail: its cause). |
 | `bios`, `device`, `mechanical`, `not_runnable` | From -listxml. |
-| `not_working` | -listxml driver status `preliminary`: MAME's red "this system doesn't work". |
 | `no_players` | 0 players. |
 | `control` | A keypad, mahjong, hanafuda or gambling control (detail: the type). A keyboard is ignored, as a control LEDSpicer cannot light. |
 | `no_input` | No control other than buttons alone, and no buttons. |

@@ -36,7 +36,6 @@ final class Filter {
 			$machine->isDevice         => ['device', ''],
 			$machine->isMechanical     => ['mechanical', ''],
 			!$machine->isRunnable      => ['not_runnable', ''],
-			!$machine->isWorking       => ['not_working', ''],
 			$machine->players === 0    => ['no_players', ''],
 			$control !== null          => ['control', $control],
 			!self::hasInput($machine)  => ['no_input', ''],
