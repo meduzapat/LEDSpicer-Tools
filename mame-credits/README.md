@@ -30,8 +30,9 @@ directories and ignores the user's other settings and plugins. Results go to the
 or to `--data DIR`.
 
 Games that need a first-boot setup (calibration, settings) start from a seed: the set's NVRAM folder saved
-right after that setup by hand, with no coins, in `nvram-defaults/<set>/` under the data directory. Each run
-starts from a copy of it.
+right after that setup by hand, with no coins, in `nvram-defaults/<set>/` under the data directory, and its
+`cfg/<set>.cfg` in `cfg-defaults/` when the setup changed DIP switches or jumpers (G-NET: JP1 off after the
+flash). Each run starts from a copy of them.
 
 | Step | Command | |
 |---|---|---|

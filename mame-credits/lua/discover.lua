@@ -13,7 +13,7 @@ local patterns = dofile(here .. "patterns.lua")
 
 -- Per-set settings from config/tuning.txt, "name=value,...".
 local tuning = {}
-for name, value in (os.getenv("MAMECREDITS_TUNING") or ""):gmatch("(%w+)=(%d+)") do
+for name, value in (os.getenv("MAMECREDITS_TUNING") or ""):gmatch("([%w_]+)=(%d+)") do
 	tuning[name] = tonumber(value)
 end
 
@@ -306,7 +306,9 @@ end
 -- other devices may also be called "ram" (bfcobra, multigam crashed).
 -- With `items`, byte arrays of devices without an address space too: Konami tilemap chips hold rackemup's and
 -- suratk's credits, reached by the CPU through handlers. Items named after a tag are memory shares, read apart.
-local function deviceRegions(list, main, items)
+-- With `runtime` (no RAM in any address map), arrays larger than chip RAM of every device: RAM a device installs
+-- while running (Eagle's VRC4373: m_ram, m_simm), in words read in host byte order.
+local function deviceRegions(list, main, items, runtime)
 	for tag, device in pairs(machine.devices) do
 		if device.items["0/m_pointer"] and device.items["0/m_size"] then
 			local size  = emu.item(device.items["0/m_size"]):read(0)
@@ -318,14 +320,18 @@ local function deviceRegions(list, main, items)
 					peek = function(offset) return block:read(offset - 1) end,
 				}
 			end
-		elseif items and not hasSpaces(device) then
+		elseif (items and not hasSpaces(device)) or runtime then
 			for name, index in pairs(device.items) do
-				local item = emu.item(index)
-				if item.size == 1 and item.count <= ITEM_MAX and not name:find(":", 1, true) then
+				local item  = emu.item(index)
+				local bytes = item.count * item.size
+				local chip  = items and item.size == 1 and bytes <= ITEM_MAX
+				if (chip or (runtime and bytes > ITEM_MAX and bytes <= REGION_MAX)) and not name:find(":", 1, true) then
 					list[#list + 1] = {
-						cpu = tag, space = ITEM .. name, first = 0, last = item.count - 1, rank = 3,
-						read = function() return item:read_block(0, item.count) end,
-						peek = function(offset) return item:read(offset - 1) end,
+						cpu = tag, space = ITEM .. name, first = 0, last = bytes - 1, rank = 3,
+						read = function() return item:read_block(0, bytes) end,
+						peek = function(offset)
+							return (item:read((offset - 1) // item.size) >> (8 * ((offset - 1) % item.size))) & 0xff
+						end,
 					}
 				end
 			end
@@ -337,7 +343,7 @@ end
 local function regions(items)
 	local list, used, main = {}, {}, mainCpu()
 	spaceRegions(list, used, main)
-	deviceRegions(list, main, items)
+	deviceRegions(list, main, items, #list == 0)
 	for tag, share in pairs(machine.memory.shares) do
 		if not used[tag] and share.size <= SHARE_MAX then
 			list[#list + 1] = {

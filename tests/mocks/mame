@@ -7,6 +7,7 @@ case "$1" in
 esac
 echo "$@" > "$(dirname "$MAMECREDITS_OUT")/args"
 nvram=$(echo "$@" | sed -n 's/.*-nvram_directory \([^ ]*\).*/\1/p')
+cfg=$(echo "$@" | sed -n 's/.*-cfg_directory \([^ ]*\).*/\1/p')
 case "$1" in
 	nvinit)     # reacts only once its NVRAM exists, like a game initializing it on first boot
 		if [ -d "$nvram/nvinit" ]; then printf 'status=found\nreason=boot_only\n' > "$MAMECREDITS_OUT"
@@ -17,6 +18,9 @@ case "$1" in
 	seeded)     # its coins stay in NVRAM: a power cycle only works on a fresh copy of its seed
 		if [ -f "$nvram/seeded/coins" ] || [ -z "$MAMECREDITS_POWER_CYCLED" ]; then mkdir -p "$nvram/seeded" && touch "$nvram/seeded/coins" && printf 'status=found\nreason=no_reaction\n' > "$MAMECREDITS_OUT"
 		else printf 'status=success\nreason=\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' > "$MAMECREDITS_OUT"; fi ;;
+	jumper)     # a counter once its seeded CFG sets a jumper (G-NET JP1)
+		if [ -f "$cfg/jumper.cfg" ]; then printf 'status=success\nreason=\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' > "$MAMECREDITS_OUT"
+		else printf 'status=found\nreason=no_reaction\n' > "$MAMECREDITS_OUT"; fi ;;
 	ok|okclone) # a counter at :maincpu program 10, reported under the first hint's method
 		method=${MAMECREDITS_HINTS%%,*}
 		printf 'status=success\nreason=\nmethod=%s\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' "${method:-search}" > "$MAMECREDITS_OUT" ;;

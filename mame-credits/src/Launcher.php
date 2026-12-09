@@ -280,17 +280,23 @@ final class Launcher {
 	}
 
 	/**
-	 * Puts the set's seed in place: its NVRAM saved right after its first-boot setup by hand (calibration,
-	 * settings).
+	 * Puts the set's seed in place: its NVRAM and CFG saved right after its first-boot setup by hand (calibration,
+	 * settings, jumpers: G-NET rewrites its flash on every boot until JP1 is off).
 	 */
 	private function seed(Machine $machine, string $tempDir): void {
 		$seed  = "{$this->options->data}/nvram-defaults/{$machine->name}";
+		$cfg   = "{$this->options->data}/cfg-defaults/{$machine->name}.cfg";
 		$nvram = "$tempDir/nvram/{$machine->name}";
-		if (!is_dir($seed))
-			return;
-		if (is_dir($nvram))
-			self::remove($nvram);
-		self::copy($seed, $nvram);
+		if (is_dir($seed)) {
+			if (is_dir($nvram))
+				self::remove($nvram);
+			self::copy($seed, $nvram);
+		}
+		if (is_file($cfg)) {
+			if (!is_dir("$tempDir/cfg"))
+				mkdir("$tempDir/cfg");
+			copy($cfg, "$tempDir/cfg/{$machine->name}.cfg");
+		}
 	}
 
 	private static function copy(string $from, string $to): void {

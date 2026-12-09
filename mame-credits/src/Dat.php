@@ -20,7 +20,8 @@ final class Dat {
 		; credits[N]=cpu,space,address,size,encoding  credit counter (N per player when credits are per player)
 		;   space "share": cpu is a memory share tag and address an offset in it (a memory mapper moves it)
 		;   space "ram": cpu is a RAM device tag and address an offset in it (memory a CPU installs at startup)
-		;   space "item:<name>": cpu is a device tag and address an index in its save state item <name> (chip RAM)
+		;   space "item:<name>": cpu is a device tag and address a byte offset in its save state item <name> (chip RAM,
+		;     RAM installed at runtime); items of 2, 4 or 8 byte words count bytes in host order (little endian)
 		;   encoding: bin, bcd, any (bin or bcd, never seen above 9), digits / digits_le (one decimal digit per byte),
 		;             bin/N (binary, N per credit)
 		; family=name        the credits of the @name: entry
