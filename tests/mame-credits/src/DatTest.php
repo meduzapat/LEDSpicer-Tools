@@ -14,7 +14,7 @@ final class DatTest extends TestCase {
 	private static function row(string $set, string $family, string $address, string $verified = 'yes'): array {
 		return [...array_fill_keys(Results::COLUMNS, ''), 'set' => $set, 'status' => 'success', 'family' => $family,
 			'cpu' => ':maincpu', 'space' => 'program', 'address' => $address, 'size' => '1', 'encoding' => 'bcd',
-			'start_mode' => 'input', 'credit_buys' => 'play', 'start1_field' => 'START1', 'start1_cost' => '1', 'coins_per_credit' => '1/1',
+			'start_mode' => 'input', 'credit_buys' => 'play', 'start_field' => 'START1', 'start_cost' => '1', 'coins_per_credit' => '1/1',
 			'verified' => $verified];
 	}
 
@@ -27,13 +27,15 @@ final class DatTest extends TestCase {
 		}
 		$machines['solo']  = new Machine('solo', '', '', '', '', 'good', 2, 2, false, false, false, true, []);
 		$rows['solo']      = [...self::row('solo', '', '4e6e|4e6f'), 'cpu' => ':maincpu|:sub', 'space' => 'program|program',
-			'size' => '1|1', 'encoding' => 'bcd|bin', 'credit_buys' => 'extend'];
+			'size' => '1|1', 'encoding' => 'bcd|bin', 'credit_buys' => 'extend', 'start_field' => 'START1|START2', 'start_cost' => '1|4'];
+		$rows['four']      = [...self::row('four', '', '20ac81'), 'start_field' => 'START1||P3_BUTTON2|START4', 'start_cost' => '2||1|2'];
 		$rows['unchecked'] = self::row('unchecked', '', '1234', 'no');
 		Dat::write("$this->temp/credits.dat", $rows, $machines, 'test');
 		$dat = file_get_contents("$this->temp/credits.dat");
 		$this->assertStringContainsString("@bios:\ncredits=:maincpu,program,d00034,1,bcd\n\n", $dat);
 		$this->assertStringContainsString("p1:\np2:\np3:\nfamily=bios\nstart_mode=input\nstart1=START1,1\n", $dat);
-		$this->assertStringContainsString("solo:\nstart_mode=input\ncredit_buys=extend\n", $dat);
+		$this->assertStringContainsString("solo:\nstart_mode=input\ncredit_buys=extend\nstart1=START1\nstart2=START2\n", $dat);
+		$this->assertStringContainsString("four:\ncredits=:maincpu,program,20ac81,1,bcd\nstart_mode=input\nstart1=START1,2\nstart3=P3_BUTTON2,1\nstart4=START4,2\n", $dat);
 		$this->assertStringNotContainsString('unchecked', $dat);
 	}
 

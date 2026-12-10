@@ -34,7 +34,7 @@ local LONG_IDLE = 10
 local CONFIRM_CHANGES = 3  -- credit steps a candidate needs to count as found
 local ENCODE_CREDITS  = 10 -- credit count that separates BCD (0x10) from binary (0x0a)
 local MAX_BUTTONS     = 8  -- player buttons tried as start when there is no start input
-local START2_CREDITS  = 4  -- credits needed before the second player start
+local START_CREDITS   = 4  -- credits needed before another player's start
 -- Rounds through the start inputs: a press may only leave an info screen (toki) or land where the
 -- game ignores it (psychic5).
 local START_ROUNDS = 3
@@ -807,54 +807,77 @@ local function startFirst(run)
 	return started, changed
 end
 
--- Second player: shared credits, or its own counter fed by its own coin slot, then its start input.
--- Its own counter counts only once its start spends from it: a byte that only steps with COIN2 may be a coin
--- tally; unproven, the entry stays player 1's. Each player's counter keeps its own location (smashtv6: P1 on
--- the sound CPU, P2 on the main CPU). Last, so the encodings settled by every step are written.
--- False when the slot adds more than MAX_STEP credits: no credit counter does (mvsc2: a sound RAM byte took +52).
-local function startSecond(run, result, chosen, coin2)
-	result.credit_scope = "shared"
-	local second, coin  = chosen, run.coin
-	local added         = coin2 and adds(chosen, coin2)
-	if added and added > Search.MAX_STEP then
-		return false
-	end
-	if added and added > 0 then
-		result.coins_per_credit = result.coins_per_credit .. "|" .. chosen.spacing .. "/" .. added
-	elseif added then
-		second, coin = findCounters(run.list, coin2, run.excluded)[1], coin2
-		-- Player 1's counter again: COIN2 credits it too, slower than adds() waits (800fath).
-		if second and where(second) == where(chosen) then
-			second = chosen
+-- Every other player, one per coin slot after the first: shared credits, or its own counter fed by its own slot,
+-- then its start input. An own counter counts only once its start spends from it: a byte that only steps with
+-- its slot may be a coin tally. Per player credits need every slot's own counter proven; one unproven, or slots
+-- mixing shared and own counters, the entry stays player 1's (scope unknown). Each counter keeps its own location (smashtv6: P1 on the sound CPU, P2 on the
+-- main CPU). Last, so the encodings settled by every step are written.
+-- False when a slot adds more than MAX_STEP credits: no credit counter does (mvsc2: a sound RAM byte took +52).
+local function startOthers(run, result, chosen, coins, first)
+	local fields, costs, own = {first.token}, {first.cost}, {chosen}
+	local coinage            = {chosen.spacing .. "/" .. chosen.credits}
+	local shared, separate   = true, true
+	for player = 2, #coins do
+		local slot, coin = coins[player], run.coin
+		local counter    = chosen
+		local added      = adds(chosen, slot)
+		if added > Search.MAX_STEP then
+			return false
+		end
+		if added > 0 then
+			coinage[player] = chosen.spacing .. "/" .. added
+		else
+			counter, coin = findCounters(run.list, slot, run.excluded)[1], slot
+			-- Player 1's counter again: the slot credits it too, slower than adds() waits (800fath); its coinage is
+			-- unknown.
+			if counter and where(counter) == where(chosen) then
+				counter, coinage[player] = chosen, ""
+			end
+		end
+		local inputs  = startInputs(player)
+		local started = nil
+		if counter and #inputs > 0 then
+			softReset()
+			started = ready(counter, coin, START_CREDITS, run.boot) and start({counter}, inputs, run.excluded)
+		end
+		fields[player], costs[player] = started and started.token or "", started and started.cost or ""
+		shared   = shared and counter == chosen
+		separate = separate and counter ~= chosen and started ~= nil
+		if separate then
+			own[player], coinage[player] = counter, counter.spacing .. "/" .. counter.credits
+		elseif not shared then
+			-- The entry stays player 1's whatever the other slots do: searching them only costs time (gaunt2).
+			break
 		end
 	end
-	local inputs  = startInputs(2)
-	local started = nil
-	if second and #inputs > 0 then
-		softReset()
-		started = ready(second, coin, START2_CREDITS, run.boot) and start({second}, inputs, run.excluded)
-		if started then
-			result.start2_field, result.start2_cost = started.token, started.cost
+	result.start_field, result.start_cost = table.concat(fields, "|"), table.concat(costs, "|")
+	result.encoding                       = chosen.encoding
+	result.credit_scope                   = shared and "shared" or separate and "per_player" or ""
+	if shared then
+		result.coins_per_credit = table.concat(coinage, "|")
+	elseif separate then
+		local columns = {cpu = {}, space = {}, address = {}, size = {}, encoding = {}}
+		for _, counter in ipairs(own) do
+			local cpu, space, address = location(counter)
+			table.insert(columns.cpu, cpu)
+			table.insert(columns.space, space)
+			table.insert(columns.address, string.format("%x", address))
+			table.insert(columns.size, counter.size)
+			table.insert(columns.encoding, counter.encoding)
 		end
-	end
-	result.encoding = chosen.encoding
-	if second ~= chosen then
-		result.credit_scope = started and "per_player" or ""
-		if started then
-			local cpu, space, address = location(second)
-			result.cpu              = result.cpu .. "|" .. cpu
-			result.space            = result.space .. "|" .. space
-			result.address          = result.address .. string.format("|%x", address)
-			result.size             = result.size .. "|" .. second.size
-			result.encoding         = result.encoding .. "|" .. second.encoding
-			result.coins_per_credit = result.coins_per_credit .. "|" .. second.spacing .. "/" .. second.credits
+		for name, values in pairs(columns) do
+			result[name] = table.concat(values, "|")
 		end
+		result.coins_per_credit = table.concat(coinage, "|")
 	end
 	return true
 end
 
 local function discover()
-	local coins = {field("COIN1"), field("COIN2")}
+	local coins = {}
+	while field("COIN" .. #coins + 1) do
+		coins[#coins + 1] = field("COIN" .. #coins + 1)
+	end
 	if not coins[1] then
 		return {status = "found", reason = "no_coin_field"}
 	end
@@ -893,8 +916,8 @@ local function discover()
 		result.reason = changed and "no_start" or "no_spend"
 		return result
 	end
-	result.start_mode, result.credit_buys, result.start1_field, result.start1_cost = "input", "play", started.token, started.cost
-	if not startSecond(run, result, chosen, coins[2]) then
+	result.start_mode, result.credit_buys = "input", "play"
+	if not startOthers(run, result, chosen, coins, started) then
 		result.reason = "implausible"
 		return result
 	end

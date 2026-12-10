@@ -112,9 +112,12 @@ final class Dat {
 		$lines = ["start_mode={$row['start_mode']}"];
 		if ($row['credit_buys'] === 'extend')
 			$lines[] = 'credit_buys=extend';
-		foreach ([1, 2] as $player) {
-			if ($row["start{$player}_field"] !== '')
-				$lines[] = rtrim("start$player={$row["start{$player}_field"]},{$row["start{$player}_cost"]}", ',');
+		// One start per player, "|" separated like the counters; a player without one has an empty value. An extend
+		// game's start is a join: it takes no credit.
+		$costs = $row['credit_buys'] === 'extend' ? [] : explode('|', $row['start_cost']);
+		foreach (explode('|', $row['start_field']) as $index => $field) {
+			if ($field !== '')
+				$lines[] = rtrim('start' . ($index + 1) . "=$field," . ($costs[$index] ?? ''), ',');
 		}
 		if ($row['auto_start'] === 'yes')
 			$lines[] = 'auto_start=yes';
