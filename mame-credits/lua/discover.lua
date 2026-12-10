@@ -91,6 +91,17 @@ local function isFreePlay(text)
 	return matches(text, patterns.freeplay.include) and not matches(text, patterns.freeplay.exclude)
 end
 
+-- Whether every setting of a switch names a number: a players switch says how many ("Play Mode" is "2 Players /
+-- 3 Players" on kod, "Chase / Tag" elsewhere).
+local function numbered(switch)
+	for _, setting in pairs(switch.settings) do
+		if not setting:find("%d") then
+			return false
+		end
+	end
+	return true
+end
+
 -- Free play DIP switches: a dedicated switch ("dip") or a coinage setting ("dip_coinage").
 -- Each entry carries the setting that turns free play off.
 local function freePlaySwitches()
@@ -142,7 +153,7 @@ local function dipReferences(freePlay)
 				for _, group in ipairs(patterns.dips) do
 					for _, pattern in ipairs(group) do
 						local slot = name:lower():match(pattern)
-						if slot then
+						if slot and (group.kind ~= "players" or numbered(switch)) then
 							list[#list + 1] = reference((group.kind:gsub("%%1", slot)), switch)
 						end
 					end

@@ -14,6 +14,6 @@ return {
 		{kind = "coin_%1", "^coin ([a-d1-4])$"},
 		{kind = "cabinet", "^cabinet$", "^cabinet type$"},
 		{kind = "coin_slots", "^coin slots?$", "^coin chutes?$", "^coin mechanism$"},
-		{kind = "players", "^players$", "^number of players$", "^maximum players$"},
+		{kind = "players", "^players$", "^number of players$", "^maximum players$", "^play mode$"},
 	},
 }
