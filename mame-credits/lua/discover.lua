@@ -807,38 +807,40 @@ local function startFirst(run)
 	return started, changed
 end
 
--- Every other player, one per coin slot after the first: shared credits, or its own counter fed by its own slot,
--- then its start input. An own counter counts only once its start spends from it: a byte that only steps with
--- its slot may be a coin tally. Per player credits need every slot's own counter proven; one unproven, or slots
--- mixing shared and own counters, the entry stays player 1's (scope unknown). Each counter keeps its own location (smashtv6: P1 on the sound CPU, P2 on the
--- main CPU). Last, so the encodings settled by every step are written.
--- False when a slot adds more than MAX_STEP credits: no credit counter does (mvsc2: a sound RAM byte took +52).
+-- Every other player, then the coin mechs past them. A player's slot that adds to player 1's counter is shared
+-- credits (rodland: 1 and 2 credits a coin); one that adds nothing may feed the player's own counter. Each player
+-- starts from a reset with its own counter, else player 1's (shared, also players past the last slot: 2 slots for 4
+-- players). An own counter counts only once its start spends from it: a byte that only steps with its slot may be a
+-- coin tally. The players end at the first one without start inputs or whose shared start spends nothing; a slot
+-- past them is a coin mech, not a player (bagman: 2 players, 4 mechs), its coinage taken when it adds to player 1's
+-- counter. Per player credits need every player's own counter proven; one unproven, or players mixing shared and
+-- own counters, the entry stays player 1's (scope unknown). Each counter keeps its own location (smashtv6: P1 on
+-- the sound CPU, P2 on the main CPU). Last, so the encodings settled by every step are written.
+-- False when a player's slot adds more than MAX_STEP credits: no credit counter does (mvsc2: a sound RAM byte took
+-- +52); a mech may (bagman: 14), its coinage stays unknown.
 local function startOthers(run, result, chosen, coins, first)
 	local fields, costs, own = {first.token}, {first.cost}, {chosen}
 	local coinage            = {chosen.spacing .. "/" .. chosen.credits}
 	local shared, separate   = true, true
-	for player = 2, #coins do
-		local slot, coin = coins[player], run.coin
-		local counter    = chosen
-		local added      = adds(chosen, slot)
-		if added > Search.MAX_STEP then
-			return false
-		end
-		if added > 0 then
-			coinage[player] = chosen.spacing .. "/" .. added
-		else
-			counter, coin = findCounters(run.list, slot, run.excluded)[1], slot
-			-- Player 1's counter again: the slot credits it too, slower than adds() waits (800fath); its coinage is
-			-- unknown.
-			if counter and where(counter) == where(chosen) then
-				counter, coinage[player] = chosen, ""
+	local player             = 2
+	while #startInputs(player) > 0 do
+		local counter, coin = chosen, run.coin
+		if coins[player] then
+			local added = adds(chosen, coins[player])
+			if added > Search.MAX_STEP then
+				return false
+			end
+			coinage[player] = added > 0 and chosen.spacing .. "/" .. added or ""
+			local found     = added == 0 and findCounters(run.list, coins[player], run.excluded)[1]
+			-- Player 1's counter again: the slot credits it too, slower than adds() waits (800fath).
+			if found and where(found) ~= where(chosen) then
+				counter, coin = found, coins[player]
 			end
 		end
-		local inputs  = startInputs(player)
-		local started = nil
-		if counter and #inputs > 0 then
-			softReset()
-			started = ready(counter, coin, START_CREDITS, run.boot) and start({counter}, inputs, run.excluded)
+		softReset()
+		local started = ready(counter, coin, START_CREDITS, run.boot) and start({counter}, startInputs(player), run.excluded)
+		if counter == chosen and not started then
+			break
 		end
 		fields[player], costs[player] = started and started.token or "", started and started.cost or ""
 		shared   = shared and counter == chosen
@@ -846,9 +848,14 @@ local function startOthers(run, result, chosen, coins, first)
 		if separate then
 			own[player], coinage[player] = counter, counter.spacing .. "/" .. counter.credits
 		elseif not shared then
-			-- The entry stays player 1's whatever the other slots do: searching them only costs time (gaunt2).
+			-- The entry stays player 1's whatever the other players do: searching them only costs time (gaunt2).
 			break
 		end
+		player = player + 1
+	end
+	for slot = #coinage + 1, #coins do
+		local added   = adds(chosen, coins[slot])
+		coinage[slot] = added > 0 and added <= Search.MAX_STEP and chosen.spacing .. "/" .. added or ""
 	end
 	result.start_field, result.start_cost = table.concat(fields, "|"), table.concat(costs, "|")
 	result.encoding                       = chosen.encoding

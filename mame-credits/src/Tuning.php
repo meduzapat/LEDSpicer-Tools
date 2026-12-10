@@ -29,11 +29,14 @@ final class Tuning {
 	}
 
 	/**
+	 * Defaults grow with the players past two: each one is started from a reset of its own.
+	 *
 	 * @return array{int, int} emulated seconds and wall clock timeout for the machine.
 	 */
 	public function limits(Machine $machine, int $seconds, int $timeout): array {
 		$values = $this->rules->lookup(...$machine->ruleKeys());
-		return [(int) ($values['seconds'] ?? $seconds), (int) ($values['timeout'] ?? $timeout)];
+		$scale  = max(2, $machine->players) / 2;
+		return [(int) ($values['seconds'] ?? $seconds * $scale), (int) ($values['timeout'] ?? $timeout * $scale)];
 	}
 
 	/**
