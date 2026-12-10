@@ -62,7 +62,9 @@ final class Launcher {
 				$results->remove($row['set']);
 		}
 		if ($this->options->dat) {
-			Dat::write("$this->resultsDir/credits.dat", $results->rows(), $machines, $this->mame->build);
+			// Overrides edited after a set's last run apply without running it again.
+			$rows = array_map(fn(array $row): array => $this->overrides->apply($row, $machines[$row['set']]), $results->rows());
+			Dat::write("$this->resultsDir/credits.dat", $rows, $machines, $this->mame->build);
 			echo "$this->resultsDir/credits.dat\n";
 			return 0;
 		}

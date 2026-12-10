@@ -11,7 +11,8 @@ What the plugin reports to LEDSpicer is defined in the plugin repository (LEDSpi
 - `coin`: coin(s) → the game starts at the price, Start never blinks.
 
 `credit_buys=extend` games (coins add health or time: Gauntlet, PlayChoice-10) never spend a credit at
-start: the join input in `credits.dat` is the start. Known from testing only (overrides).
+start: the join input in `credits.dat` is the start, and the entry has no credits line (coins are
+consumed; Gauntlet's only moving byte is a COIN1 tally). Known from testing only (overrides).
 
 ## Findings
 

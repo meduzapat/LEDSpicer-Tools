@@ -26,7 +26,8 @@ final class Dat {
 		;             bin/N (binary, N per credit)
 		; family=name        the credits of the @name: entry
 		; start_mode=        input (start input after a credit), coin (the game starts at the price)
-		; credit_buys=extend coins add health or time, no credit is spent at start: startN is the join input
+		; credit_buys=extend coins add health or time, no credit is spent at start: startN is the join input; no
+		;                    credits line (coins are consumed)
 		; startN=input,cost  input that starts player N and the credits it takes
 		; auto_start=yes     the game also starts by itself (a start timer)
 		; coinage=           coins/credits per coin slot, at the default settings
@@ -68,7 +69,7 @@ final class Dat {
 		$votes = [];
 		foreach ($rows as $row) {
 			$family = $machines[$row['family']] ?? null;
-			if ($family !== null && $family->isBios && $machines[$row['set']]->cloneof === '')
+			if ($family !== null && $family->isBios && $machines[$row['set']]->cloneof === '' && $row['credit_buys'] !== 'extend')
 				$votes[$family->name][self::lines($row)[0]][] = $row['set'];
 		}
 		$families = [];
@@ -82,11 +83,13 @@ final class Dat {
 	}
 
 	/**
-	 * Entry lines of a row, the credits line first.
+	 * Entry lines of a row, the credits line first; an extend game has none: what it found counts coins.
 	 *
 	 * @return string[]
 	 */
 	private static function lines(array $row): array {
+		if ($row['credit_buys'] === 'extend')
+			return self::rest($row);
 		// Per player counters: each column holds every player's value, "|" separated.
 		$columns = array_map(fn(string $column): array => explode('|', $row[$column]), ['cpu', 'space', 'address', 'size', 'encoding']);
 		$players = count($columns[2]);
@@ -97,7 +100,16 @@ final class Dat {
 			$key     = $players > 1 ? 'credits' . ($player + 1) : 'credits';
 			$lines[] = "$key=" . implode(',', array_column($columns, $player));
 		}
-		$lines = [implode("\n", $lines), "start_mode={$row['start_mode']}"];
+		return [implode("\n", $lines), ...self::rest($row)];
+	}
+
+	/**
+	 * Entry lines after the credits line.
+	 *
+	 * @return string[]
+	 */
+	private static function rest(array $row): array {
+		$lines = ["start_mode={$row['start_mode']}"];
 		if ($row['credit_buys'] === 'extend')
 			$lines[] = 'credit_buys=extend';
 		foreach ([1, 2] as $player) {
