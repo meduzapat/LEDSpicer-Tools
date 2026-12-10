@@ -811,11 +811,11 @@ end
 -- credits (rodland: 1 and 2 credits a coin); one that adds nothing may feed the player's own counter. Each player
 -- starts from a reset with its own counter, else player 1's (shared, also players past the last slot: 2 slots for 4
 -- players). An own counter counts only once its start spends from it: a byte that only steps with its slot may be a
--- coin tally. The players end at the first one without start inputs or whose shared start spends nothing; a slot
--- past them is a coin mech, not a player (bagman: 2 players, 4 mechs), its coinage taken when it adds to player 1's
--- counter. Per player credits need every player's own counter proven; one unproven, or players mixing shared and
--- own counters, the entry stays player 1's (scope unknown). Each counter keeps its own location (smashtv6: P1 on
--- the sound CPU, P2 on the main CPU). Last, so the encodings settled by every step are written.
+-- coin tally. The players end at the first one without start inputs or whose start spends nothing (arabianm: COIN3
+-- steps a byte START3 never spends); a slot past them is a coin mech, not a player (bagman: 2 players, 4 mechs), its
+-- coinage taken when it adds to player 1's counter. Players mixing shared and own counters leave the entry player
+-- 1's (scope unknown). Each counter keeps its own location (smashtv6: P1 on the sound CPU, P2 on the main CPU).
+-- Last, so the encodings settled by every step are written.
 -- False when a player's slot adds more than MAX_STEP credits: no credit counter does (mvsc2: a sound RAM byte took
 -- +52); a mech may (bagman: 14), its coinage stays unknown.
 local function startOthers(run, result, chosen, coins, first)
@@ -839,12 +839,16 @@ local function startOthers(run, result, chosen, coins, first)
 		end
 		softReset()
 		local started = ready(counter, coin, START_CREDITS, run.boot) and start({counter}, startInputs(player), run.excluded)
-		if counter == chosen and not started then
+		if not started then
+			-- Player 2's own counter unproven: neither scope is.
+			if player == 2 and counter ~= chosen then
+				shared, separate = false, false
+			end
 			break
 		end
-		fields[player], costs[player] = started and started.token or "", started and started.cost or ""
+		fields[player], costs[player] = started.token, started.cost
 		shared   = shared and counter == chosen
-		separate = separate and counter ~= chosen and started ~= nil
+		separate = separate and counter ~= chosen
 		if separate then
 			own[player], coinage[player] = counter, counter.spacing .. "/" .. counter.credits
 		elseif not shared then
