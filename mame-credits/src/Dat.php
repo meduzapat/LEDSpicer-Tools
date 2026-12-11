@@ -25,11 +25,14 @@ final class Dat {
 		;   encoding: bin, bcd, any (bin or bcd, never seen above 9), digits / digits_le (one decimal digit per byte),
 		;             bin/N (binary, N per credit)
 		; family=name        the credits of the @name: entry
-		; start_mode=        input (start input after a credit), coin (the game starts at the price)
-		; credit_buys=extend coins add health or time, no credit is spent at start: startN is the join input; no
-		;                    credits line (coins are consumed)
+		; profile=           how the game spends credits, and what counts as started:
+		;   press            a start input spends the credit: a drop after a press of that player's startN
+		;   press_timer      as press, and a timer also starts the game: any drop
+		;   coin             the coin buys the play: any drop, or a coin with no credit rise; startN is a continue
+		;   extend           coins buy health or time: startN joins at no cost; no credits line (coins are consumed)
+		;   pool             coins wait per player until a start turns them into lives, in play a coin converts at
+		;                    once: any drop (an in-play coin repeats started)
 		; startN=input,cost  input that starts player N and the credits it takes; inputs/inputs: any of them starts
-		; auto_start=yes     the game also starts by itself (a start timer)
 		; coinage=           coins/credits per coin slot, at the default settings
 		; dips=kind=port/mask,...  switches to report at launch: freeplay, coinage, coin_<slot>, cabinet, coin_slots, players
 
@@ -69,7 +72,7 @@ final class Dat {
 		$votes = [];
 		foreach ($rows as $row) {
 			$family = $machines[$row['family']] ?? null;
-			if ($family !== null && $family->isBios && $machines[$row['set']]->cloneof === '' && $row['credit_buys'] !== 'extend')
+			if ($family !== null && $family->isBios && $machines[$row['set']]->cloneof === '' && $row['profile'] !== 'extend')
 				$votes[$family->name][self::lines($row)[0]][] = $row['set'];
 		}
 		$families = [];
@@ -88,7 +91,7 @@ final class Dat {
 	 * @return string[]
 	 */
 	private static function lines(array $row): array {
-		if ($row['credit_buys'] === 'extend')
+		if ($row['profile'] === 'extend')
 			return self::rest($row);
 		// Per player counters: each column holds every player's value, "|" separated.
 		$columns = array_map(fn(string $column): array => explode('|', $row[$column]), ['cpu', 'space', 'address', 'size', 'encoding']);
@@ -109,18 +112,14 @@ final class Dat {
 	 * @return string[]
 	 */
 	private static function rest(array $row): array {
-		$lines = ["start_mode={$row['start_mode']}"];
-		if ($row['credit_buys'] === 'extend')
-			$lines[] = 'credit_buys=extend';
+		$lines = ["profile={$row['profile']}"];
 		// One start per player, "|" separated like the counters; a player without one has an empty value. An extend
 		// game's start is a join: it takes no credit.
-		$costs = $row['credit_buys'] === 'extend' ? [] : explode('|', $row['start_cost']);
+		$costs = $row['profile'] === 'extend' ? [] : explode('|', $row['start_cost']);
 		foreach (explode('|', $row['start_field']) as $index => $field) {
 			if ($field !== '')
 				$lines[] = rtrim('start' . ($index + 1) . "=$field," . ($costs[$index] ?? ''), ',');
 		}
-		if ($row['auto_start'] === 'yes')
-			$lines[] = 'auto_start=yes';
 		$lines[] = "coinage={$row['coins_per_credit']}";
 		if ($row['dips'] !== '')
 			$lines[] = "dips={$row['dips']}";

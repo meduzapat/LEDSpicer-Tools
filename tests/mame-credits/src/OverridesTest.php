@@ -25,12 +25,12 @@ final class OverridesTest extends TestCase {
 	}
 
 	public function testDiscoveredRowBecomesSuccess(): void {
-		$row = $this->overrides("# note\n\ngame start_mode=coin\n")->apply(self::row('game', 'found', 'no_spend', '10'), self::machine('game'));
-		$this->assertSame([...self::row('game', 'success', 'override', '10'), 'start_mode' => 'coin'], $row);
+		$row = $this->overrides("# note\n\ngame profile=coin\n")->apply(self::row('game', 'found', 'no_spend', '10'), self::machine('game'));
+		$this->assertSame([...self::row('game', 'success', 'override', '10'), 'profile' => 'coin'], $row);
 	}
 
 	public function testErrorsCounterlessAndOtherSetsStay(): void {
-		$overrides = $this->overrides("game start_mode=coin\n");
+		$overrides = $this->overrides("game profile=coin\n");
 		$error     = self::row('game', 'error', 'missing_files');
 		$deaf      = self::row('game', 'found', 'needs_setup');
 		$other     = self::row('other', 'found', 'no_start', '10');
@@ -39,14 +39,16 @@ final class OverridesTest extends TestCase {
 		$this->assertSame($other, $overrides->apply($other, self::machine('other')));
 	}
 
-	public function testClonesInheritTheirParent(): void {
-		$overrides = $this->overrides("game start_mode=coin\nclone2 start_mode=input\n");
-		$this->assertSame('coin', $overrides->apply(self::row('clone1', 'found', '', '10'), self::machine('clone1', 'game'))['start_mode']);
-		$this->assertSame('input', $overrides->apply(self::row('clone2', 'found', '', '10'), self::machine('clone2', 'game'))['start_mode']);
+	public function testClonesInheritTheirParentUnlessParentAlone(): void {
+		$overrides = $this->overrides("game profile=coin\nclone2 profile=press\n=other profile=pool\n");
+		$this->assertSame('coin', $overrides->apply(self::row('clone1', 'found', '', '10'), self::machine('clone1', 'game'))['profile']);
+		$this->assertSame('press', $overrides->apply(self::row('clone2', 'found', '', '10'), self::machine('clone2', 'game'))['profile']);
+		$this->assertSame('pool', $overrides->apply(self::row('other', 'found', '', '10'), self::machine('other'))['profile']);
+		$this->assertSame('', $overrides->apply(self::row('clone3', 'found', '', '10'), self::machine('clone3', 'other'))['profile']);
 	}
 
 	public function testMalformedTokenFails(): void {
 		$this->expectException(\UnexpectedValueException::class);
-		$this->overrides("game start_mode\n");
+		$this->overrides("game profile\n");
 	}
 }

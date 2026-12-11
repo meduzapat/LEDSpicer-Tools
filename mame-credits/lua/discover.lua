@@ -911,7 +911,7 @@ local function discover()
 	if not coins[1] then
 		return {status = "found", reason = "no_coin_field"}
 	end
-	local result = {status = "found", freeplay = "none", lockout_suspected = "no", auto_start = "no"}
+	local result = {status = "found", freeplay = "none", lockout_suspected = "no"}
 	if not disableFreePlay(result) then
 		result.reason = "freeplay_only"
 		return result
@@ -934,19 +934,18 @@ local function discover()
 	local candidates            = started and started.paid or run.counters
 	local chosen                = candidates[1]
 	local cpu, space, address   = location(chosen)
-	result.auto_start           = run.counters[1].autoStart and "yes" or "no"
 	result.cpu, result.space    = cpu, space
 	result.address, result.size = string.format("%x", address), chosen.size
 	result.encoding             = chosen.encoding
 	result.max_credits          = chosen.limit and Search.decode(chosen.limit, chosen.encoding) or ""
 	result.coins_per_credit     = chosen.spacing .. "/" .. chosen.credits
 	result.candidates           = #candidates
-	-- No credit spent: Start missed, or coins buy health or time (credit_buys=extend, an override after review).
+	-- No credit spent: Start missed, or coins buy health or time (profile=extend, an override after review).
 	if not started then
 		result.reason = changed and "no_start" or "no_spend"
 		return result
 	end
-	result.start_mode, result.credit_buys = "input", "play"
+	result.profile = run.counters[1].autoStart and "press_timer" or "press"
 	if not startOthers(run, result, chosen, coins, started) then
 		result.reason = "implausible"
 		return result

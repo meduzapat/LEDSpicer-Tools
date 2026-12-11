@@ -108,7 +108,7 @@ not its 2 player clones). A key may carry a MAME version constraint (`konami/ksy
 |---|---|
 | `ignore.txt` | Sets not worth discovering, each with its cause: fruit, gambling, medal, mechanical and non-arcade machines, games that are broken on a MAME version, and uncommon ones (no start input, odd counters). Users can still profile those by hand. |
 | `tuning.txt` | Run settings for sets needing other than the defaults (slow CD/HDD systems, boot behaviour, no DRC). |
-| `overrides.txt` | Reviewed behaviour discovery cannot measure (e.g. coins buying health), applied over the result. |
+| `overrides.txt` | Reviewed behaviour discovery cannot measure (`profile=coin`, `extend`, `pool`; inputs, counters), applied over the result. |
 
 ## Output
 

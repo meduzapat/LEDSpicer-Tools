@@ -5,26 +5,26 @@ What discovery found that the runtime plugin (reading `credits.dat`) must handle
 ## Protocol
 
 What the plugin reports to LEDSpicer is defined in the plugin repository (LEDSpicer-MAME-CoinOp,
-`PROTOCOL.md`). `start_mode` in `credits.dat` tells the two flows apart:
+`PROTOCOL.md`). `profile` in `credits.dat` names the game's behaviour; its rule for `started` is in the
+dat header. Detection writes `press` (a start press dropped the counter) or `press_timer` (it also dropped on its
+own); `coin`, `extend` and `pool` come from overrides after testing:
 
-- `input`: coin(s) → credit → Start (or the timer, `auto_start=yes`).
-- `coin`: coin(s) → the game starts at the price, Start never blinks.
-
-`credit_buys=extend` games (coins add health or time: Gauntlet, PlayChoice-10) never spend a credit at
-start: the join input in `credits.dat` is the start, and the entry has no credits line (coins are
-consumed; Gauntlet's only moving byte is a COIN1 tally). Known from testing only (overrides).
+- `coin`: the coin starts the game at the price (Gun Fight, Super Monaco GP); a start input is a continue.
+- `extend`: coins add health or time (Gauntlet, PlayChoice-10). No credit is spent at start: the join input is
+  the start, and the entry has no credits line (coins are consumed; Gauntlet's only moving byte is a COIN1 tally).
+- `pool`: coins wait per player until a start turns them into lives (4 player TMNT, The Simpsons); in play a
+  coin converts at once, so the counter drops with no press. TMNT takes the coins ~12 s after the press, when the
+  game begins; The Simpsons' join timer converts them by itself.
 
 Some games start a player on more than one input (TMNT: button 1 or 2; The Simpsons: start, button 1 or 2):
-`startN=P1_BUTTON1/P1_BUTTON2,1`, any of them starts. Their credits are coins waiting per player; in play a
-coin turns into a life at once, so the counter drops with no start pressed: only a drop that follows a press of
-the player's start inputs is a start. Known from testing only (overrides).
+`startN=P1_BUTTON1/P1_BUTTON2,1`, any of them starts.
 
 ## Findings
 
 - **Read the credits at launch, never assume 0.** Many games keep credits in NVRAM (EEPROM, CMOS,
   battery RAM) across sessions (Shadow Dancer, Neo Geo). Report the current count in the launch message.
 - **`game_started` comes from the credit counter going down**, not from an input: games also start
-  by themselves when a countdown runs out (`auto_start=yes`, e.g. Psychic 5, PGM), and a start press
+  by themselves when a countdown runs out (`profile=press_timer`, e.g. Psychic 5, PGM), and a start press
   without credits starts nothing.
 - **One `credits.dat` per MAME version** (`results/mame_<version>/`): locations move between versions, so the
   plugin loads the file of the running version. `family=<name>` means the credits line of the `@<name>:` entry

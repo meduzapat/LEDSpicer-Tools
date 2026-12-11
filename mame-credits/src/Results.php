@@ -15,8 +15,8 @@ final class Results {
 	public const COLUMNS = [
 		'set', 'status', 'reason', 'family', 'method', 'driver_status', 'bios',
 		'cpu', 'space', 'address', 'size', 'encoding', 'max_credits', 'coins_per_credit', 'credit_scope',
-		'start_mode', 'credit_buys', 'start_field', 'start_cost',
-		'freeplay', 'freeplay_default', 'dips', 'lockout_suspected', 'auto_start', 'power_cycle', 'candidates', 'verified',
+		'profile', 'start_field', 'start_cost',
+		'freeplay', 'freeplay_default', 'dips', 'lockout_suspected', 'power_cycle', 'candidates', 'verified',
 		'elapsed',
 	];
 

@@ -6,37 +6,37 @@
 # A set with an override whose credit counter discovery found becomes success, reason override.
 
 # Coins buy health; each player's button 2 (Magic) joins, a slot per player.
-gauntlet start_mode=input credit_buys=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2|P3_BUTTON2|P4_BUTTON2
-gaunt2   start_mode=input credit_buys=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2|P3_BUTTON2|P4_BUTTON2
+gauntlet profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2|P3_BUTTON2|P4_BUTTON2
+gaunt2   profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2|P3_BUTTON2|P4_BUTTON2
 
 # Coins wait in a counter per player (a slot each, tested on the 4 player sets) until the player's start turns
 # them all into lives; in play a coin is a life at once, the counter drops with no press. TMNT starts on button 1
 # or 2 (start inputs do nothing), The Simpsons on start, button 1 or 2. Start takes every coin waiting: 1 starts.
-=tmnt         start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
-=tmnta        start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
-=tmntj        start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
-=tmntu        start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
-=tmntua       start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
-=tmntub       start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
-=tmntuc       start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
-=tmntucbl     start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
-=tmht         start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
-=tmhta        start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
-=tmhtb        start_mode=input credit_buys=play credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmnt         profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmnta        profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmntj        profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmntu        profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmntua       profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmntub       profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmntuc       profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmntucbl     profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmht         profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmhta        profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
+=tmhtb        profile=pool credit_scope=per_player start_field=P1_BUTTON1/P1_BUTTON2|P2_BUTTON1/P2_BUTTON2|P3_BUTTON1/P3_BUTTON2|P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1
 # The Simpsons join timer turns player 1's coins into lives while discovery still coins, leaving 49d1 (lives).
-=simpsons     start_mode=input credit_buys=play credit_scope=per_player start_field=START1/P1_BUTTON1/P1_BUTTON2|START2/P2_BUTTON1/P2_BUTTON2|START3/P3_BUTTON1/P3_BUTTON2|START4/P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1 address=4818|4820|4828|4830 encoding=bin|bin|bin|bin coins_per_credit=1/1|1/1|1/1|1/1
-=simpsons4pa  start_mode=input credit_buys=play credit_scope=per_player start_field=START1/P1_BUTTON1/P1_BUTTON2|START2/P2_BUTTON1/P2_BUTTON2|START3/P3_BUTTON1/P3_BUTTON2|START4/P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1 address=4818|4820|4828|4830 encoding=bin|bin|bin|bin coins_per_credit=1/1|1/1|1/1|1/1
-=simpsons4pe  start_mode=input credit_buys=play credit_scope=per_player start_field=START1/P1_BUTTON1/P1_BUTTON2|START2/P2_BUTTON1/P2_BUTTON2|START3/P3_BUTTON1/P3_BUTTON2|START4/P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1 address=4818|4820|4828|4830 encoding=bin|bin|bin|bin coins_per_credit=1/1|1/1|1/1|1/1
-=simpsons4pe2 start_mode=input credit_buys=play credit_scope=per_player start_field=START1/P1_BUTTON1/P1_BUTTON2|START2/P2_BUTTON1/P2_BUTTON2|START3/P3_BUTTON1/P3_BUTTON2|START4/P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1 address=4818|4820|4828|4830 encoding=bin|bin|bin|bin coins_per_credit=1/1|1/1|1/1|1/1
+=simpsons     profile=pool credit_scope=per_player start_field=START1/P1_BUTTON1/P1_BUTTON2|START2/P2_BUTTON1/P2_BUTTON2|START3/P3_BUTTON1/P3_BUTTON2|START4/P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1 address=4818|4820|4828|4830 encoding=bin|bin|bin|bin coins_per_credit=1/1|1/1|1/1|1/1
+=simpsons4pa  profile=pool credit_scope=per_player start_field=START1/P1_BUTTON1/P1_BUTTON2|START2/P2_BUTTON1/P2_BUTTON2|START3/P3_BUTTON1/P3_BUTTON2|START4/P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1 address=4818|4820|4828|4830 encoding=bin|bin|bin|bin coins_per_credit=1/1|1/1|1/1|1/1
+=simpsons4pe  profile=pool credit_scope=per_player start_field=START1/P1_BUTTON1/P1_BUTTON2|START2/P2_BUTTON1/P2_BUTTON2|START3/P3_BUTTON1/P3_BUTTON2|START4/P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1 address=4818|4820|4828|4830 encoding=bin|bin|bin|bin coins_per_credit=1/1|1/1|1/1|1/1
+=simpsons4pe2 profile=pool credit_scope=per_player start_field=START1/P1_BUTTON1/P1_BUTTON2|START2/P2_BUTTON1/P2_BUTTON2|START3/P3_BUTTON1/P3_BUTTON2|START4/P4_BUTTON1/P4_BUTTON2 start_cost=1|1|1|1 address=4818|4820|4828|4830 encoding=bin|bin|bin|bin coins_per_credit=1/1|1/1|1/1|1/1
 
 # The coin starts the game; there is no start input (screenshots: Gun Fight's timer runs, Sea Wolf shows
 # TIME 61, Final Lap's race is on the starting grid right after the coin; played: Super Monaco GP races and
 # keeps taking credits game after game, Double Axle shows the credit for a second, then its track selection).
-gunfight start_mode=coin credit_buys=play
-seawolf  start_mode=coin credit_buys=play
-finallap start_mode=coin credit_buys=play
-smgp     start_mode=coin credit_buys=play
-dblaxle  start_mode=coin credit_buys=play
+gunfight profile=coin
+seawolf  profile=coin
+finallap profile=coin
+smgp     profile=coin
+dblaxle  profile=coin
 
 # Sells play time per coin; the join input is not known yet (PlayChoice-10 menu, to test).
-nintendo/playch10.cpp start_mode=input credit_buys=extend
+nintendo/playch10.cpp profile=extend
