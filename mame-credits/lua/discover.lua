@@ -21,6 +21,7 @@ end
 local IDLE         = 1.0  -- quiet window that exposes self changing bytes
 local HOLD         = 0.1  -- coin switch closed
 local SETTLE       = 1.0  -- after the coin, before reading the result
+local COIN_LATE    = 3.0  -- more for a coin that credited nothing yet
 local START_HOLD   = 0.5  -- start button pressed; shorter presses are missed (tmnt)
 local START_SETTLE = 3.0  -- after the start button, before reading the result
 local BOOT_MAX     = tuning.boot or 90 -- coins inserted until a counter is confirmed, also after a reset
@@ -658,7 +659,17 @@ local function adds(found, coin)
 		press(coin, HOLD)
 		wait(SETTLE + IDLE)
 	end
-	return change(found, old)
+	if found.region.peek(found.offset) ~= old.byte then
+		return change(found, old)
+	end
+	-- A slot may credit late in play (robby COIN2: 1.8 s); a late change that is no credit is not this coin's
+	-- (gaunt2's tally jumps by 20).
+	local deadline = emu.time() + COIN_LATE
+	while found.region.peek(found.offset) == old.byte and emu.time() < deadline do
+		coroutine.yield()
+	end
+	local late = change(found, old)
+	return late > 0 and late <= Search.MAX_STEP and late or 0
 end
 
 -- Coins a hinted counter up to ENCODE_CREDITS like the search does: a coin that adds nothing is the credit
