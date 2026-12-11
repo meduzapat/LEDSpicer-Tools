@@ -28,7 +28,7 @@ final class Dat {
 		; start_mode=        input (start input after a credit), coin (the game starts at the price)
 		; credit_buys=extend coins add health or time, no credit is spent at start: startN is the join input; no
 		;                    credits line (coins are consumed)
-		; startN=input,cost  input that starts player N and the credits it takes
+		; startN=input,cost  input that starts player N and the credits it takes; inputs/inputs: any of them starts
 		; auto_start=yes     the game also starts by itself (a start timer)
 		; coinage=           coins/credits per coin slot, at the default settings
 		; dips=kind=port/mask,...  switches to report at launch: freeplay, coinage, coin_<slot>, cabinet, coin_slots, players

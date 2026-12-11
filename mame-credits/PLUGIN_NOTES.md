@@ -14,6 +14,11 @@ What the plugin reports to LEDSpicer is defined in the plugin repository (LEDSpi
 start: the join input in `credits.dat` is the start, and the entry has no credits line (coins are
 consumed; Gauntlet's only moving byte is a COIN1 tally). Known from testing only (overrides).
 
+Some games start a player on more than one input (TMNT: button 1 or 2; The Simpsons: start or button 1):
+`startN=P1_BUTTON1/P1_BUTTON2,1`, any of them starts. Their credits are coins waiting per player; in play a
+coin turns into a life at once, so the counter drops with no start pressed: only a drop that follows a press of
+the player's start inputs is a start. Known from testing only (overrides).
+
 ## Findings
 
 - **Read the credits at launch, never assume 0.** Many games keep credits in NVRAM (EEPROM, CMOS,
