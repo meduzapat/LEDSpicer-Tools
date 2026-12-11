@@ -835,7 +835,7 @@ local function startOthers(run, result, chosen, coins, first)
 	local shared, separate   = true, true
 	local player             = 2
 	while #startInputs(player) > 0 do
-		local tries = {chosen}
+		local counters = {chosen}
 		if coins[player] then
 			local added = adds(chosen, coins[player])
 			if added > Search.MAX_STEP then
@@ -843,27 +843,21 @@ local function startOthers(run, result, chosen, coins, first)
 			end
 			coinage[player] = added > 0 and chosen.spacing .. "/" .. added or ""
 			if added == 0 then
-				-- Every counter the slot credits, in order: the first may be a coin tally Start never spends (kod P3).
-				-- Player 1's counter again: the slot credits it too, slower than adds() waits (800fath).
-				tries = {}
+				-- Every counter the slot credits starts together, the one Start spends wins: the first may be a coin
+				-- tally (kod P3). Player 1's counter again: the slot credits it too, slower than adds() waits (800fath).
+				counters = {}
 				for _, found in ipairs(findCounters(run.list, coins[player], run.excluded)) do
 					if where(found) ~= where(chosen) then
-						tries[#tries + 1] = found
+						counters[#counters + 1] = found
 					end
 				end
-				tries[1] = tries[1] or chosen
+				counters[1] = counters[1] or chosen
 			end
 		end
-		local counter, started
-		for _, try in ipairs(tries) do
-			counter = try
-			softReset()
-			started = ready(counter, counter == chosen and run.coin or coins[player], START_CREDITS, run.boot)
-				and start({counter}, startInputs(player), run.excluded)
-			if started then
-				break
-			end
-		end
+		softReset()
+		local coin    = counters[1] == chosen and run.coin or coins[player]
+		local started = ready(counters[1], coin, START_CREDITS, run.boot) and start(counters, startInputs(player), run.excluded)
+		local counter = started and started.paid[1] or counters[1]
 		if not started then
 			-- Player 2's own counter unproven: neither scope is.
 			if player == 2 and counter ~= chosen then
