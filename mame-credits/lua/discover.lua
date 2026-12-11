@@ -903,6 +903,17 @@ local function startOthers(run, result, chosen, coins, first)
 	if shared then
 		result.coins_per_credit = table.concat(coinage, "|")
 	elseif separate then
+		-- An unproven encoding takes the one the other players' counters all proved (tmht P3 never passed 9).
+		local proven = {}
+		for _, counter in ipairs(own) do
+			proven[counter.encoding] = counter.encoding ~= "any" or nil
+		end
+		local only = next(proven)
+		if only and next(proven, only) == nil then
+			for _, counter in ipairs(own) do
+				counter.encoding = only
+			end
+		end
 		local columns = {cpu = {}, space = {}, address = {}, size = {}, encoding = {}}
 		for _, counter in ipairs(own) do
 			local cpu, space, address = location(counter)
