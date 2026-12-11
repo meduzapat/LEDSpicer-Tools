@@ -712,15 +712,15 @@ local function start(counters, inputs, excluded)
 			local paid, cost = {}, nil
 			for index, found in ipairs(counters) do
 				changed = changed or value(found) ~= before[index].credits
-				-- More than MAX_STEP credits gone is no start, the byte is no credit counter; a scaled counter loses
-				-- exactly one credit (thndrx2: 12).
+				-- More than MAX_STEP credits gone, or more than it held, is no start, the byte is no credit counter
+				-- (gijoe: COIN3's byte fell by 9 from 4); a scaled counter loses exactly one credit (thndrx2: 12).
 				local key  = where(found)
 				local loss = -change(found, before[index])
 				if loss < 0 then
 					excluded[key] = true
 				end
 				local whole = not found.unit or loss == 1 and before[index].byte - found.region.peek(found.offset) == found.unit
-				loss = loss <= Search.MAX_STEP and whole and not excluded[key] and loss or 0
+				loss = loss <= Search.MAX_STEP and loss <= before[index].credits and whole and not excluded[key] and loss or 0
 				if loss > 0 and (cost == nil or loss < cost) then
 					cost, paid = loss, {}
 				end
