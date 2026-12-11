@@ -101,7 +101,8 @@ To work with several versions:
 ## Configuration
 
 Per-set knowledge lives in `config/`, keyed by set, parent or driver source file, the most specific winning;
-sets not listed use the defaults. A key may carry a MAME version constraint (`konami/ksys573.cpp@<0.270`):
+sets not listed use the defaults. A parent's name covers its clones, `=<set>` that set alone (TMNT's 4 player sets,
+not its 2 player clones). A key may carry a MAME version constraint (`konami/ksys573.cpp@<0.270`):
 
 | File | Purpose |
 |---|---|
