@@ -680,10 +680,16 @@ local function saturate(found, coin)
 	end
 end
 
--- After a reset: waits the boot time, then coins until the counter holds `wanted` credits.
--- Games may count coins before they accept a start, and may keep their credits through a reset.
-local function ready(found, coin, wanted, boot)
+-- After a reset: waits the boot time, then coins until the emptiest counter holds `wanted` credits, or its limit
+-- (avsp P2 holds 3). Games may count coins before they accept a start, and may keep their credits through a reset;
+-- of a slot's counters, the ones a reset leaves on noise are full already (ssriders P3).
+local function ready(counters, coin, wanted, boot)
 	wait(boot)
+	local found = counters[1]
+	for _, counter in ipairs(counters) do
+		found = value(counter) < value(found) and counter or found
+	end
+	wanted = found.limit and math.min(wanted, Search.decode(found.limit, found.encoding)) or wanted
 	local deadline = emu.time() + BOOT_MAX
 	while value(found) < wanted and emu.time() < deadline do
 		press(coin, HOLD)
@@ -801,7 +807,7 @@ local function startFirst(run)
 		local leader = run.counters[1]
 		if leader.autoStart or reset then
 			softReset()
-			ready(leader, run.coin, 1, run.boot)
+			ready({leader}, run.coin, 1, run.boot)
 		end
 		started, changed = start(run.counters, startInputs(1), run.excluded)
 		run.counters     = kept(run.counters, run.excluded)
@@ -856,7 +862,7 @@ local function startOthers(run, result, chosen, coins, first)
 		end
 		softReset()
 		local coin    = counters[1] == chosen and run.coin or coins[player]
-		local started = ready(counters[1], coin, START_CREDITS, run.boot) and start(counters, startInputs(player), run.excluded)
+		local started = ready(counters, coin, START_CREDITS, run.boot) and start(counters, startInputs(player), run.excluded)
 		local counter = started and started.paid[1] or counters[1]
 		if not started then
 			-- Player 2's own counter unproven: neither scope is.
