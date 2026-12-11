@@ -701,10 +701,13 @@ local function ready(counters, coin, wanted, boot)
 		found = value(counter) < value(found) and counter or found
 	end
 	wanted = found.limit and math.min(wanted, Search.decode(found.limit, found.encoding)) or wanted
-	local deadline = emu.time() + BOOT_MAX
-	while value(found) < wanted and emu.time() < deadline do
+	-- A counter a whole coin cycle leaves alone is no counter of this coin (avsp P2's bytes when COIN2 is dead).
+	local deadline, idle = emu.time() + BOOT_MAX, 0
+	while value(found) < wanted and idle <= found.spacing and emu.time() < deadline do
+		local before = value(found)
 		press(coin, HOLD)
 		wait(SETTLE + IDLE)
+		idle = value(found) > before and 0 or idle + 1
 	end
 	return value(found) >= wanted
 end
@@ -875,6 +878,12 @@ local function startOthers(run, result, chosen, coins, first)
 		local coin    = counters[1] == chosen and run.coin or coins[player]
 		local started = ready(counters, coin, START_CREDITS, run.boot) and start(counters, startInputs(player), run.excluded)
 		local counter = started and started.paid[1] or counters[1]
+		-- A dead slot (avsp's default 2 players, 1 chute: COIN2 credits nothing): player 1's counter and coin.
+		if not started and counter ~= chosen then
+			softReset()
+			started = ready({chosen}, run.coin, START_CREDITS, run.boot) and start({chosen}, startInputs(player), run.excluded)
+			counter = started and chosen or counter
+		end
 		if not started then
 			-- Player 2's own counter unproven: neither scope is.
 			if player == 2 and counter ~= chosen then
