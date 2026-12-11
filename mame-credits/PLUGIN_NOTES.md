@@ -23,7 +23,7 @@ Some games start a player on more than one input (TMNT: button 1 or 2; The Simps
 
 - **Read the credits at launch, never assume 0.** Many games keep credits in NVRAM (EEPROM, CMOS,
   battery RAM) across sessions (Shadow Dancer, Neo Geo). Report the current count in the launch message.
-- **`game_started` comes from the credit counter going down**, not from an input: games also start
+- **`started <player>` comes from the credit counter going down**, not from an input: games also start
   by themselves when a countdown runs out (`profile=press_timer`, e.g. Psychic 5, PGM), and a start press
   without credits starts nothing.
 - **One `credits.dat` per MAME version** (`results/mame_<version>/`): locations move between versions, so the
