@@ -47,12 +47,17 @@ local ioport  = machine.ioport
 -- Frame subscription (MAME 0.254+); report() referencing it keeps it from being collected, which unsubscribes.
 local subscription
 
-local function report(values)
+-- Writes the result file; a run the time cap ends keeps the last one saved.
+local function save(values)
 	local file = assert(io.open(os.getenv("MAMECREDITS_OUT"), "w"))
 	for name, value in pairs(values) do
 		file:write(name, "=", tostring(value), "\n")
 	end
 	file:close()
+end
+
+local function report(values)
+	save(values)
 	if subscription then
 		subscription:unsubscribe()
 	end
@@ -701,13 +706,10 @@ local function ready(counters, coin, wanted, boot)
 		found = value(counter) < value(found) and counter or found
 	end
 	wanted = found.limit and math.min(wanted, Search.decode(found.limit, found.encoding)) or wanted
-	-- A counter a whole coin cycle leaves alone is no counter of this coin (avsp P2's bytes when COIN2 is dead).
-	local deadline, idle = emu.time() + BOOT_MAX, 0
-	while value(found) < wanted and idle <= found.spacing and emu.time() < deadline do
-		local before = value(found)
+	local deadline = emu.time() + BOOT_MAX
+	while value(found) < wanted and emu.time() < deadline do
 		press(coin, HOLD)
 		wait(SETTLE + IDLE)
-		idle = value(found) > before and 0 or idle + 1
 	end
 	return value(found) >= wanted
 end
@@ -838,6 +840,41 @@ local function startFirst(run)
 	return started, changed
 end
 
+-- The result columns of the players proven so far.
+local function fillColumns(result, chosen, fields, costs, own, coinage, shared, separate)
+	result.start_field, result.start_cost = table.concat(fields, "|"), table.concat(costs, "|")
+	result.encoding                       = chosen.encoding
+	result.credit_scope                   = shared and "shared" or separate and "per_player" or ""
+	if shared then
+		result.coins_per_credit = table.concat(coinage, "|")
+	elseif separate then
+		-- An unproven encoding takes the one the other players' counters all proved (tmht P3 never passed 9).
+		local proven = {}
+		for _, counter in ipairs(own) do
+			proven[counter.encoding] = counter.encoding ~= "any" or nil
+		end
+		local only = next(proven)
+		if only and next(proven, only) == nil then
+			for _, counter in ipairs(own) do
+				counter.encoding = only
+			end
+		end
+		local columns = {cpu = {}, space = {}, address = {}, size = {}, encoding = {}}
+		for _, counter in ipairs(own) do
+			local cpu, space, address = location(counter)
+			table.insert(columns.cpu, cpu)
+			table.insert(columns.space, space)
+			table.insert(columns.address, string.format("%x", address))
+			table.insert(columns.size, counter.size)
+			table.insert(columns.encoding, counter.encoding)
+		end
+		for name, values in pairs(columns) do
+			result[name] = table.concat(values, "|")
+		end
+		result.coins_per_credit = table.concat(coinage, "|")
+	end
+end
+
 -- Every other player, then the coin mechs past them. A player's slot that adds to player 1's counter is shared
 -- credits (rodland: 1 and 2 credits a coin); one that adds nothing may feed the player's own counter. Each player
 -- starts from a reset with its own counter, else player 1's (shared, also players past the last slot: 2 slots for 4
@@ -855,6 +892,8 @@ local function startOthers(run, result, chosen, coins, first)
 	local shared, separate   = true, true
 	local player             = 2
 	while #startInputs(player) > 0 do
+		fillColumns(result, chosen, fields, costs, own, coinage, shared, separate)
+		save(result)
 		local counters = {chosen}
 		if coins[player] then
 			local added = adds(chosen, coins[player])
@@ -906,37 +945,7 @@ local function startOthers(run, result, chosen, coins, first)
 		local added   = adds(chosen, coins[slot])
 		coinage[slot] = added > 0 and added <= Search.MAX_STEP and chosen.spacing .. "/" .. added or ""
 	end
-	result.start_field, result.start_cost = table.concat(fields, "|"), table.concat(costs, "|")
-	result.encoding                       = chosen.encoding
-	result.credit_scope                   = shared and "shared" or separate and "per_player" or ""
-	if shared then
-		result.coins_per_credit = table.concat(coinage, "|")
-	elseif separate then
-		-- An unproven encoding takes the one the other players' counters all proved (tmht P3 never passed 9).
-		local proven = {}
-		for _, counter in ipairs(own) do
-			proven[counter.encoding] = counter.encoding ~= "any" or nil
-		end
-		local only = next(proven)
-		if only and next(proven, only) == nil then
-			for _, counter in ipairs(own) do
-				counter.encoding = only
-			end
-		end
-		local columns = {cpu = {}, space = {}, address = {}, size = {}, encoding = {}}
-		for _, counter in ipairs(own) do
-			local cpu, space, address = location(counter)
-			table.insert(columns.cpu, cpu)
-			table.insert(columns.space, space)
-			table.insert(columns.address, string.format("%x", address))
-			table.insert(columns.size, counter.size)
-			table.insert(columns.encoding, counter.encoding)
-		end
-		for name, values in pairs(columns) do
-			result[name] = table.concat(values, "|")
-		end
-		result.coins_per_credit = table.concat(coinage, "|")
-	end
+	fillColumns(result, chosen, fields, costs, own, coinage, shared, separate)
 	return true
 end
 
@@ -983,11 +992,13 @@ local function discover()
 		return result
 	end
 	result.profile = run.counters[1].autoStart and "press_timer" or "press"
+	-- Saved as each player is proven: a run the time cap ends keeps them.
+	result.status, result.reason, result.method = "success", "partial", run.method
 	if not startOthers(run, result, chosen, coins, started) then
-		result.reason = "implausible"
+		result.status, result.reason, result.method = "found", "implausible", nil
 		return result
 	end
-	result.status, result.reason, result.method = "success", "", run.method
+	result.reason = ""
 	return result
 end
 

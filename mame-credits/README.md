@@ -75,6 +75,7 @@ Verify runs check a success's own location only, on fresh directories.
 |---|---|
 | `success` | Counter found and a start spent credits. `verified` says whether a verify run confirmed it. |
 | `success:override` | Found, completed from `overrides.txt`. |
+| `success:partial` | A time limit ended the run: the players proven before it. |
 | `found:no_spend` | Counter found, no input spent a credit: missed start, coins buying time, or a start by coin. |
 | `found:no_start` | Counter found, but presses only changed bytes that follow the inputs. |
 | `found:no_reaction` | Nothing stepped with the coins. |
