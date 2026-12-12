@@ -696,22 +696,53 @@ local function saturate(found, coin)
 	end
 end
 
--- After a reset: waits the boot time, then coins until the emptiest counter holds `wanted` credits, or its limit
--- (avsp P2 holds 3). Games may count coins before they accept a start, and may keep their credits through a reset;
--- of a slot's counters, the ones a reset leaves on noise are full already (ssriders P3).
-local function ready(counters, coin, wanted, boot)
+-- After a reset: waits the boot time, then coins until each counter the coins raise gained `wanted` credits, or its
+-- limit, or reached them from below (term2 wraps past 4), or took none for two coins (avsp P2 holds 3); ready at once
+-- when all hold them (kept through the reset). A counter the coins leave alone is no counter of this coin (alien3u:
+-- noise at 0, ssriders P3: at 236), nor one that falls more than a credit step (gtclassc: 0 to 253 and back).
+-- When nothing rose in half the boot time, the reset left the game deaf to coins (ddribble, now and then) and
+-- another one wakes it; yukon takes coins 38 s after its boot time.
+local function ready(counters, coin, wanted, boot, excluded)
 	wait(boot)
-	local found = counters[1]
-	for _, counter in ipairs(counters) do
-		found = value(counter) < value(found) and counter or found
+	local deadline, deaf, woken = emu.time() + BOOT_MAX, emu.time() + BOOT_MAX / 2, false
+	local first, last, idle     = {}, {}, {}
+	local function baseline()
+		local held = true
+		for index, counter in ipairs(counters) do
+			first[index], last[index], idle[index] = value(counter), value(counter), 0
+			held = held and first[index] >= wanted
+		end
+		return held
 	end
-	wanted = found.limit and math.min(wanted, Search.decode(found.limit, found.encoding)) or wanted
-	local deadline = emu.time() + BOOT_MAX
-	while value(found) < wanted and emu.time() < deadline do
+	if baseline() then
+		return true
+	end
+	while emu.time() < deadline do
+		local risen, full = false, true
+		for index, counter in ipairs(counters) do
+			local key, now = where(counter), value(counter)
+			excluded[key] = excluded[key] or last[index] - now > Search.MAX_STEP or nil
+			if not excluded[key] then
+				local need = counter.limit and math.min(wanted, Search.decode(counter.limit, counter.encoding)) or wanted
+				idle[index], last[index] = now > last[index] and 0 or idle[index] + 1, now
+				risen = risen or now > first[index]
+				full  = full and (now <= first[index] or now - first[index] >= need or first[index] < need and now >= need
+					or idle[index] >= 2)
+			end
+		end
+		if risen and full then
+			return true
+		end
+		if not risen and not woken and emu.time() >= deaf then
+			softReset()
+			wait(boot)
+			baseline()
+			woken = true
+		end
 		press(coin, HOLD)
 		wait(SETTLE + IDLE)
 	end
-	return value(found) >= wanted
+	return false
 end
 
 -- Presses each input, in up to START_ROUNDS rounds, until counters lose credits; returns {token, cost, paid}
@@ -823,7 +854,7 @@ local function startFirst(run)
 		local leader = run.counters[1]
 		if leader.autoStart or reset then
 			softReset()
-			ready({leader}, run.coin, 1, run.boot)
+			ready({leader}, run.coin, 1, run.boot, run.excluded)
 		end
 		started, changed = start(run.counters, startInputs(1), run.excluded)
 		run.counters     = kept(run.counters, run.excluded)
@@ -915,12 +946,14 @@ local function startOthers(run, result, chosen, coins, first)
 		end
 		softReset()
 		local coin    = counters[1] == chosen and run.coin or coins[player]
-		local started = ready(counters, coin, START_CREDITS, run.boot) and start(counters, startInputs(player), run.excluded)
+		local started = ready(counters, coin, START_CREDITS, run.boot, run.excluded)
+			and start(counters, startInputs(player), run.excluded)
 		local counter = started and started.paid[1] or counters[1]
 		-- A dead slot (avsp's default 2 players, 1 chute: COIN2 credits nothing): player 1's counter and coin.
 		if not started and counter ~= chosen then
 			softReset()
-			started = ready({chosen}, run.coin, START_CREDITS, run.boot) and start({chosen}, startInputs(player), run.excluded)
+			started = ready({chosen}, run.coin, START_CREDITS, run.boot, run.excluded)
+				and start({chosen}, startInputs(player), run.excluded)
 			counter = started and chosen or counter
 		end
 		if not started then
