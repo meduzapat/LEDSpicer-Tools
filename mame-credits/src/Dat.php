@@ -20,14 +20,19 @@ final class Dat {
 		; credits[N]=cpu,space,address,size,encoding  credit counter (N per player when credits are per player)
 		;   space "share": cpu is a memory share tag and address an offset in it (a memory mapper moves it)
 		;   space "ram": cpu is a RAM device tag and address an offset in it (memory a CPU installs at startup)
-		;   space "item:<name>": cpu is a device tag and address an index in its save state item <name> (chip RAM)
+		;   space "item:<name>": cpu is a device tag and address a byte offset in its save state item <name> (chip RAM,
+		;     RAM installed at runtime); items of 2, 4 or 8 byte words count bytes in host order (little endian)
 		;   encoding: bin, bcd, any (bin or bcd, never seen above 9), digits / digits_le (one decimal digit per byte),
 		;             bin/N (binary, N per credit)
 		; family=name        the credits of the @name: entry
-		; start_mode=        input (start input after a credit), coin (the game starts at the price)
-		; credit_buys=extend coins add health or time, no credit is spent at start: startN is the join input
-		; startN=input,cost  input that starts player N and the credits it takes
-		; auto_start=yes     the game also starts by itself (a start timer)
+		; profile=           how the game spends credits, and what counts as started:
+		;   press            a start input spends the credit: a drop after a press of that player's startN
+		;   press_timer      as press, and a timer also starts the game: any drop
+		;   coin             the coin buys the play: any drop, or a coin with no credit rise; startN is a continue
+		;   extend           coins buy health or time: startN joins at no cost; no credits line (coins are consumed)
+		;   pool             coins wait per player until a start turns them into lives, in play a coin converts at
+		;                    once: any drop (an in-play coin repeats started)
+		; startN=input,cost  input that starts player N and the credits it takes; inputs/inputs: any of them starts
 		; coinage=           coins/credits per coin slot, at the default settings
 		; dips=kind=port/mask,...  switches to report at launch: freeplay, coinage, coin_<slot>, cabinet, coin_slots, players
 
@@ -41,12 +46,13 @@ final class Dat {
 		$rows     = array_filter($rows, fn(array $row): bool => $row['status'] === Status::Success->value && $row['verified'] === 'yes');
 		$families = self::families($rows, $machines);
 		$entries  = [];
-		foreach ($rows as $set => $row) {
+		// Set names come from the rows: numeric keys ("1942") are integers.
+		foreach ($rows as $row) {
 			$lines  = self::lines($row);
 			$family = $families[$row['family']] ?? null;
 			if ($family !== null && $lines[0] === $family)
 				$lines[0] = "family={$row['family']}";
-			$entries[implode("\n", $lines)][] = $set;
+			$entries[implode("\n", $lines)][] = $row['set'];
 		}
 		$content = sprintf(self::HEADER, $build) . "\n";
 		foreach ($families as $name => $credits)
@@ -64,10 +70,10 @@ final class Dat {
 	 */
 	private static function families(array $rows, array $machines): array {
 		$votes = [];
-		foreach ($rows as $set => $row) {
+		foreach ($rows as $row) {
 			$family = $machines[$row['family']] ?? null;
-			if ($family !== null && $family->isBios && $machines[$set]->cloneof === '')
-				$votes[$family->name][self::lines($row)[0]][] = $set;
+			if ($family !== null && $family->isBios && $machines[$row['set']]->cloneof === '' && $row['profile'] !== 'extend')
+				$votes[$family->name][self::lines($row)[0]][] = $row['set'];
 		}
 		$families = [];
 		foreach ($votes as $name => $byCredits) {
@@ -80,26 +86,40 @@ final class Dat {
 	}
 
 	/**
-	 * Entry lines of a row, the credits line first.
+	 * Entry lines of a row, the credits line first; an extend game has none: what it found counts coins.
 	 *
 	 * @return string[]
 	 */
 	private static function lines(array $row): array {
-		$addresses = explode('|', $row['address']);
-		$lines     = [];
-		foreach ($addresses as $player => $address) {
-			$key     = count($addresses) > 1 ? 'credits' . ($player + 1) : 'credits';
-			$lines[] = "$key={$row['cpu']},{$row['space']},$address,{$row['size']},{$row['encoding']}";
+		if ($row['profile'] === 'extend')
+			return self::rest($row);
+		// Per player counters: each column holds every player's value, "|" separated.
+		$columns = array_map(fn(string $column): array => explode('|', $row[$column]), ['cpu', 'space', 'address', 'size', 'encoding']);
+		$players = count($columns[2]);
+		if (count(array_unique(array_map('count', $columns))) !== 1)
+			throw new \UnexpectedValueException("{$row['set']}: per player columns differ in count");
+		$lines = [];
+		for ($player = 0; $player < $players; $player++) {
+			$key     = $players > 1 ? 'credits' . ($player + 1) : 'credits';
+			$lines[] = "$key=" . implode(',', array_column($columns, $player));
 		}
-		$lines = [implode("\n", $lines), "start_mode={$row['start_mode']}"];
-		if ($row['credit_buys'] === 'extend')
-			$lines[] = 'credit_buys=extend';
-		foreach ([1, 2] as $player) {
-			if ($row["start{$player}_field"] !== '')
-				$lines[] = rtrim("start$player={$row["start{$player}_field"]},{$row["start{$player}_cost"]}", ',');
+		return [implode("\n", $lines), ...self::rest($row)];
+	}
+
+	/**
+	 * Entry lines after the credits line.
+	 *
+	 * @return string[]
+	 */
+	private static function rest(array $row): array {
+		$lines = ["profile={$row['profile']}"];
+		// One start per player, "|" separated like the counters; a player without one has an empty value. An extend
+		// game's start is a join: it takes no credit.
+		$costs = $row['profile'] === 'extend' ? [] : explode('|', $row['start_cost']);
+		foreach (explode('|', $row['start_field']) as $index => $field) {
+			if ($field !== '')
+				$lines[] = rtrim('start' . ($index + 1) . "=$field," . ($costs[$index] ?? ''), ',');
 		}
-		if ($row['auto_start'] === 'yes')
-			$lines[] = 'auto_start=yes';
 		$lines[] = "coinage={$row['coins_per_credit']}";
 		if ($row['dips'] !== '')
 			$lines[] = "dips={$row['dips']}";

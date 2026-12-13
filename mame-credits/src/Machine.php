@@ -74,7 +74,7 @@ final class Machine {
 	 * @return string[]
 	 */
 	public function ruleKeys(): array {
-		return [$this->sourcefile, $this->cloneof, $this->name];
+		return [$this->sourcefile, $this->cloneof, $this->name, "=$this->name"];
 	}
 
 	/**

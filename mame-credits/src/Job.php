@@ -150,11 +150,10 @@ final class Job {
 			'driver_status' => $this->machine->driverStatus,
 			'bios'          => $this->machine->bios,
 		];
-		if ($this->killed)
-			return [...$row, 'status' => Status::Error->value, 'reason' => 'timeout'];
-		if ($exitCode !== 0)
+		if (!$this->killed && $exitCode !== 0)
 			return [...$row, 'status' => Status::Error->value, 'reason' => self::EXIT_REASONS[$exitCode] ?? "exit_$exitCode"];
-		// discover.lua reports its own errors; no result means the emulated time cap (-str) ended the run.
+		// discover.lua reports its own errors and saves each proven player (success:partial); no result means a time
+		// cap (-str, or the kill) ended the run before player 1 was proven.
 		if (!is_file($this->resultFile()))
 			return [...$row, 'status' => Status::Error->value, 'reason' => 'timeout'];
 		return [...$row, ...self::parse($this->resultFile())];

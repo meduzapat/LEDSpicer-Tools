@@ -38,6 +38,7 @@ final class LauncherTest extends TestCase {
 			'crash'    => 'error:fatal',
 			'deaf'     => 'found:needs_setup',
 			'hang'     => 'error:timeout',
+			'jumper'   => 'found:needs_setup',
 			'missing'  => 'error:missing_files',
 			'noresult' => 'error:timeout',
 			'nvinit'   => 'found:boot_only',
@@ -135,6 +136,14 @@ final class LauncherTest extends TestCase {
 		$this->discover('--sets', 'seeded');
 		$this->assertSame('success', $this->column('seeded', 'status'));
 		$this->assertSame('yes', $this->column('seeded', 'power_cycle'));
+	}
+
+	public function testSeedCfgIsCopied(): void {
+		mkdir("$this->temp/cfg-defaults", 0755, true);
+		touch("$this->temp/cfg-defaults/jumper.cfg");
+		$this->discover('--sets', 'jumper');
+		$this->assertSame('success', $this->column('jumper', 'status'));
+		$this->assertSame('no', $this->column('jumper', 'power_cycle'));
 	}
 
 	public function testVerifyAcceptsASettledAnyEncoding(): void {

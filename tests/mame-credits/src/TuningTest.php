@@ -22,6 +22,11 @@ final class TuningTest extends TestCase {
 		$other  = new Machine('other', 'x/fast.cpp', '', '', '', 'good', 2, 2, false, false, false, true, []);
 		$this->assertSame([900, 1800], $tuning->limits($slow, 300, 600));
 		$this->assertSame([300, 600], $tuning->limits($other, 300, 600));
+		// Four players: twice the defaults; a tuned value stands.
+		$four   = new Machine('four', 'x/fast.cpp', '', '', '', 'good', 4, 4, false, false, false, true, []);
+		$slow4  = new Machine('slow', 'x/slow.cpp', '', '', '', 'good', 4, 4, false, false, false, true, []);
+		$this->assertSame([600, 1200], $tuning->limits($four, 300, 600));
+		$this->assertSame([900, 1800], $tuning->limits($slow4, 300, 600));
 		$this->assertSame('boot=300,quiet_boot=30', $tuning->lua($slow));
 		$this->assertSame('', $tuning->lua($other));
 	}

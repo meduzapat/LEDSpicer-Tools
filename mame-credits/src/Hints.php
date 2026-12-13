@@ -77,14 +77,14 @@ final class Hints {
 	}
 
 	/**
-	 * "cpu,space,address,encoding" of a success row; the first address for per player counters.
+	 * "cpu,space,address,encoding" of a success row; player 1's for per player counters.
 	 *
 	 * @param array<string, string> $row
 	 */
 	public static function location(array $row): ?string {
 		if ($row['status'] !== Status::Success->value || $row['address'] === '')
 			return null;
-		return implode(',', [$row['cpu'], $row['space'], explode('|', $row['address'])[0], $row['encoding']]);
+		return implode(',', array_map(fn(string $column): string => explode('|', $row[$column])[0], ['cpu', 'space', 'address', 'encoding']));
 	}
 
 	/**

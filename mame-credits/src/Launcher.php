@@ -19,6 +19,9 @@ final class Launcher {
 	/// coins during boot may have confused the search.
 	private const POWER_CYCLE = ['no_reaction', 'no_spend', 'no_start'];
 
+	/// Columns that place every player's counter: a verify run finds each at the stored place.
+	private const PLACE = ['cpu' => true, 'space' => true, 'address' => true];
+
 	private bool $interrupted = false;
 
 	private Hints $hints;
@@ -59,7 +62,9 @@ final class Launcher {
 				$results->remove($row['set']);
 		}
 		if ($this->options->dat) {
-			Dat::write("$this->resultsDir/credits.dat", $results->rows(), $machines, $this->mame->build);
+			// Overrides edited after a set's last run apply without running it again.
+			$rows = array_map(fn(array $row): array => $this->overrides->apply($row, $machines[$row['set']]), $results->rows());
+			Dat::write("$this->resultsDir/credits.dat", $rows, $machines, $this->mame->build);
 			echo "$this->resultsDir/credits.dat\n";
 			return 0;
 		}
@@ -248,7 +253,8 @@ final class Launcher {
 			// stored "any" encoding, a hinted one stays.
 			$stored = $results->row($row['set']);
 			$row    = $this->overrides->apply($row, $job->machine);
-			$same   = Hints::location([...$row, 'encoding' => $stored['encoding']]) === Hints::location($stored);
+			$same   = Hints::location([...$row, 'encoding' => $stored['encoding']]) === Hints::location($stored)
+				&& array_intersect_key($row, self::PLACE) == array_intersect_key($stored, self::PLACE);
 			$results->add([...$stored, 'verified' => $same ? 'yes' : 'no']);
 			$this->log($job, $row['set'], $same ? null : sprintf("verify: %s:%s %s\n", $row['status'], $row['reason'], Hints::location($row) ?? ''));
 			return;
@@ -276,17 +282,23 @@ final class Launcher {
 	}
 
 	/**
-	 * Puts the set's seed in place: its NVRAM saved right after its first-boot setup by hand (calibration,
-	 * settings).
+	 * Puts the set's seed in place: its NVRAM and CFG saved right after its first-boot setup by hand (calibration,
+	 * settings, jumpers: G-NET rewrites its flash on every boot until JP1 is off).
 	 */
 	private function seed(Machine $machine, string $tempDir): void {
 		$seed  = "{$this->options->data}/nvram-defaults/{$machine->name}";
+		$cfg   = "{$this->options->data}/cfg-defaults/{$machine->name}.cfg";
 		$nvram = "$tempDir/nvram/{$machine->name}";
-		if (!is_dir($seed))
-			return;
-		if (is_dir($nvram))
-			self::remove($nvram);
-		self::copy($seed, $nvram);
+		if (is_dir($seed)) {
+			if (is_dir($nvram))
+				self::remove($nvram);
+			self::copy($seed, $nvram);
+		}
+		if (is_file($cfg)) {
+			if (!is_dir("$tempDir/cfg"))
+				mkdir("$tempDir/cfg");
+			copy($cfg, "$tempDir/cfg/{$machine->name}.cfg");
+		}
 	}
 
 	private static function copy(string $from, string $to): void {

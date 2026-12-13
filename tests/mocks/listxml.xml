@@ -15,6 +15,7 @@
 	<machine name="nvok" sourcefile="mock/other.cpp"><input players="1" coins="1"/></machine>
 	<machine name="seeded" sourcefile="mock/other.cpp"><input players="1" coins="1"/></machine>
 	<machine name="deaf" sourcefile="mock/other.cpp"><input players="1" coins="1"/></machine>
+	<machine name="jumper" sourcefile="mock/other.cpp"><input players="1" coins="1"/></machine>
 	<machine name="missing" sourcefile="mock/other.cpp"><input players="1" coins="1"/></machine>
 	<machine name="crash" sourcefile="mock/other.cpp"><input players="1" coins="1"/></machine>
 	<machine name="hang" sourcefile="mock/other.cpp"><input players="1" coins="1"/></machine>

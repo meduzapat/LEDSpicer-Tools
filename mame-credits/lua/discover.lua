@@ -13,7 +13,7 @@ local patterns = dofile(here .. "patterns.lua")
 
 -- Per-set settings from config/tuning.txt, "name=value,...".
 local tuning = {}
-for name, value in (os.getenv("MAMECREDITS_TUNING") or ""):gmatch("(%w+)=(%d+)") do
+for name, value in (os.getenv("MAMECREDITS_TUNING") or ""):gmatch("([%w_]+)=(%d+)") do
 	tuning[name] = tonumber(value)
 end
 
@@ -21,6 +21,7 @@ end
 local IDLE         = 1.0  -- quiet window that exposes self changing bytes
 local HOLD         = 0.1  -- coin switch closed
 local SETTLE       = 1.0  -- after the coin, before reading the result
+local COIN_LATE    = 3.0  -- more for a coin that credited nothing yet
 local START_HOLD   = 0.5  -- start button pressed; shorter presses are missed (tmnt)
 local START_SETTLE = 3.0  -- after the start button, before reading the result
 local BOOT_MAX     = tuning.boot or 90 -- coins inserted until a counter is confirmed, also after a reset
@@ -34,7 +35,7 @@ local LONG_IDLE = 10
 local CONFIRM_CHANGES = 3  -- credit steps a candidate needs to count as found
 local ENCODE_CREDITS  = 10 -- credit count that separates BCD (0x10) from binary (0x0a)
 local MAX_BUTTONS     = 8  -- player buttons tried as start when there is no start input
-local START2_CREDITS  = 4  -- credits needed before the second player start
+local START_CREDITS   = 4  -- credits needed before another player's start
 -- Rounds through the start inputs: a press may only leave an info screen (toki) or land where the
 -- game ignores it (psychic5).
 local START_ROUNDS = 3
@@ -46,12 +47,17 @@ local ioport  = machine.ioport
 -- Frame subscription (MAME 0.254+); report() referencing it keeps it from being collected, which unsubscribes.
 local subscription
 
-local function report(values)
+-- Writes the result file; a run the time cap ends keeps the last one saved.
+local function save(values)
 	local file = assert(io.open(os.getenv("MAMECREDITS_OUT"), "w"))
 	for name, value in pairs(values) do
 		file:write(name, "=", tostring(value), "\n")
 	end
 	file:close()
+end
+
+local function report(values)
+	save(values)
 	if subscription then
 		subscription:unsubscribe()
 	end
@@ -63,14 +69,18 @@ local function token(input)
 	return ioport:input_type_to_token(input.type, input.player)
 end
 
+-- An input: every field with the token, nil when none. Boards with modes declare a field per mode and read
+-- only the selected mode's (gmgalax: COIN1 of Galaxian and of Ghost Muncher), so all of them are pressed.
 local function field(name)
+	local fields = {}
 	for _, port in pairs(ioport.ports) do
 		for _, candidate in pairs(port.fields) do
 			if token(candidate) == name then
-				return candidate
+				fields[#fields + 1] = candidate
 			end
 		end
 	end
+	return fields[1] and fields
 end
 
 local function matches(text, list)
@@ -85,6 +95,17 @@ end
 
 local function isFreePlay(text)
 	return matches(text, patterns.freeplay.include) and not matches(text, patterns.freeplay.exclude)
+end
+
+-- Whether every setting of a switch names a number: a players switch says how many ("Play Mode" is "2 Players /
+-- 3 Players" on kod, "Chase / Tag" elsewhere).
+local function numbered(switch)
+	for _, setting in pairs(switch.settings) do
+		if not setting:find("%d") then
+			return false
+		end
+	end
+	return true
 end
 
 -- Free play DIP switches: a dedicated switch ("dip") or a coinage setting ("dip_coinage").
@@ -138,7 +159,7 @@ local function dipReferences(freePlay)
 				for _, group in ipairs(patterns.dips) do
 					for _, pattern in ipairs(group) do
 						local slot = name:lower():match(pattern)
-						if slot then
+						if slot and (group.kind ~= "players" or numbered(switch)) then
 							list[#list + 1] = reference((group.kind:gsub("%%1", slot)), switch)
 						end
 					end
@@ -302,7 +323,9 @@ end
 -- other devices may also be called "ram" (bfcobra, multigam crashed).
 -- With `items`, byte arrays of devices without an address space too: Konami tilemap chips hold rackemup's and
 -- suratk's credits, reached by the CPU through handlers. Items named after a tag are memory shares, read apart.
-local function deviceRegions(list, main, items)
+-- With `runtime` (no RAM in any address map), arrays larger than chip RAM of every device: RAM a device installs
+-- while running (Eagle's VRC4373: m_ram, m_simm), in words read in host byte order.
+local function deviceRegions(list, main, items, runtime)
 	for tag, device in pairs(machine.devices) do
 		if device.items["0/m_pointer"] and device.items["0/m_size"] then
 			local size  = emu.item(device.items["0/m_size"]):read(0)
@@ -314,14 +337,18 @@ local function deviceRegions(list, main, items)
 					peek = function(offset) return block:read(offset - 1) end,
 				}
 			end
-		elseif items and not hasSpaces(device) then
+		elseif (items and not hasSpaces(device)) or runtime then
 			for name, index in pairs(device.items) do
-				local item = emu.item(index)
-				if item.size == 1 and item.count <= ITEM_MAX and not name:find(":", 1, true) then
+				local item  = emu.item(index)
+				local bytes = item.count * item.size
+				local chip  = items and item.size == 1 and bytes <= ITEM_MAX
+				if (chip or (runtime and bytes > ITEM_MAX and bytes <= REGION_MAX)) and not name:find(":", 1, true) then
 					list[#list + 1] = {
-						cpu = tag, space = ITEM .. name, first = 0, last = item.count - 1, rank = 3,
-						read = function() return item:read_block(0, item.count) end,
-						peek = function(offset) return item:read(offset - 1) end,
+						cpu = tag, space = ITEM .. name, first = 0, last = bytes - 1, rank = 3,
+						read = function() return item:read_block(0, bytes) end,
+						peek = function(offset)
+							return (item:read((offset - 1) // item.size) >> (8 * ((offset - 1) % item.size))) & 0xff
+						end,
 					}
 				end
 			end
@@ -333,7 +360,7 @@ end
 local function regions(items)
 	local list, used, main = {}, {}, mainCpu()
 	spaceRegions(list, used, main)
-	deviceRegions(list, main, items)
+	deviceRegions(list, main, items, #list == 0)
 	for tag, share in pairs(machine.memory.shares) do
 		if not used[tag] and share.size <= SHARE_MAX then
 			list[#list + 1] = {
@@ -379,10 +406,14 @@ local function wait(seconds)
 end
 
 -- An analog input (pedal) is pressed fully: 1 barely moves it.
-local function press(switch, seconds)
-	switch:set_value(switch.is_analog and switch.mask or 1)
+local function press(input, seconds)
+	for _, switch in ipairs(input) do
+		switch:set_value(switch.is_analog and switch.mask or 1)
+	end
 	wait(seconds)
-	switch:set_value(0)
+	for _, switch in ipairs(input) do
+		switch:set_value(0)
+	end
 end
 
 local function softReset()
@@ -633,7 +664,17 @@ local function adds(found, coin)
 		press(coin, HOLD)
 		wait(SETTLE + IDLE)
 	end
-	return change(found, old)
+	if found.region.peek(found.offset) ~= old.byte then
+		return change(found, old)
+	end
+	-- A slot may credit late in play (robby COIN2: 1.8 s); a late change that is no credit is not this coin's
+	-- (gaunt2's tally jumps by 20).
+	local deadline = emu.time() + COIN_LATE
+	while found.region.peek(found.offset) == old.byte and emu.time() < deadline do
+		coroutine.yield()
+	end
+	local late = change(found, old)
+	return late > 0 and late <= Search.MAX_STEP and late or 0
 end
 
 -- Coins a hinted counter up to ENCODE_CREDITS like the search does: a coin that adds nothing is the credit
@@ -655,16 +696,62 @@ local function saturate(found, coin)
 	end
 end
 
--- After a reset: waits the boot time, then coins until the counter holds `wanted` credits.
--- Games may count coins before they accept a start, and may keep their credits through a reset.
-local function ready(found, coin, wanted, boot)
+-- After a reset: waits the boot time, then coins until each counter the coins raise gained `wanted` credits, or its
+-- limit, or reached them from below (term2 wraps past 4), or took none for two coins (avsp P2 holds 3); ready at once
+-- when all hold them (kept through the reset). A counter the coins leave alone is no counter of this coin (alien3u:
+-- noise at 0, ssriders P3: at 236), nor one that falls more than a credit step (gtclassc: 0 to 253 and back) or
+-- before it rose (shadfrceu P2: random bytes). One that falls after rising stops holding it up (doa P2: sound bytes),
+-- a jump past a credit step is no credit (shadfrceu: 3 to 25), and nothing left to coin is not ready.
+-- When nothing rose in half the boot time, the reset left the game deaf to coins (ddribble, now and then) and
+-- another one wakes it; yukon takes coins 38 s after its boot time.
+local function ready(counters, coin, wanted, boot, excluded)
 	wait(boot)
-	local deadline = emu.time() + BOOT_MAX
-	while value(found) < wanted and emu.time() < deadline do
+	local deadline, deaf, woken   = emu.time() + BOOT_MAX, emu.time() + BOOT_MAX / 2, false
+	local first, last, idle, fell = {}, {}, {}, {}
+	local function baseline()
+		local held = true
+		for index, counter in ipairs(counters) do
+			first[index], last[index], idle[index], fell[index] = value(counter), value(counter), 0, false
+			held = held and first[index] >= wanted
+		end
+		return held
+	end
+	if baseline() then
+		return true
+	end
+	while emu.time() < deadline do
+		local risen, full, left = false, true, false
+		for index, counter in ipairs(counters) do
+			local key, now = where(counter), value(counter)
+			excluded[key] = excluded[key] or last[index] - now > Search.MAX_STEP or now < last[index] and last[index] <= first[index]
+				or nil
+			if not excluded[key] then
+				local need  = counter.limit and math.min(wanted, Search.decode(counter.limit, counter.encoding)) or wanted
+				local jump  = now - last[index] > Search.MAX_STEP
+				fell[index] = fell[index] or now < last[index]
+				idle[index], last[index] = now > last[index] and 0 or idle[index] + 1, now
+				risen = risen or now > first[index]
+				full  = full and (fell[index] or not jump and (now <= first[index] or now - first[index] >= need
+					or first[index] < need and now >= need or idle[index] >= 2))
+				left  = true
+			end
+		end
+		if not left then
+			return false
+		end
+		if risen and full then
+			return true
+		end
+		if not risen and not woken and emu.time() >= deaf then
+			softReset()
+			wait(boot)
+			baseline()
+			woken = true
+		end
 		press(coin, HOLD)
 		wait(SETTLE + IDLE)
 	end
-	return value(found) >= wanted
+	return false
 end
 
 -- Presses each input, in up to START_ROUNDS rounds, until counters lose credits; returns {token, cost, paid}
@@ -687,15 +774,15 @@ local function start(counters, inputs, excluded)
 			local paid, cost = {}, nil
 			for index, found in ipairs(counters) do
 				changed = changed or value(found) ~= before[index].credits
-				-- More than MAX_STEP credits gone is no start, the byte is no credit counter; a scaled counter loses
-				-- exactly one credit (thndrx2: 12).
+				-- More than MAX_STEP credits gone, or more than it held, is no start, the byte is no credit counter
+				-- (gijoe: COIN3's byte fell by 9 from 4); a scaled counter loses exactly one credit (thndrx2: 12).
 				local key  = where(found)
 				local loss = -change(found, before[index])
 				if loss < 0 then
 					excluded[key] = true
 				end
 				local whole = not found.unit or loss == 1 and before[index].byte - found.region.peek(found.offset) == found.unit
-				loss = loss <= Search.MAX_STEP and whole and not excluded[key] and loss or 0
+				loss = loss <= Search.MAX_STEP and loss <= before[index].credits and whole and not excluded[key] and loss or 0
 				if loss > 0 and (cost == nil or loss < cost) then
 					cost, paid = loss, {}
 				end
@@ -704,7 +791,7 @@ local function start(counters, inputs, excluded)
 				end
 			end
 			if cost then
-				return {token = token(input), cost = cost, paid = paid}, true
+				return {token = token(input[1]), cost = cost, paid = paid}, true
 			end
 		end
 	end
@@ -776,7 +863,7 @@ local function startFirst(run)
 		local leader = run.counters[1]
 		if leader.autoStart or reset then
 			softReset()
-			ready(leader, run.coin, 1, run.boot)
+			ready({leader}, run.coin, 1, run.boot, run.excluded)
 		end
 		started, changed = start(run.counters, startInputs(1), run.excluded)
 		run.counters     = kept(run.counters, run.excluded)
@@ -793,42 +880,126 @@ local function startFirst(run)
 	return started, changed
 end
 
--- Second player: shared credits, or its own counter fed by its own coin slot, then its start input.
--- False when the slot adds more than MAX_STEP credits: no credit counter does (mvsc2: a sound RAM byte took +52).
-local function startSecond(run, result, chosen, coin2)
-	result.credit_scope = "shared"
-	local second, coin  = chosen, run.coin
-	local added         = coin2 and adds(chosen, coin2)
-	if added and added > Search.MAX_STEP then
-		return false
-	end
-	if added and added > 0 then
-		result.coins_per_credit = result.coins_per_credit .. "|" .. chosen.spacing .. "/" .. added
-	elseif added then
-		local own = findCounters(run.list, coin2, run.excluded)
-		if #own > 0 then
-			result.credit_scope, second, coin = "per_player", own[1], coin2
-			result.address          = result.address .. string.format("|%x", select(3, location(second)))
-			result.coins_per_credit = result.coins_per_credit .. "|" .. second.spacing .. "/" .. second.credits
+-- The result columns of the players proven so far.
+local function fillColumns(result, chosen, fields, costs, own, coinage, shared, separate)
+	result.start_field, result.start_cost = table.concat(fields, "|"), table.concat(costs, "|")
+	result.encoding                       = chosen.encoding
+	result.credit_scope                   = shared and "shared" or separate and "per_player" or ""
+	if shared then
+		result.coins_per_credit = table.concat(coinage, "|")
+	elseif separate then
+		-- An unproven encoding takes the one the other players' counters all proved (tmht P3 never passed 9).
+		local proven = {}
+		for _, counter in ipairs(own) do
+			proven[counter.encoding] = counter.encoding ~= "any" or nil
 		end
+		local only = next(proven)
+		if only and next(proven, only) == nil then
+			for _, counter in ipairs(own) do
+				counter.encoding = only
+			end
+		end
+		local columns = {cpu = {}, space = {}, address = {}, size = {}, encoding = {}}
+		for _, counter in ipairs(own) do
+			local cpu, space, address = location(counter)
+			table.insert(columns.cpu, cpu)
+			table.insert(columns.space, space)
+			table.insert(columns.address, string.format("%x", address))
+			table.insert(columns.size, counter.size)
+			table.insert(columns.encoding, counter.encoding)
+		end
+		for name, values in pairs(columns) do
+			result[name] = table.concat(values, "|")
+		end
+		result.coins_per_credit = table.concat(coinage, "|")
 	end
-	local inputs = startInputs(2)
-	if #inputs > 0 then
+end
+
+-- Every other player, then the coin mechs past them. A player's slot that adds to player 1's counter is shared
+-- credits (rodland: 1 and 2 credits a coin); one that adds nothing may feed the player's own counter. Each player
+-- starts from a reset with its own counter, else player 1's (shared, also players past the last slot: 2 slots for 4
+-- players). An own counter counts only once its start spends from it: a byte that only steps with its slot may be a
+-- coin tally. The players end at the first one without start inputs or whose start spends nothing (arabianm: COIN3
+-- steps a byte START3 never spends); a slot past them is a coin mech, not a player (bagman: 2 players, 4 mechs), its
+-- coinage taken when it adds to player 1's counter. Players mixing shared and own counters leave the entry player
+-- 1's (scope unknown). Each counter keeps its own location (smashtv6: P1 on the sound CPU, P2 on the main CPU).
+-- Last, so the encodings settled by every step are written.
+-- False when a player's slot adds more than MAX_STEP credits: no credit counter does (mvsc2: a sound RAM byte took
+-- +52); a mech may (bagman: 14), its coinage stays unknown.
+local function startOthers(run, result, chosen, coins, first)
+	local fields, costs, own = {first.token}, {first.cost}, {chosen}
+	local coinage            = {chosen.spacing .. "/" .. chosen.credits}
+	local shared, separate   = true, true
+	local player             = 2
+	while #startInputs(player) > 0 do
+		fillColumns(result, chosen, fields, costs, own, coinage, shared, separate)
+		save(result)
+		local counters = {chosen}
+		if coins[player] then
+			local added = adds(chosen, coins[player])
+			if added > Search.MAX_STEP then
+				return false
+			end
+			coinage[player] = added > 0 and chosen.spacing .. "/" .. added or ""
+			if added == 0 then
+				-- Every counter the slot credits starts together, the one Start spends wins: the first may be a coin
+				-- tally (kod P3). Player 1's counter again: the slot credits it too, slower than adds() waits (800fath).
+				counters = {}
+				for _, found in ipairs(findCounters(run.list, coins[player], run.excluded)) do
+					if where(found) ~= where(chosen) then
+						counters[#counters + 1] = found
+					end
+				end
+				counters[1] = counters[1] or chosen
+			end
+		end
 		softReset()
-		local started = ready(second, coin, START2_CREDITS, run.boot) and start({second}, inputs, run.excluded)
-		if started then
-			result.start2_field, result.start2_cost = started.token, started.cost
+		local coin    = counters[1] == chosen and run.coin or coins[player]
+		local started = ready(counters, coin, START_CREDITS, run.boot, run.excluded)
+			and start(counters, startInputs(player), run.excluded)
+		local counter = started and started.paid[1] or counters[1]
+		-- A dead slot (avsp's default 2 players, 1 chute: COIN2 credits nothing): player 1's counter and coin.
+		if not started and counter ~= chosen then
+			softReset()
+			started = ready({chosen}, run.coin, START_CREDITS, run.boot, run.excluded)
+				and start({chosen}, startInputs(player), run.excluded)
+			counter = started and chosen or counter
 		end
+		if not started then
+			-- Player 2's own counter unproven: neither scope is.
+			if player == 2 and counter ~= chosen then
+				shared, separate = false, false
+			end
+			break
+		end
+		fields[player], costs[player] = started.token, started.cost
+		shared   = shared and counter == chosen
+		separate = separate and counter ~= chosen
+		if separate then
+			own[player], coinage[player] = counter, counter.spacing .. "/" .. counter.credits
+		elseif not shared then
+			-- The entry stays player 1's whatever the other players do: searching them only costs time (gaunt2).
+			break
+		end
+		player = player + 1
 	end
+	for slot = #coinage + 1, #coins do
+		local added   = adds(chosen, coins[slot])
+		coinage[slot] = added > 0 and added <= Search.MAX_STEP and chosen.spacing .. "/" .. added or ""
+	end
+	fillColumns(result, chosen, fields, costs, own, coinage, shared, separate)
 	return true
 end
 
 local function discover()
-	local coins = {field("COIN1"), field("COIN2")}
+	local coins = {}
+	while field("COIN" .. #coins + 1) do
+		coins[#coins + 1] = field("COIN" .. #coins + 1)
+	end
 	if not coins[1] then
 		return {status = "found", reason = "no_coin_field"}
 	end
-	local result = {status = "found", freeplay = "none", lockout_suspected = "no", auto_start = "no"}
+	local result = {status = "found", freeplay = "none", lockout_suspected = "no"}
 	if not disableFreePlay(result) then
 		result.reason = "freeplay_only"
 		return result
@@ -851,26 +1022,25 @@ local function discover()
 	local candidates            = started and started.paid or run.counters
 	local chosen                = candidates[1]
 	local cpu, space, address   = location(chosen)
-	result.auto_start           = run.counters[1].autoStart and "yes" or "no"
 	result.cpu, result.space    = cpu, space
 	result.address, result.size = string.format("%x", address), chosen.size
 	result.encoding             = chosen.encoding
 	result.max_credits          = chosen.limit and Search.decode(chosen.limit, chosen.encoding) or ""
 	result.coins_per_credit     = chosen.spacing .. "/" .. chosen.credits
 	result.candidates           = #candidates
-	-- No credit spent: Start missed, or coins buy health or time (credit_buys=extend, an override after review).
+	-- No credit spent: Start missed, or coins buy health or time (profile=extend, an override after review).
 	if not started then
 		result.reason = changed and "no_start" or "no_spend"
 		return result
 	end
-	result.start_mode, result.credit_buys, result.start1_field, result.start1_cost = "input", "play", started.token, started.cost
-	if not startSecond(run, result, chosen, coins[2]) then
-		result.reason = "implausible"
+	result.profile = run.counters[1].autoStart and "press_timer" or "press"
+	-- Saved as each player is proven: a run the time cap ends keeps them.
+	result.status, result.reason, result.method = "success", "partial", run.method
+	if not startOthers(run, result, chosen, coins, started) then
+		result.status, result.reason, result.method = "found", "implausible", nil
 		return result
 	end
-	-- Later steps may have settled an "any" encoding.
-	result.encoding = chosen.encoding
-	result.status, result.reason, result.method = "success", "", run.method
+	result.reason = ""
 	return result
 end
 

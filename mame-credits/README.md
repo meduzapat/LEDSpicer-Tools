@@ -30,8 +30,9 @@ directories and ignores the user's other settings and plugins. Results go to the
 or to `--data DIR`.
 
 Games that need a first-boot setup (calibration, settings) start from a seed: the set's NVRAM folder saved
-right after that setup by hand, with no coins, in `nvram-defaults/<set>/` under the data directory. Each run
-starts from a copy of it.
+right after that setup by hand, with no coins, in `nvram-defaults/<set>/` under the data directory, and its
+`cfg/<set>.cfg` in `cfg-defaults/` when the setup changed DIP switches or jumpers (G-NET: JP1 off after the
+flash). Each run starts from a copy of them.
 
 | Step | Command | |
 |---|---|---|
@@ -74,6 +75,7 @@ Verify runs check a success's own location only, on fresh directories.
 |---|---|
 | `success` | Counter found and a start spent credits. `verified` says whether a verify run confirmed it. |
 | `success:override` | Found, completed from `overrides.txt`. |
+| `success:partial` | A time limit ended the run: the players proven before it. |
 | `found:no_spend` | Counter found, no input spent a credit: missed start, coins buying time, or a start by coin. |
 | `found:no_start` | Counter found, but presses only changed bytes that follow the inputs. |
 | `found:no_reaction` | Nothing stepped with the coins. |
@@ -100,13 +102,14 @@ To work with several versions:
 ## Configuration
 
 Per-set knowledge lives in `config/`, keyed by set, parent or driver source file, the most specific winning;
-sets not listed use the defaults. A key may carry a MAME version constraint (`konami/ksys573.cpp@<0.270`):
+sets not listed use the defaults. A parent's name covers its clones, `=<set>` that set alone (TMNT's 4 player sets,
+not its 2 player clones). A key may carry a MAME version constraint (`konami/ksys573.cpp@<0.270`):
 
 | File | Purpose |
 |---|---|
 | `ignore.txt` | Sets not worth discovering, each with its cause: fruit, gambling, medal, mechanical and non-arcade machines, games that are broken on a MAME version, and uncommon ones (no start input, odd counters). Users can still profile those by hand. |
 | `tuning.txt` | Run settings for sets needing other than the defaults (slow CD/HDD systems, boot behaviour, no DRC). |
-| `overrides.txt` | Reviewed behaviour discovery cannot measure (e.g. coins buying health), applied over the result. |
+| `overrides.txt` | Reviewed behaviour discovery cannot measure (`profile=coin`, `extend`, `pool`; inputs, counters), applied over the result. |
 
 ## Output
 
