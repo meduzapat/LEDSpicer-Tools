@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\Ui;
 
+use LEDSpicerTools\Common\Tsv;
+use LEDSpicerTools\GameData\Builder;
+
 /**
  * One method per page; a POST does its action and redirects (post/redirect/get).
  */
@@ -14,8 +17,11 @@ final class Pages {
 
 	private readonly Runs $runs;
 
+	private readonly Lists $lists;
+
 	public function __construct(private readonly Settings $settings) {
-		$this->runs = new Runs($settings->work, $settings->keepRuns);
+		$this->runs  = new Runs($settings->work, $settings->keepRuns);
+		$this->lists = new Lists($settings->work);
 	}
 
 	/**
@@ -62,12 +68,20 @@ final class Pages {
 
 	public function profiler(): void {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$command = new ProfilerCommand($_POST, array_intersect_key($this->settings->versions, array_flip($_POST['versions'] ?? [])));
+			$form = $_POST;
+			if ($form['list'] !== '')
+				$form['sets'] .= "\n" . implode("\n", $this->lists->get($form['list']));
+			$command = new ProfilerCommand($form, array_intersect_key($this->settings->versions, array_flip($form['versions'] ?? [])));
 			$this->runs->start($command->title(), $command->script($this->settings->work), $command->files());
 			View::redirect('/run?name=current');
 			return;
 		}
-		View::render('profiler', 'Profiler', ['versions' => $this->settings->versions, 'current' => $this->runs->current()]);
+		View::render('profiler', 'Profiler', [
+			'versions' => $this->settings->versions,
+			'current'  => $this->runs->current(),
+			'lists'    => $this->lists->all(),
+			'list'     => $_GET['list'] ?? '',
+		]);
 	}
 
 	public function runs(): void {
@@ -105,17 +119,62 @@ final class Pages {
 		]);
 	}
 
+	/**
+	 * Downloads a run as .tar.xz: its directory, and per version it ran the results, the dat and its sets' logs.
+	 */
+	public function pack(): void {
+		$run   = $this->runs->get($_GET['name']);
+		$work  = $this->settings->work;
+		$files = [substr($run->path, strlen($work) + 1)];
+		foreach ($run->sets() as $folder => $sets) {
+			$results = "results/$folder";
+			foreach (['results.tsv', 'credits.dat', ...array_map(fn(string $set): string => "logs/$set.log", $sets)] as $name)
+				if (is_file("$work/$results/$name"))
+					$files[] = "$results/$name";
+		}
+		$list = tempnam(sys_get_temp_dir(), 'ledspicer-pack-');
+		file_put_contents($list, implode("\n", $files) . "\n");
+		header('Content-Type: application/x-xz');
+		header('Content-Disposition: attachment; filename="run-' . date('Ymd-His', $run->started()) . '.tar.xz"');
+		passthru('tar cJf - -C ' . escapeshellarg($work) . ' -T ' . escapeshellarg($list));
+		unlink($list);
+	}
+
+	/**
+	 * JSON for the path picker: the directories, and with files=1 the files, of a directory.
+	 */
+	public function browse(): void {
+		$path    = ($_GET['path'] ?? '') !== '' && file_exists($_GET['path']) ? realpath($_GET['path']) : getenv('HOME');
+		$path    = is_dir($path) ? $path : dirname($path);
+		$entries = array_diff(scandir($path), ['.', '..']);
+		header('Content-Type: application/json');
+		echo json_encode([
+			'path'   => $path,
+			'parent' => dirname($path),
+			'dirs'   => array_values(array_filter($entries, fn(string $name): bool => is_dir("$path/$name"))),
+			'files'  => isset($_GET['files']) ? array_values(array_filter($entries, fn(string $name): bool => is_file("$path/$name"))) : [],
+		]);
+	}
+
+	/**
+	 * A POST saves the filtered sets as a list.
+	 */
 	public function results(): void {
 		$folders = ResultsTable::folders($this->settings->work);
-		$folder  = $_GET['version'] ?? $folders[0] ?? null;
+		$folder  = $_REQUEST['version'] ?? $folders[0] ?? null;
 		$table   = $folder ? ResultsTable::open($this->settings->work, $folder) : null;
-		$status  = $_GET['status'] ?? '';
-		$search  = $_GET['search'] ?? '';
+		$status  = $_REQUEST['status'] ?? '';
+		$search  = $_REQUEST['search'] ?? '';
 		$rows    = $table ? array_filter(
 			$table->rows,
 			fn(array $row): bool => ($status === '' || "$row[status]:$row[reason]" === $status)
 				&& ($search === '' || str_contains("$row[set] $row[family]", $search))
 		) : [];
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$this->lists->save($_POST['name'], array_map('strval', array_keys($rows)));
+			View::redirect('/list?name=' . urlencode($_POST['name']));
+			return;
+		}
 		View::render('results', 'Results', [
 			'folders' => $folders,
 			'folder'  => $folder,
@@ -136,6 +195,179 @@ final class Pages {
 			'row'    => $table->rows[$set] ?? throw new \InvalidArgumentException("No result for $set"),
 			'log'    => is_file($log) ? file_get_contents($log) : null,
 		]);
+	}
+
+	/**
+	 * Two versions' results side by side per set; a POST saves the filtered sets as a list.
+	 */
+	public function compare(): void {
+		$folders = ResultsTable::folders($this->settings->work);
+		$a       = $_REQUEST['a'] ?? $folders[1] ?? null;
+		$b       = $_REQUEST['b'] ?? $folders[0] ?? null;
+		$filter  = $_REQUEST['filter'] ?? 'differ';
+		$rows    = [];
+		if ($a && $b) {
+			$left  = ResultsTable::open($this->settings->work, $a)->rows;
+			$right = ResultsTable::open($this->settings->work, $b)->rows;
+			foreach ($left + $right as $set => $ignored) {
+				$row = [self::summary($left[$set] ?? null), self::summary($right[$set] ?? null)];
+				if (match ($filter) {
+					'all'    => true,
+					'differ' => $row[0] !== $row[1],
+					'a'      => self::success($row[0]) && !self::success($row[1]),
+					'b'      => self::success($row[1]) && !self::success($row[0]),
+				})
+					$rows[(string) $set] = $row;
+			}
+		}
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$this->lists->save($_POST['name'], array_map('strval', array_keys($rows)));
+			View::redirect('/list?name=' . urlencode($_POST['name']));
+			return;
+		}
+		View::render('compare', 'Compare versions', [
+			'folders' => $folders,
+			'a'       => $a,
+			'b'       => $b,
+			'filter'  => $filter,
+			'total'   => count($rows),
+			'rows'    => array_slice($rows, 0, self::MAX_ROWS, true),
+		]);
+	}
+
+	/**
+	 * Runs generate.php from a version's MAME or a saved -listxml; shows the report of the last file written.
+	 */
+	public function gameData(): void {
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$this->settings->catver   = $_POST['catver'];
+			$this->settings->gameData = $_POST['out'];
+			$this->settings->save();
+			$generate = escapeshellarg(dirname(__DIR__, 2) . '/gamedata/generate.php');
+			$source   = $_POST['source'] === 'listxml'
+				? '--listxml ' . escapeshellarg($_POST['listxml'])
+				: '--mame ./mame';
+			$script   = "echo '" . Run::SECTION . "gamedata'\n"
+				. 'mkdir -p ' . escapeshellarg(dirname($_POST['out'])) . "\n"
+				. ($_POST['source'] === 'listxml' ? '' : 'cd ' . escapeshellarg($this->settings->versions[$_POST['source']]) . "\n")
+				. escapeshellarg(PHP_BINARY) . " $generate $source --catver " . escapeshellarg($_POST['catver'])
+				. ' --out ' . escapeshellarg($_POST['out']) . "\n";
+			$this->runs->start("gameData from $_POST[source]", $script);
+			View::redirect('/run?name=current');
+			return;
+		}
+		$info   = pathinfo($this->settings->gameData);
+		$report = "$info[dirname]/$info[filename]-report.tsv";
+		$rows   = is_file($report) ? Tsv::read($report, Builder::REPORT) : [];
+		$reason = $_GET['reason'] ?? '';
+		$counts = array_count_values(array_column($rows, 1));
+		arsort($counts);
+		View::render('gamedata', 'gameData', [
+			'settings' => $this->settings,
+			'report'   => $report,
+			'written'  => is_file($this->settings->gameData) ? filemtime($this->settings->gameData) : null,
+			'counts'   => $counts,
+			'reason'   => $reason,
+			'rows'     => $reason === '' ? [] : array_filter($rows, fn(array $row): bool => $row[1] === $reason),
+		]);
+	}
+
+	/**
+	 * Per version: the results' credits.dat against the published copy; a POST writes the dat and publishes it.
+	 */
+	public function publish(): void {
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$folder = $_POST['folder'];
+			if ($_POST['path'] !== $this->settings->dat($folder)) {
+				$this->settings->dats[$folder] = $_POST['path'];
+				$this->settings->save();
+			}
+			$directory = escapeshellarg($this->settings->versions[$folder]);
+			$this->runs->start("Publish $folder", 'echo ' . escapeshellarg(Run::SECTION . $folder) . "\ncd $directory\n"
+				. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/mame-credits/discover.php')
+				. ' --data ' . escapeshellarg($this->settings->work) . " --dat\n"
+				. 'mkdir -p ' . escapeshellarg(dirname($_POST['path'])) . "\n"
+				. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($_POST['path']) . "\n");
+			View::redirect('/run?name=current');
+			return;
+		}
+		$dats = [];
+		foreach (array_keys($this->settings->versions) as $folder) {
+			$written   = "{$this->settings->work}/results/$folder/credits.dat";
+			$published = $this->settings->dat($folder);
+			$dats[$folder] = [
+				'path'      => $published,
+				'written'   => is_file($written) ? filemtime($written) : null,
+				'published' => is_file($published) ? filemtime($published) : null,
+				'changes'   => is_file($written) && is_file($published) ? self::changes($written, $published) : null,
+			];
+		}
+		View::render('publish', 'Publish', ['dats' => $dats]);
+	}
+
+	public function lists(): void {
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$sets = $_POST['source'] === 'family'
+				? Lists::family("{$this->settings->work}/cache/$_POST[version]/index.tsv", trim($_POST['key']))
+				: preg_split('/[\s,]+/', $_POST['sets'], -1, PREG_SPLIT_NO_EMPTY);
+			if (!$sets)
+				throw new \InvalidArgumentException('The list would be empty');
+			$this->lists->save($_POST['name'], $sets);
+			View::redirect('/list?name=' . urlencode($_POST['name']));
+			return;
+		}
+		$indexes = array_map('basename', array_map('dirname', glob("{$this->settings->work}/cache/mame_*/index.tsv")));
+		View::render('lists', 'Set lists', ['lists' => $this->lists->all(), 'indexes' => $indexes]);
+	}
+
+	public function list(): void {
+		$name = $_REQUEST['name'];
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			if ($_POST['action'] === 'delete')
+				$this->lists->delete($name);
+			else
+				$this->lists->save($name, preg_split('/[\s,]+/', $_POST['sets'], -1, PREG_SPLIT_NO_EMPTY));
+			View::redirect($_POST['action'] === 'delete' ? '/lists' : '/list?name=' . urlencode($name));
+			return;
+		}
+		View::render('list', $name, ['name' => $name, 'sets' => $this->lists->get($name)]);
+	}
+
+	/**
+	 * What compare shows of a results row: its result, counter location, profile and coinage; "-" when missing.
+	 *
+	 * @param ?array<string, string> $row
+	 * @return array{result: string, location: string, profile: string, coinage: string}
+	 */
+	private static function summary(?array $row): array {
+		return $row === null
+			? ['result' => '-', 'location' => '', 'profile' => '', 'coinage' => '']
+			: [
+				'result'   => $row['status'] . ($row['reason'] !== '' ? ":$row[reason]" : ''),
+				'location' => implode(' ', array_filter([$row['cpu'], $row['space'], $row['address'], $row['encoding']])),
+				'profile'  => $row['profile'],
+				'coinage'  => $row['coins_per_credit'],
+			];
+	}
+
+	/**
+	 * Lines only in the new dat and only in the old one, comments aside.
+	 *
+	 * @return array{int, int}
+	 */
+	private static function changes(string $new, string $old): array {
+		$lines = fn(string $path): array => array_filter(
+			file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES),
+			fn(string $line): bool => !str_starts_with($line, ';')
+		);
+		return [count(array_diff($lines($new), $lines($old))), count(array_diff($lines($old), $lines($new)))];
+	}
+
+	/**
+	 * @param array{result: string} $summary
+	 */
+	private static function success(array $summary): bool {
+		return str_starts_with($summary['result'], 'success');
 	}
 
 	private function addVersion(string $path): void {

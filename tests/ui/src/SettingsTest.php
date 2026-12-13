@@ -20,9 +20,15 @@ final class SettingsTest extends TestCase {
 		$settings           = new Settings($this->temp);
 		$settings->host     = '0.0.0.0';
 		$settings->keepRuns = 5;
+		$settings->catver   = '/c/catver.ini';
 		$settings->versions = ['mame_0264' => '/home/a b/$HOME;mame'];
+		$settings->dats     = ['mame_0264' => '/p/coinop/credits.dat'];
 		$settings->save();
 		$read = new Settings($this->temp);
-		$this->assertSame(['0.0.0.0', 16164, 5, ['mame_0264' => '/home/a b/$HOME;mame']], [$read->host, $read->port, $read->keepRuns, $read->versions]);
+		$this->assertSame(
+			['0.0.0.0', 16164, 5, '/c/catver.ini', "$this->temp/output/gameData.xml", ['mame_0264' => '/home/a b/$HOME;mame']],
+			[$read->host, $read->port, $read->keepRuns, $read->catver, $read->gameData, $read->versions]
+		);
+		$this->assertSame(['/p/coinop/credits.dat', "$this->temp/output/credits-0289.dat"], [$read->dat('mame_0264'), $read->dat('mame_0289')]);
 	}
 }

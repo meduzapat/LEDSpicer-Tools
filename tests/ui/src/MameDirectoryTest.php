@@ -30,14 +30,15 @@ final class MameDirectoryTest extends TestCase {
 		$this->assertFalse($directory->check()[1][1]);
 		$directory->prepare();
 		mkdir("$this->temp/plugins/coinop");
+		symlink("$this->temp/output/credits-0264.dat", "$this->temp/plugins/coinop/credits.dat");
 		$this->assertSame(
 			[
 				['MAME', true, '0.264 (mock)'],
 				['roms', true, '0 entries'],
 				['/missing/abs', false, 'missing'],
 				['plugins', true, '1 entries'],
-				['coinop plugin', true, 'copy'],
-				['credits.dat', false, ''],
+				['coinop plugin', true, 'present'],
+				['credits.dat', false, "link to $this->temp/output/credits-0264.dat, target missing"],
 			],
 			$directory->check()
 		);

@@ -9,6 +9,25 @@ namespace LEDSpicerTools\Ui;
  */
 final class View {
 
+	public const WIKI = 'https://github.com/meduzapat/LEDSpicer-Tools/wiki/';
+
+	/// The wiki page explaining each view, linked from its title.
+	private const HELP = [
+		'dashboard' => 'Web-interface',
+		'settings'  => 'Web-interface',
+		'versions'  => 'MAME-versions',
+		'profiler'  => 'Profiler',
+		'runs'      => 'Runs',
+		'run'       => 'Runs',
+		'results'   => 'Profiler-results',
+		'set'       => 'Profiler-results',
+		'compare'   => 'Profiler-results',
+		'lists'     => 'Set-lists',
+		'list'      => 'Set-lists',
+		'gamedata'  => 'gameData',
+		'publish'   => 'Publish',
+	];
+
 	/**
 	 * @param array<string, mixed> $vars
 	 */
@@ -17,6 +36,7 @@ final class View {
 		ob_start();
 		require dirname(__DIR__) . "/views/$view.php";
 		$content = ob_get_clean();
+		$help    = self::HELP[$view] ?? null;
 		require dirname(__DIR__) . '/views/layout.php';
 	}
 

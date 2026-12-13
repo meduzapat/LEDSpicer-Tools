@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LEDSpicerTools\Ui;
+
+use LEDSpicerTools\Common\Tsv;
+use LEDSpicerTools\MameCredits\Machine;
+
+/**
+ * <work>/lists/<name>.txt: one set per line, usable as discover.php --sets @file. Shared by every MAME version.
+ */
+final class Lists {
+
+	private const NAME = '/^[\w.-]+$/';
+
+	private readonly string $directory;
+
+	public function __construct(string $work) {
+		$this->directory = "$work/lists";
+		if (!is_dir($this->directory))
+			mkdir($this->directory);
+	}
+
+	/**
+	 * @return array<string, int> set count by list name.
+	 */
+	public function all(): array {
+		$lists = [];
+		foreach (glob("$this->directory/*.txt") as $path)
+			$lists[basename($path, '.txt')] = count(file($path, FILE_SKIP_EMPTY_LINES));
+		return $lists;
+	}
+
+	/**
+	 * @return string[]
+	 */
+	public function get(string $name): array {
+		return file($this->path($name), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+	}
+
+	/**
+	 * @param string[] $sets duplicates are dropped, the first occurrence keeps its place.
+	 */
+	public function save(string $name, array $sets): void {
+		if (!preg_match(self::NAME, $name))
+			throw new \InvalidArgumentException("List names are letters, digits, '_', '-' and '.': $name");
+		file_put_contents("$this->directory/$name.txt", implode("\n", array_unique($sets)) . "\n");
+	}
+
+	public function delete(string $name): void {
+		unlink($this->path($name));
+	}
+
+	/**
+	 * Sets of an index.tsv whose name, parent, driver source file or BIOS is the key: a family of clones,
+	 * a driver, a BIOS system.
+	 *
+	 * @return string[]
+	 */
+	public static function family(string $index, string $key): array {
+		$sets = [];
+		foreach (Tsv::read($index, Machine::FIELDS) as $row) {
+			$machine = array_combine(Machine::FIELDS, $row);
+			if (in_array($key, [$machine['name'], $machine['cloneof'], $machine['sourcefile'], $machine['bios']], true))
+				$sets[] = $machine['name'];
+		}
+		return $sets;
+	}
+
+	private function path(string $name): string {
+		if (!array_key_exists($name, $this->all()))
+			throw new \InvalidArgumentException("No list $name");
+		return "$this->directory/$name.txt";
+	}
+}

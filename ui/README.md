@@ -3,8 +3,8 @@
 A local web interface for the tools, served by PHP's built-in server. It runs the tools' own command lines and
 reads their output files; nothing the tools do needs it.
 
-> Status: in development. Covers MAME versions, profiler runs and results; set lists, gameData, seeds and plugin
-> tests come next.
+> Status: in development. Covers MAME versions, profiler runs, results, version compare, set lists, gameData and
+> publishing; seeds and plugin tests come next.
 
 ## Requirements
 
@@ -26,7 +26,9 @@ Then open http://127.0.0.1:16164/. The working directory (created when missing) 
 | `settings.ini` | Listen address and port, runs kept, MAME versions. Address and port apply on the next start. |
 | `results/`, `cache/`, `nvram-defaults/`, `cfg-defaults/` | The profiler's `--data` directory, shared by every MAME version. |
 | `runs/current/` | The run in progress: `run.sh`, `pid`, `log`, `exit` once it ended, `stopped` after Stop. |
-| `runs/<start>/` | Ended runs, the newest kept (settings: runs kept). |
+| `runs/<start>/` | Ended runs, the newest kept (settings: runs kept). A run's Pack button downloads it as .tar.xz with its results and logs. |
+| `lists/<name>.txt` | Set lists, one set per line, shared by every version; usable as `discover.php --sets @file`. |
+| `output/` | Default destination of gameData.xml and each version's published `credits-<version>.dat`. |
 
 Runs are started detached, in their own session: closing the browser or stopping the server does not stop them.
 Stop sends SIGTERM to the whole run; the profiler finishes the sets in flight and resumes on the next run.
@@ -34,13 +36,22 @@ Only one run at a time, as the profiler requires.
 
 ## MAME versions
 
-A MAME version is one directory holding the `mame` binary, its `mame.ini` and every directory the ini names
-(link ROMs and CHDs kept elsewhere into it). Adding one creates `mame.ini` with `mame -createconfig` when it is
+A MAME version is one directory holding the `mame` binary and its `mame.ini`; the ini's ROM and CHD paths can be
+absolute, relative ones are inside that directory. Adding one creates `mame.ini` with `mame -createconfig` when it is
 missing and the missing ROM and plugin directories inside it. Tools run from that directory with it first on
 `PATH`, so they find that `mame` and its `mame.ini`.
 
-The MAME Coin-Op plugin is linked by the user into the plugins directory; the version page shows whether it and
-its `credits.dat` are there.
+The MAME Coin-Op plugin reads `credits.dat` from its own folder, so each version needs its own `coinop` folder:
+a real directory in that version's `plugins/`, with the plugin's files linked from its checkout and `credits.dat`
+linked to the version's published dat. Linking the whole checkout instead makes every version share one dat.
+
+```bash
+mkdir ~/mame0289/plugins/coinop && cd ~/mame0289/plugins/coinop
+ln -s ~/LEDSpicer-MAME-CoinOp/{init.lua,plugin.json,coinop} .
+ln -s ~/ledspicer-work/output/credits-0289.dat credits.dat
+```
+
+The version page shows whether the plugin and its `credits.dat` are there; Publish writes the dat.
 
 ## Security
 

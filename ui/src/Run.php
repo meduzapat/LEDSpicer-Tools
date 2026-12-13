@@ -124,6 +124,23 @@ final class Run {
 	}
 
 	/**
+	 * Sets the run finished, by log section.
+	 *
+	 * @return array<string, string[]>
+	 */
+	public function sets(): array {
+		$sets    = [];
+		$section = '';
+		foreach (explode("\n", $this->log()) as $line) {
+			if (str_starts_with($line, self::SECTION))
+				$section = substr($line, strlen(self::SECTION));
+			elseif (preg_match(self::PROGRESS, $line, $match))
+				$sets[$section][] = $match[3];
+		}
+		return $sets;
+	}
+
+	/**
 	 * Interrupts the whole session: discover.php traps SIGTERM like Ctrl+C and leaves a resumable state.
 	 */
 	public function stop(): void {

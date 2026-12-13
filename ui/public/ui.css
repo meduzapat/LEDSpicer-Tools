@@ -2,5 +2,12 @@
 table { font-size: 0.85rem; }
 td.number { text-align: right; }
 pre { padding: 0.75rem; max-height: 70vh; overflow: auto; white-space: pre-wrap; }
-form.inline button { width: auto; display: inline-block; margin-right: 0.5rem; }
+.inline button { width: auto; display: inline-block; margin-right: 0.5rem; }
 .count { margin-right: 1.25rem; white-space: nowrap; }
+dialog article { min-width: 40rem; }
+dialog .entries { max-height: 50vh; overflow: auto; list-style: none; padding: 0; }
+dialog .entries li { list-style: none; }
+td.changed { background: var(--pico-mark-background-color); }
+header nav { font-size: 0.9rem; }
+header nav a, header nav strong, button { white-space: nowrap; }
+h1 .help { font-size: 1rem; vertical-align: super; text-decoration: none; }

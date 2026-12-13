@@ -11,6 +11,7 @@
 			<button name="action" value="delete" class="secondary outline">Delete</button>
 		<?php endif ?>
 	<?php endif ?>
+	<a href="/run/pack?name=<?= View::e($run->name()) ?>" role="button" class="secondary">Pack</a>
 </form>
 <div id="progress"><?php require __DIR__ . '/progress.php' ?></div>
 <details>

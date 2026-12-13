@@ -11,7 +11,15 @@
 				<label><input type="checkbox" name="versions[]" value="<?= View::e($folder) ?>"> <?= View::e($folder) ?></label>
 			<?php endforeach ?>
 		</fieldset>
-		<label>Sets <small>(empty: all)</small>
+		<label>Set list
+			<select name="list">
+				<option value="">None</option>
+				<?php foreach ($lists as $name => $count): ?>
+					<option value="<?= View::e($name) ?>" <?= $name === $list ? 'selected' : '' ?>><?= View::e("$name ($count)") ?></option>
+				<?php endforeach ?>
+			</select>
+		</label>
+		<label>Sets <small>(added to the list; neither: all)</small>
 			<textarea name="sets" rows="4" placeholder="One per line, or separated by commas"></textarea>
 		</label>
 		<fieldset>

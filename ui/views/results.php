@@ -18,6 +18,15 @@
 			<input type="search" name="search" value="<?= View::e($search) ?>" placeholder="Set or family">
 		</div>
 	</form>
+	<form method="post">
+		<input type="hidden" name="version" value="<?= View::e($folder) ?>">
+		<input type="hidden" name="status" value="<?= View::e($status) ?>">
+		<input type="hidden" name="search" value="<?= View::e($search) ?>">
+		<fieldset role="group">
+			<input name="name" pattern="[\w.\-]+" placeholder="List name" required>
+			<button>Save these <?= $total ?> sets as a list</button>
+		</fieldset>
+	</form>
 	<p><?= $total ?> sets<?= $total > count($rows) ? ', first ' . count($rows) . ' shown' : '' ?>.</p>
 	<div class="overflow-auto">
 		<table class="striped">

@@ -50,8 +50,8 @@ final class MameDirectory {
 			];
 		}
 		$plugin   = $this->resolve(explode(';', $this->config['pluginspath'])[0]) . '/coinop';
-		$checks[] = ['coinop plugin', is_dir($plugin), is_link($plugin) ? 'link to ' . readlink($plugin) : (is_dir($plugin) ? 'copy' : 'missing')];
-		$checks[] = ['credits.dat', is_file("$plugin/credits.dat"), is_link("$plugin/credits.dat") ? 'link to ' . readlink("$plugin/credits.dat") : ''];
+		$checks[] = ['coinop plugin', is_dir($plugin), self::describe($plugin)];
+		$checks[] = ['credits.dat', is_file("$plugin/credits.dat"), self::describe("$plugin/credits.dat")];
 		return $checks;
 	}
 
@@ -62,6 +62,15 @@ final class MameDirectory {
 	 */
 	private function searchDirectories(): array {
 		return [...$this->mame->rompathDirectories(), ...explode(';', $this->config['pluginspath'])];
+	}
+
+	/**
+	 * "present", "missing", or the link's target and whether it exists.
+	 */
+	private static function describe(string $path): string {
+		if (!is_link($path))
+			return file_exists($path) ? 'present' : 'missing';
+		return 'link to ' . readlink($path) . (file_exists($path) ? '' : ', target missing');
 	}
 
 	private function resolve(string $directory): string {

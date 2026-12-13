@@ -1,6 +1,7 @@
 <?php use LEDSpicerTools\Ui\View; ?>
-<p>A MAME version is one directory holding the <code>mame</code> binary, its <code>mame.ini</code> and the directories the ini names;
-	link ROMs and CHDs kept elsewhere into it. A missing <code>mame.ini</code> is created with <code>mame -createconfig</code>.</p>
+<p>A MAME version is one directory holding the <code>mame</code> binary and its <code>mame.ini</code>. ROM and CHD paths
+	in the ini can be absolute; relative ones are inside this directory. A missing <code>mame.ini</code> is created with
+	<code>mame -createconfig</code>.</p>
 <?php foreach ($versions as $folder => $path): ?>
 	<article>
 		<header><strong><?= View::e($folder) ?></strong> <code><?= View::e($path) ?></code></header>
@@ -18,7 +19,7 @@
 <?php endforeach ?>
 <form method="post">
 	<fieldset role="group">
-		<input name="path" placeholder="MAME directory, e.g. /home/user/mame0289" required>
+		<input name="path" placeholder="MAME directory, e.g. /home/user/mame0289" required data-pick="dir">
 		<button name="action" value="add">Add</button>
 	</fieldset>
 </form>

@@ -20,3 +20,44 @@ if (log && log.dataset.state === 'running') {
 	};
 	setTimeout(poll, 2000);
 }
+
+// Path picker: a Browse button for every input with data-pick="dir" or "file", listing the server's directories.
+const picker = document.createElement('dialog');
+picker.innerHTML = '<article><header><strong class="path"></strong></header><ul class="entries"></ul>'
+	+ '<footer><button class="secondary cancel">Cancel</button> <button class="select">Select this directory</button></footer></article>';
+document.body.append(picker);
+let target = null;
+
+const browse = async (path) => {
+	const files = target.dataset.pick === 'file';
+	const data  = await (await fetch(`/browse?path=${encodeURIComponent(path)}${files ? '&files=1' : ''}`)).json();
+	picker.querySelector('.path').textContent = data.path;
+	picker.querySelector('.select').hidden = files;
+	const list  = picker.querySelector('.entries');
+	const entry = (label, action) => {
+		const link = document.createElement('a');
+		link.href        = '#';
+		link.textContent = label;
+		link.onclick     = (event) => { event.preventDefault(); action(); };
+		const item = document.createElement('li');
+		item.append(link);
+		return item;
+	};
+	const join = (name) => (data.path === '/' ? '' : data.path) + '/' + name;
+	list.replaceChildren(
+		entry('..', () => browse(data.parent)),
+		...data.dirs.map((name) => entry(name + '/', () => browse(join(name)))),
+		...data.files.map((name) => entry(name, () => { target.value = join(name); picker.close(); }))
+	);
+	picker.querySelector('.select').onclick = () => { target.value = data.path; picker.close(); };
+};
+
+picker.querySelector('.cancel').onclick = () => picker.close();
+for (const input of document.querySelectorAll('input[data-pick]')) {
+	const button = document.createElement('button');
+	button.type        = 'button';
+	button.className   = 'secondary';
+	button.textContent = 'Browse';
+	button.onclick     = () => { target = input; browse(input.value); picker.showModal(); };
+	input.after(button);
+}

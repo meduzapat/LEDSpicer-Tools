@@ -9,9 +9,14 @@ set_error_handler(function (int $severity, string $message, string $file, int $l
 	throw new \ErrorException($message, 0, $severity, $file, $line);
 });
 
-// LEDSpicerTools\<Tool>\<Class> lives in <tool>/src/<Class>.php; the UI uses the profiler's option parser.
+// LEDSpicerTools\<Tool>\<Class> lives in <tool>/src/<Class>.php; the UI reads the tools' own constants and parsers.
 spl_autoload_register(function (string $class): void {
-	$directories = ['Common' => '/../common/src/', 'MameCredits' => '/../mame-credits/src/', 'Ui' => '/src/'];
+	$directories = [
+		'Common'      => '/../common/src/',
+		'GameData'    => '/../gamedata/src/',
+		'MameCredits' => '/../mame-credits/src/',
+		'Ui'          => '/src/',
+	];
 	[, $tool, $name] = explode('\\', $class);
 	require __DIR__ . $directories[$tool] . "$name.php";
 });
@@ -30,8 +35,15 @@ try {
 		'/runs'      => $pages->runs(),
 		'/run'       => $pages->run(),
 		'/run/log'   => $pages->runLog(),
+		'/run/pack'  => $pages->pack(),
+		'/browse'    => $pages->browse(),
 		'/results'   => $pages->results(),
 		'/set'       => $pages->set(),
+		'/compare'   => $pages->compare(),
+		'/gamedata'  => $pages->gameData(),
+		'/publish'   => $pages->publish(),
+		'/lists'     => $pages->lists(),
+		'/list'      => $pages->list(),
 		default      => throw new \InvalidArgumentException("No page $path"),
 	};
 }

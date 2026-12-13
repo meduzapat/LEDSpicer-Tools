@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LEDSpicerTools\Ui;
+
+use LEDSpicerTools\Common\Tsv;
+use LEDSpicerTools\MameCredits\Machine;
+use LEDSpicerTools\Tests\TempDirectory;
+use PHPUnit\Framework\TestCase;
+
+final class ListsTest extends TestCase {
+
+	use TempDirectory;
+
+	public function testSaveDropsDuplicatesAndKeepsOrder(): void {
+		$lists = new Lists($this->temp);
+		$lists->save('needs-setup_0289', ['b', 'a', 'b', '1942']);
+		$this->assertSame(['b', 'a', '1942'], $lists->get('needs-setup_0289'));
+		$this->assertSame(['needs-setup_0289' => 3], $lists->all());
+		$lists->delete('needs-setup_0289');
+		$this->assertSame([], $lists->all());
+	}
+
+	public function testNameCannotLeaveTheDirectory(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		(new Lists($this->temp))->save('../x', ['a']);
+	}
+
+	public function testUnknownListFails(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		(new Lists($this->temp))->get('../settings');
+	}
+
+	public function testFamilyMatchesNameParentSourceOrBios(): void {
+		$row = fn(string $name, string $source, string $parent, string $bios): array
+			=> [$name, $source, $parent, $parent, $bios, 'good', '2', '2', '0', '0', '0', '1', 'joy'];
+		Tsv::write("$this->temp/index.tsv", Machine::FIELDS, [
+			$row('sf2', 'capcom/cps1.cpp', '', ''),
+			$row('sf2ce', 'capcom/cps1.cpp', 'sf2', ''),
+			$row('mslug', 'neogeo/neogeo.cpp', '', 'neogeo'),
+		]);
+		$this->assertSame(['sf2', 'sf2ce'], Lists::family("$this->temp/index.tsv", 'sf2'));
+		$this->assertSame(['sf2', 'sf2ce'], Lists::family("$this->temp/index.tsv", 'capcom/cps1.cpp'));
+		$this->assertSame(['mslug'], Lists::family("$this->temp/index.tsv", 'neogeo'));
+	}
+}

@@ -18,13 +18,18 @@
 				<li><a href="/profiler">Profiler</a></li>
 				<li><a href="/runs">Runs</a></li>
 				<li><a href="/results">Results</a></li>
+				<li><a href="/compare">Compare</a></li>
+				<li><a href="/lists">Set lists</a></li>
+				<li><a href="/gamedata">gameData</a></li>
+				<li><a href="/publish">Publish</a></li>
 				<li><a href="/versions">MAME versions</a></li>
 				<li><a href="/settings">Settings</a></li>
+				<li><a href="<?= View::WIKI ?>Quick-start" target="_blank">Help</a></li>
 			</ul>
 		</nav>
 	</header>
 	<main class="container">
-		<h1><?= View::e($title) ?></h1>
+		<h1><?= View::e($title) ?><?php if ($help): ?> <a href="<?= View::WIKI . $help ?>" target="_blank" class="help" title="Help">?</a><?php endif ?></h1>
 		<?= $content ?>
 	</main>
 </body>
