@@ -1,0 +1,24 @@
+<?php use LEDSpicerTools\Ui\View; ?>
+<p>A MAME version is one directory holding the <code>mame</code> binary, its <code>mame.ini</code> and the directories the ini names;
+	link ROMs and CHDs kept elsewhere into it. A missing <code>mame.ini</code> is created with <code>mame -createconfig</code>.</p>
+<?php foreach ($versions as $folder => $path): ?>
+	<article>
+		<header><strong><?= View::e($folder) ?></strong> <code><?= View::e($path) ?></code></header>
+		<table>
+			<?php foreach ($checks[$folder] as [$label, $passed, $detail]): ?>
+				<tr><td><?= $passed ? '✔' : '✘' ?></td><td><?= View::e($label) ?></td><td><?= View::e($detail) ?></td></tr>
+			<?php endforeach ?>
+		</table>
+		<form method="post" class="inline">
+			<input type="hidden" name="folder" value="<?= View::e($folder) ?>">
+			<button name="action" value="prepare" class="secondary">Create missing directories</button>
+			<button name="action" value="remove" class="secondary outline">Remove</button>
+		</form>
+	</article>
+<?php endforeach ?>
+<form method="post">
+	<fieldset role="group">
+		<input name="path" placeholder="MAME directory, e.g. /home/user/mame0289" required>
+		<button name="action" value="add">Add</button>
+	</fieldset>
+</form>

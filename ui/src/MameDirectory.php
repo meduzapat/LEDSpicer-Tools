@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LEDSpicerTools\Ui;
+
+use LEDSpicerTools\Common\Mame;
+
+/**
+ * A MAME version's own directory: the binary, mame.ini and every directory the ini names.
+ * MAME reads mame.ini from its working directory, so all MAME calls run from here, as the tools do.
+ */
+final class MameDirectory {
+
+	public readonly Mame $mame;
+
+	/** @var array<string, string> -showconfig values by key. */
+	public readonly array $config;
+
+	public function __construct(public readonly string $path) {
+		chdir($path);
+		if (!is_file('mame.ini'))
+			self::run(['./mame', '-createconfig']);
+		$this->mame = new Mame("$path/mame");
+		preg_match_all('/^(\w+)[ \t]+(.*)$/m', self::run(['./mame', '-showconfig']), $matches, PREG_SET_ORDER);
+		$this->config = array_column($matches, 2, 1);
+	}
+
+	/**
+	 * Creates the missing search directories inside this directory; absolute paths elsewhere are the user's.
+	 */
+	public function prepare(): void {
+		foreach ($this->searchDirectories() as $directory)
+			if (!str_starts_with($directory, '/') && !is_dir($this->resolve($directory)))
+				mkdir($this->resolve($directory), 0777, true);
+	}
+
+	/**
+	 * @return list<array{string, bool, string}> label, passed, detail.
+	 */
+	public function check(): array {
+		$checks = [['MAME', true, $this->mame->build]];
+		foreach ($this->searchDirectories() as $directory) {
+			$full     = $this->resolve($directory);
+			$exists   = is_dir($full);
+			$checks[] = [
+				$directory,
+				$exists,
+				$exists ? count(scandir($full)) - 2 . ' entries' . (is_link($full) ? ', link to ' . readlink($full) : '') : 'missing'
+			];
+		}
+		$plugin   = $this->resolve(explode(';', $this->config['pluginspath'])[0]) . '/coinop';
+		$checks[] = ['coinop plugin', is_dir($plugin), is_link($plugin) ? 'link to ' . readlink($plugin) : (is_dir($plugin) ? 'copy' : 'missing')];
+		$checks[] = ['credits.dat', is_file("$plugin/credits.dat"), is_link("$plugin/credits.dat") ? 'link to ' . readlink("$plugin/credits.dat") : ''];
+		return $checks;
+	}
+
+	/**
+	 * The search paths the user fills: ROMs and plugins.
+	 *
+	 * @return string[]
+	 */
+	private function searchDirectories(): array {
+		return [...$this->mame->rompathDirectories(), ...explode(';', $this->config['pluginspath'])];
+	}
+
+	private function resolve(string $directory): string {
+		return str_starts_with($directory, '/') ? $directory : "$this->path/$directory";
+	}
+
+	/**
+	 * @param string[] $command
+	 */
+	private static function run(array $command): string {
+		$pipes   = [];
+		$process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+		$output  = stream_get_contents($pipes[1]);
+		fclose($pipes[1]);
+		$code = proc_close($process);
+		if ($code !== 0)
+			throw new \RuntimeException(implode(' ', $command) . " failed with exit code $code");
+		return $output;
+	}
+}

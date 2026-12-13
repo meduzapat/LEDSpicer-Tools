@@ -14,5 +14,8 @@
 		<testsuite name="mame-credits">
 			<directory>tests/mame-credits</directory>
 		</testsuite>
+		<testsuite name="ui">
+			<directory>tests/ui</directory>
+		</testsuite>
 	</testsuites>
 </phpunit>

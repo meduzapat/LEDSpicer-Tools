@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LEDSpicerTools\Ui;
+
+use LEDSpicerTools\Tests\TempDirectory;
+use PHPUnit\Framework\TestCase;
+
+final class MameDirectoryTest extends TestCase {
+
+	use TempDirectory;
+
+	/// A MAME that writes and shows its configuration like the real one.
+	private const MAME = <<<'SH'
+		#!/bin/sh
+		case "$1" in
+			-version)      echo "0.264 (mock)" ;;
+			-createconfig) printf 'rompath roms;/missing/abs\npluginspath plugins\n' > mame.ini ;;
+			-showconfig)   cat mame.ini ;;
+		esac
+
+		SH;
+
+	public function testCreatesTheIniAndTheMissingDirectoriesInside(): void {
+		file_put_contents("$this->temp/mame", self::MAME);
+		chmod("$this->temp/mame", 0755);
+		$directory = new MameDirectory($this->temp);
+		$this->assertSame(['mame_0264', 'roms;/missing/abs'], [$directory->mame->folder, $directory->config['rompath']]);
+		$this->assertFalse($directory->check()[1][1]);
+		$directory->prepare();
+		mkdir("$this->temp/plugins/coinop");
+		$this->assertSame(
+			[
+				['MAME', true, '0.264 (mock)'],
+				['roms', true, '0 entries'],
+				['/missing/abs', false, 'missing'],
+				['plugins', true, '1 entries'],
+				['coinop plugin', true, 'copy'],
+				['credits.dat', false, ''],
+			],
+			$directory->check()
+		);
+	}
+}

@@ -32,6 +32,7 @@
 			"LEDSpicerTools\\Common\\" : "common/src/",
 			"LEDSpicerTools\\GameData\\" : "gamedata/src/",
 			"LEDSpicerTools\\MameCredits\\" : "mame-credits/src/",
+			"LEDSpicerTools\\Ui\\" : "ui/src/",
 			"LEDSpicerTools\\Tests\\" : "tests/tools/"
 		}
 	},
