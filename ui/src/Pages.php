@@ -353,6 +353,7 @@ final class Pages {
 				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
 				'ignore'     => $seeder->ignore($set, $version, $_POST['cause'], $_POST['note']),
 				'skip'       => $seeder->discard($set),
+				'test'       => $seeder->test($set, $this->settings->versions[$version]),
 				'delete'     => $seeder->delete($set),
 				'profile'    => $this->profile(
 					new ProfilerCommand(['sets' => $set, 'force' => '1', 'extra' => ''] + array_fill_keys(ProfilerCommand::VALUES, ''), $this->settings->versions)

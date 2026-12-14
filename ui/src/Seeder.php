@@ -57,10 +57,10 @@ final class Seeder {
 	 */
 	public function open(string $set, string $version, string $mame): void {
 		$active = $this->active();
-		if ($active !== null && ($active !== $set || $this->session($set)['open']))
+		if ($active !== null && $active !== $set)
 			throw new \LogicException("Seeding $active: give it an outcome first");
+		$this->discard($set);
 		$scratch = $this->scratch($set);
-		exec('rm -rf ' . escapeshellarg($scratch));
 		mkdir($scratch, 0777, true);
 		file_put_contents("$scratch/version", $version);
 		Detached::start($scratch, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window'
@@ -68,10 +68,25 @@ final class Seeder {
 	}
 
 	/**
-	 * The set's session: null when not opened, else its MAME version, whether MAME is still open, the NVRAM files
-	 * written with their sizes, whether a CFG was written and MAME's output.
+	 * Plays the session's recording in a throwaway copy, deleted when MAME quits: the recording stays as it was.
+	 */
+	public function test(string $set, string $mame): void {
+		$scratch = $this->scratch($set);
+		$this->idle($set);
+		mkdir("$scratch/test");
+		exec('cp -a ' . escapeshellarg("$scratch/nvram") . ' ' . escapeshellarg("$scratch/test/nvram"));
+		if (is_dir("$scratch/cfg"))
+			exec('cp -a ' . escapeshellarg("$scratch/cfg") . ' ' . escapeshellarg("$scratch/test/cfg"));
+		Detached::start("$scratch/test", '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window'
+			. ' -nvram_directory ' . escapeshellarg("$scratch/test/nvram") . ' -cfg_directory ' . escapeshellarg("$scratch/test/cfg") . ') > /dev/null 2>&1;'
+			. ' rm -rf ' . escapeshellarg("$scratch/test"));
+	}
+
+	/**
+	 * The set's session: null when not opened, else its MAME version, whether MAME is still open recording or
+	 * testing, the NVRAM files written with their sizes, whether a CFG was written and MAME's output.
 	 *
-	 * @return ?array{version: string, open: bool, nvram: array<string, int>, cfg: bool, log: string}
+	 * @return ?array{version: string, open: bool, testing: bool, nvram: array<string, int>, cfg: bool, log: string}
 	 */
 	public function session(string $set): ?array {
 		$scratch = $this->scratch($set);
@@ -84,6 +99,7 @@ final class Seeder {
 		return [
 			'version' => file_get_contents("$scratch/version"),
 			'open'    => Detached::alive($scratch),
+			'testing' => is_file("$scratch/test/pid") && Detached::alive("$scratch/test"),
 			'nvram'   => $nvram,
 			'cfg'     => is_file("$scratch/cfg/$set.cfg"),
 			'log'     => is_file("$scratch/log") ? file_get_contents("$scratch/log") : '',
@@ -131,7 +147,17 @@ final class Seeder {
 	 * Drops the set's session, recording nothing.
 	 */
 	public function discard(string $set): void {
+		$this->idle($set);
 		exec('rm -rf ' . escapeshellarg($this->scratch($set)));
+	}
+
+	/**
+	 * Fails while MAME runs on the session: removing its files under it would lose the recording.
+	 */
+	private function idle(string $set): void {
+		$session = $this->session($set);
+		if ($session !== null && ($session['open'] || $session['testing']))
+			throw new \LogicException("MAME is still running $set: quit it first");
 	}
 
 	/**

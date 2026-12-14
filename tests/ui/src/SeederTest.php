@@ -24,7 +24,7 @@ final class SeederTest extends TestCase {
 			shift
 		done
 		mkdir -p "$nvram/$set" "$cfg"
-		printf 'setup' > "$nvram/$set/eeprom"
+		printf 'setup' >> "$nvram/$set/eeprom"
 		printf '<mameconfig/>' > "$cfg/$set.cfg"
 		echo "ran from $PWD"
 		sleep 0.5
@@ -76,6 +76,24 @@ final class SeederTest extends TestCase {
 		$this->closed($seeder, 'game');
 		$this->expectException(\LogicException::class);
 		$seeder->open('other', 'mame_0999', "$this->temp/mame");
+	}
+
+	public function testTestPlaysAThrowawayCopy(): void {
+		$seeder = $this->seeder();
+		$seeder->open('game', 'mame_0999', "$this->temp/mame");
+		$this->closed($seeder, 'game');
+		$seeder->test('game', "$this->temp/mame");
+		$this->assertTrue($seeder->session('game')['testing']);
+		try {
+			$seeder->discard('game');
+			$this->fail('Skip while MAME tests');
+		}
+		catch (\LogicException) {
+		}
+		for ($wait = 0; $wait < 100 && $seeder->session('game')['testing']; $wait++)
+			usleep(50000);
+		$this->assertDirectoryDoesNotExist("$this->temp/seeds/scratch/game/test");
+		$this->assertSame(['eeprom' => 5], $seeder->session('game')['nvram']);
 	}
 
 	public function testIgnoreWritesTheUserConfigAndSkipRecordsNothing(): void {

@@ -37,7 +37,11 @@
 					<button name="action" value="skip" class="secondary">Skip</button>
 				</form>
 			<?php elseif ($session['open']): ?>
-				<p id="reload" aria-busy="true">Waiting for MAME results. Set the game up, leave it with no coins, then quit MAME.</p>
+				<p id="reload" aria-busy="true">Waiting for MAME results.</p>
+				<p>Set the game up. Press <kbd>Shift</kbd>+<kbd>F3</kbd> (hard reset, like a power cycle): it should not ask for
+					setup again when the game starts. Insert no coins. Quit with <kbd>Esc</kbd>.</p>
+			<?php elseif ($session['testing']): ?>
+				<p id="reload" aria-busy="true">Testing the recording: MAME plays a throwaway copy. Quit MAME to come back here.</p>
 			<?php else: ?>
 				<p>
 					NVRAM: <?= $session['nvram'] ? implode(', ', array_map(fn(string $file, int $size): string => View::e($file) . " ($size bytes)", array_keys($session['nvram']), $session['nvram'])) : 'none written' ?>.
@@ -49,12 +53,15 @@
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
 					<label><input type="checkbox" name="cfg" <?= $session['cfg'] ? '' : 'disabled' ?>> Keep CFG (DIP switches or jumpers changed)</label>
-					<button name="action" value="good" <?= $session['nvram'] || $session['cfg'] ? '' : 'disabled' ?>>Good</button>
-					<button name="action" value="open" class="secondary">Rerun</button>
-					<button name="action" value="skip" class="secondary">Skip</button>
+					<button name="action" value="good" <?= $session['nvram'] || $session['cfg'] ? '' : 'disabled' ?> data-tooltip="Save this recording as the set's seed">Good</button>
+					<button name="action" value="test" class="secondary" <?= $session['nvram'] ? '' : 'disabled' ?> data-tooltip="Play the recording in a throwaway copy">Test</button>
+					<button name="action" value="open" class="secondary" data-tooltip="Discard this recording and set the game up again">Rerun</button>
+					<button name="action" value="skip" class="secondary" data-tooltip="Discard this recording; the set comes back next time">Skip</button>
 				</form>
+				<p><small>Good saves this recording as the seed. Test plays it in a throwaway copy to check the setup holds; the
+					recording stays as it is. Rerun starts over from empty NVRAM. Skip decides later: the set shows up again next time.</small></p>
 			<?php endif ?>
-			<?php if (!$session || !$session['open']): ?>
+			<?php if (!$session || !$session['open'] && !$session['testing']): ?>
 				<form method="post">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
 					<fieldset role="group">
