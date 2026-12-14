@@ -22,16 +22,18 @@ final class Mame {
 	/// MAME expands them when reading its ini files, never on the command line.
 	public readonly string $rompath;
 
+	/// catver.ini in the first categorypath directory holding one, else where the first expects it;
+	/// relative paths are MAME's: from the working directory.
+	public readonly string $catver;
+
 	public function __construct(public readonly string $binary) {
 		$this->build   = trim(self::capture([$binary, '-version']));
 		$this->version = explode(' ', $this->build)[0];
 		$this->folder  = 'mame_' . str_replace('.', '', $this->version);
-		preg_match('/^rompath\s+(.*)$/m', self::capture([$binary, '-showconfig']), $match);
-		$this->rompath = preg_replace_callback(
-			'/\$(?:\{(\w+)\}|(\w+))/',
-			fn(array $m): string => (string) getenv($m[1] !== '' ? $m[1] : $m[2]),
-			trim($match[1])
-		);
+		$config        = self::capture([$binary, '-showconfig']);
+		$this->rompath = self::setting($config, 'rompath');
+		$catvers       = array_map(fn(string $directory): string => "$directory/catver.ini", explode(';', self::setting($config, 'categorypath')));
+		$this->catver  = current(array_filter($catvers, 'is_file')) ?: $catvers[0];
 	}
 
 	/**
@@ -46,6 +48,18 @@ final class Mame {
 	 */
 	public function rompathDirectories(): array {
 		return explode(';', $this->rompath);
+	}
+
+	/**
+	 * A -showconfig value, environment variables expanded.
+	 */
+	private static function setting(string $config, string $key): string {
+		preg_match("/^$key\\s+(.*)$/m", $config, $match);
+		return preg_replace_callback(
+			'/\$(?:\{(\w+)\}|(\w+))/',
+			fn(array $m): string => (string) getenv($m[1] !== '' ? $m[1] : $m[2]),
+			trim($match[1])
+		);
 	}
 
 	private static function capture(array $command): string {

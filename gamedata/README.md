@@ -11,12 +11,13 @@ clones as differences from their parent. The file is MAME-version agnostic.
 
 - PHP ≥ 8.1 CLI with the XMLReader and DOM extensions.
 - A MAME binary, or a saved `mame -listxml` for MAME builds that cannot list.
-- catver.ini from [progettosnaps](https://www.progettosnaps.net/catver/) for the same MAME release.
+- catver.ini from [progettosnaps](https://www.progettosnaps.net/catver/) for the same MAME release, in a directory
+  of MAME's `categorypath`; with `--listxml`, given by `--catver`.
 
 ## Usage
 
 ```bash
-./generate.php --mame mame --catver catver.ini
+./generate.php --mame mame
 ./generate.php --listxml mame0264.xml --catver catver.ini --out gameData.xml
 ```
 

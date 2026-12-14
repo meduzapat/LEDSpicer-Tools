@@ -18,6 +18,7 @@ final class MameTest extends TestCase {
 		$this->assertSame('0.999', $mame->version);
 		$this->assertSame('mame_0999', $mame->folder);
 		$this->assertStringEndsWith('/mocks/roms;', $mame->rompath);
+		$this->assertStringEndsWith('/mocks/gamedata/catver.ini', $mame->catver);
 	}
 
 	public function testRompathExpandsVariables(): void {

@@ -28,12 +28,12 @@ if ($options->help) {
 }
 
 // The -listxml dump of --mame goes away even when the build fails.
-$temp = $options->mame !== '' ? tempnam(sys_get_temp_dir(), 'gamedata-') : '';
+$mame = $options->mame !== '' ? new Mame($options->mame) : null;
+$temp = $mame ? tempnam(sys_get_temp_dir(), 'gamedata-') : '';
 try {
-	if ($temp)
-		(new Mame($options->mame))->writeListXml($temp);
+	$mame?->writeListXml($temp);
 	$listXml = new ListXml($temp ?: $options->listXml);
-	$catver  = new Catver($options->catver);
+	$catver  = new Catver($mame->catver ?? $options->catver);
 	if ($catver->version !== $listXml->version)
 		fwrite(STDERR, "Warning: catver.ini is for MAME " . ($catver->version ?: 'unknown') . ", -listxml is $listXml->version; sets it does not know are excluded as no_category.\n");
 

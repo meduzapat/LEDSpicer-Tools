@@ -52,6 +52,8 @@ final class MameDirectory {
 		$plugin   = $this->resolve(explode(';', $this->config['pluginspath'])[0]) . '/coinop';
 		$checks[] = ['coinop plugin', is_dir($plugin), self::describe($plugin)];
 		$checks[] = ['credits.dat', is_file("$plugin/credits.dat"), self::describe("$plugin/credits.dat")];
+		$catver   = $this->resolve($this->mame->catver);
+		$checks[] = ['catver.ini', is_file($catver), self::describe($catver)];
 		return $checks;
 	}
 
@@ -73,8 +75,8 @@ final class MameDirectory {
 		return 'link to ' . readlink($path) . (file_exists($path) ? '' : ', target missing');
 	}
 
-	private function resolve(string $directory): string {
-		return str_starts_with($directory, '/') ? $directory : "$this->path/$directory";
+	private function resolve(string $relative): string {
+		return str_starts_with($relative, '/') ? $relative : "$this->path/$relative";
 	}
 
 	/**

@@ -13,14 +13,15 @@ final class OptionsTest extends TestCase {
 		$options = new Options(['--listxml', 'lx.xml', '--catver', 'c.ini', '--out', 'out/gd.xml']);
 		$this->assertSame(['', 'lx.xml', 'c.ini'], [$options->mame, $options->listXml, $options->catver]);
 		$this->assertSame('out/gd-report.tsv', $options->report());
-		$this->assertSame('./gameData-report.tsv', (new Options(['--mame', 'mame', '--catver', 'c.ini']))->report());
+		$this->assertSame('./gameData-report.tsv', (new Options(['--mame', 'mame']))->report());
 	}
 
 	public static function invalid(): array {
 		return [
 			[['--catver', 'c.ini']],
 			[['--mame', 'mame', '--listxml', 'lx.xml', '--catver', 'c.ini']],
-			[['--mame', 'mame']],
+			[['--mame', 'mame', '--catver', 'c.ini']],
+			[['--listxml', 'lx.xml']],
 			[['--mame']],
 			[['--nope']],
 		];

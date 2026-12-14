@@ -236,23 +236,18 @@ final class Pages {
 	}
 
 	/**
-	 * Runs generate.php from a version's MAME or a saved -listxml; shows the report of the last file written.
+	 * Runs generate.php with a version's MAME; shows the report of the last file written.
 	 */
 	public function gameData(): void {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$this->settings->catver   = $_POST['catver'];
 			$this->settings->gameData = $_POST['out'];
 			$this->settings->save();
 			$generate = escapeshellarg(dirname(__DIR__, 2) . '/gamedata/generate.php');
-			$source   = $_POST['source'] === 'listxml'
-				? '--listxml ' . escapeshellarg($_POST['listxml'])
-				: '--mame ./mame';
 			$script   = "echo '" . Run::SECTION . "gamedata'\n"
 				. 'mkdir -p ' . escapeshellarg(dirname($_POST['out'])) . "\n"
-				. ($_POST['source'] === 'listxml' ? '' : 'cd ' . escapeshellarg($this->settings->versions[$_POST['source']]) . "\n")
-				. escapeshellarg(PHP_BINARY) . " $generate $source --catver " . escapeshellarg($_POST['catver'])
-				. ' --out ' . escapeshellarg($_POST['out']) . "\n";
-			$this->runs->start("gameData from $_POST[source]", $script);
+				. 'cd ' . escapeshellarg($this->settings->versions[$_POST['version']]) . "\n"
+				. escapeshellarg(PHP_BINARY) . " $generate --mame ./mame --out " . escapeshellarg($_POST['out']) . "\n";
+			$this->runs->start("gameData from $_POST[version]", $script);
 			View::redirect('/run?name=current');
 			return;
 		}

@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace LEDSpicerTools\GameData;
 
 /**
- * Command line: `generate.php (--mame BIN | --listxml FILE) --catver FILE [--out FILE]`.
+ * Command line: `generate.php (--mame BIN | --listxml FILE --catver FILE) [--out FILE]`.
  */
 final class Options {
 
 	public const USAGE = <<<'TXT'
-Usage: generate.php (--mame BIN | --listxml FILE) --catver FILE [--out FILE]
+Usage: generate.php (--mame BIN | --listxml FILE --catver FILE) [--out FILE]
 
-  --mame BIN      MAME binary to read -listxml from
+  --mame BIN      MAME binary to read -listxml from; catver.ini comes from its categorypath
   --listxml FILE  saved -listxml output, for MAME builds that cannot list
-  --catver FILE   progettosnaps catver.ini for the same MAME release
+  --catver FILE   progettosnaps catver.ini for the same MAME release as --listxml
   --out FILE      gameData v2 file to write (default: gameData.xml); the report goes next to it
                   as <name>-report.tsv
   --help          this text
@@ -48,8 +48,8 @@ TXT;
 			return;
 		if (($this->mame === '') === ($this->listXml === ''))
 			throw new \InvalidArgumentException('Give one of --mame or --listxml');
-		if ($this->catver === '')
-			throw new \InvalidArgumentException('--catver is required');
+		if (($this->listXml === '') !== ($this->catver === ''))
+			throw new \InvalidArgumentException('--catver goes with --listxml; --mame reads catver.ini from its categorypath');
 	}
 
 	/**

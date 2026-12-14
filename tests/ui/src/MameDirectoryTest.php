@@ -16,7 +16,7 @@ final class MameDirectoryTest extends TestCase {
 		#!/bin/sh
 		case "$1" in
 			-version)      echo "0.264 (mock)" ;;
-			-createconfig) printf 'rompath roms;/missing/abs\npluginspath plugins\n' > mame.ini ;;
+			-createconfig) printf 'rompath roms;/missing/abs\npluginspath plugins\ncategorypath folders\n' > mame.ini ;;
 			-showconfig)   cat mame.ini ;;
 		esac
 
@@ -39,6 +39,7 @@ final class MameDirectoryTest extends TestCase {
 				['plugins', true, '1 entries'],
 				['coinop plugin', true, 'present'],
 				['credits.dat', false, "link to $this->temp/output/credits-0264.dat, target missing"],
+				['catver.ini', false, 'missing'],
 			],
 			$directory->check()
 		);

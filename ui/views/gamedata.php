@@ -1,15 +1,12 @@
 <?php use LEDSpicerTools\Ui\View; ?>
 <form method="post">
-	<label>Source
-		<select name="source">
+	<label>MAME version, with catver.ini in its categorypath
+		<select name="version">
 			<?php foreach (array_keys($settings->versions) as $folder): ?>
-				<option value="<?= View::e($folder) ?>"><?= View::e($folder) ?>: its MAME's -listxml</option>
+				<option><?= View::e($folder) ?></option>
 			<?php endforeach ?>
-			<option value="listxml">A saved -listxml file</option>
 		</select>
 	</label>
-	<label>Saved -listxml file <input name="listxml" data-pick="file"></label>
-	<label>catver.ini for the same MAME release <input name="catver" value="<?= View::e($settings->catver) ?>" required data-pick="file"></label>
 	<label>Output file <input name="out" value="<?= View::e($settings->gameData) ?>" required data-pick="file"></label>
 	<button>Generate</button>
 </form>
