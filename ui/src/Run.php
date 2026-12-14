@@ -37,13 +37,7 @@ final class Run {
 		file_put_contents("$path/" . self::SCRIPT, "#!/bin/sh\n# $title\nset -e\n$script");
 		foreach ($files as $name => $content)
 			file_put_contents("$path/$name", $content);
-		// The server's sockets are inherited: closing them lets the server restart while the run goes on.
-		$pid = exec(
-			'cd ' . escapeshellarg($path) . ' && setsid bash -c \'for fd in /proc/$$/fd/*; do fd=${fd##*/}; [ $fd -gt 2 ] && exec {fd}>&-; done;'
-			. ' sh ' . self::SCRIPT . ' > log 2>&1; echo $? > exit\''
-			. ' < /dev/null > /dev/null 2>&1 & echo $!'
-		);
-		file_put_contents("$path/pid", $pid);
+		Detached::start($path, 'sh ' . self::SCRIPT . ' > log 2>&1; echo $? > exit');
 		return new self($path);
 	}
 
@@ -79,18 +73,10 @@ final class Run {
 	public function state(): RunState {
 		return match (true) {
 			is_file("$this->path/exit")    => RunState::Finished,
-			$this->alive()                 => RunState::Running,
+			Detached::alive($this->path)   => RunState::Running,
 			is_file("$this->path/stopped") => RunState::Stopped,
 			default                        => RunState::Killed,
 		};
-	}
-
-	/**
-	 * The pid is alive and still ours: after a reboot another process may hold the number.
-	 */
-	private function alive(): bool {
-		$cwd = '/proc/' . file_get_contents("$this->path/pid") . '/cwd';
-		return is_readable($cwd) && readlink($cwd) === realpath($this->path);
 	}
 
 	public function exitCode(): ?int {

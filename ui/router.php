@@ -58,6 +58,7 @@ try {
 		'/gamedata'  => $pages->gameData(),
 		'/publish'   => $pages->publish(),
 		'/lists'     => $pages->lists(),
+		'/seeds'     => $pages->seeds(),
 		'/list'      => $pages->list(),
 		default      => throw new \InvalidArgumentException("No page $path"),
 	};

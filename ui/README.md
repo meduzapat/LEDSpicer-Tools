@@ -3,8 +3,8 @@
 A local web interface for the tools, served by PHP's built-in server. It runs the tools' own command lines and
 reads their output files; nothing the tools do needs it.
 
-> Status: in development. Covers MAME versions, profiler runs, results, version compare, set lists, gameData and
-> publishing; seeds and plugin tests come next.
+> Status: in development. Covers MAME versions, profiler runs, results, version compare, set lists, gameData,
+> publishing and seeding; plugin tests come next.
 
 ## Requirements
 

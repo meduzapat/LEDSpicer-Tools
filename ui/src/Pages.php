@@ -71,8 +71,7 @@ final class Pages {
 			$form = $_POST;
 			if ($form['list'] !== '')
 				$form['sets'] .= "\n" . implode("\n", $this->lists->get($form['list']));
-			$command = new ProfilerCommand($form, array_intersect_key($this->settings->versions, array_flip($form['versions'] ?? [])));
-			$this->runs->start($command->title(), $command->script($this->settings->work), $command->files());
+			$this->profile(new ProfilerCommand($form, array_intersect_key($this->settings->versions, array_flip($form['versions'] ?? []))));
 			View::redirect('/run?name=current');
 			return;
 		}
@@ -334,6 +333,66 @@ final class Pages {
 			return;
 		}
 		View::render('list', $name, ['name' => $name, 'sets' => $this->lists->get($name)]);
+	}
+
+	/**
+	 * Seeding at the MAME window: a queue of one version's needs_setup sets or of a list, the current set's session
+	 * and its outcome; the seed list. A POST acts on a set and returns to the queue.
+	 */
+	public function seeds(): void {
+		$seeder  = new Seeder($this->settings->work);
+		$version = $_REQUEST['version'] ?? array_key_first($this->settings->versions);
+		$source  = $_REQUEST['source'] ?? '';
+		$back    = '/seeds?' . http_build_query(['version' => $version, 'source' => $source]);
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$set = $_POST['set'];
+			match ($_POST['action']) {
+				'open'       => $seeder->open($set, $this->settings->versions[$version]),
+				'good'       => $seeder->good($set, $version, isset($_POST['cfg'])),
+				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
+				'ignore'     => $seeder->ignore($set, $version, $_POST['cause'], $_POST['note']),
+				'skip'       => $seeder->discard($set),
+				'delete'     => $seeder->delete($set),
+				'profile'    => $this->profile(
+					new ProfilerCommand(['sets' => $set, 'force' => '1', 'extra' => ''] + array_fill_keys(ProfilerCommand::VALUES, ''), $this->settings->versions)
+				),
+			};
+			View::redirect(match ($_POST['action']) {
+				'open'    => "$back&set=$set",
+				'skip'    => "$back&after=$set",
+				'profile' => '/run?name=current',
+				default   => $back,
+			});
+			return;
+		}
+		$queue = $seeder->queue($source === '' ? $this->needsSetup($version) : $this->lists->get($source));
+		$after = array_search($_GET['after'] ?? null, $queue, true);
+		View::render('seeds', 'Seeds', [
+			'versions' => array_keys($this->settings->versions),
+			'version'  => $version,
+			'source'   => $source,
+			'lists'    => array_keys($this->lists->all()),
+			'queue'    => $queue,
+			'set'      => $_GET['set'] ?? $queue[$after === false ? 0 : $after + 1] ?? null,
+			'seeder'   => $seeder,
+			'busy'     => $this->runs->current()?->state() === RunState::Running,
+		]);
+	}
+
+	/**
+	 * The version's sets whose result is found:needs_setup; none before its first results.
+	 *
+	 * @return string[]
+	 */
+	private function needsSetup(?string $version): array {
+		if (!in_array($version, ResultsTable::folders($this->settings->work), true))
+			return [];
+		$rows = ResultsTable::open($this->settings->work, $version)->rows;
+		return array_map('strval', array_keys(array_filter($rows, fn(array $row): bool => "$row[status]:$row[reason]" === 'found:needs_setup')));
+	}
+
+	private function profile(ProfilerCommand $command): void {
+		$this->runs->start($command->title(), $command->script($this->settings->work), $command->files());
 	}
 
 	/**

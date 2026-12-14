@@ -18,6 +18,10 @@ if (log && log.dataset.state === 'running') {
 	setTimeout(poll, 2000);
 }
 
+// Seeds page: reloads while MAME is open, to show what the session wrote once it closes.
+if (document.getElementById('reload'))
+	setTimeout(() => location.reload(), 3000);
+
 // Path picker: a Browse button for every input with data-pick="dir" or "file", listing the server's directories.
 const picker = document.createElement('dialog');
 picker.innerHTML = '<article><header><strong class="path"></strong></header><ul class="entries"></ul>'

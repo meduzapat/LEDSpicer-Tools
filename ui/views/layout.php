@@ -20,6 +20,7 @@
 				<li><a href="/results">Results</a></li>
 				<li><a href="/compare">Compare</a></li>
 				<li><a href="/lists">Set lists</a></li>
+				<li><a href="/seeds">Seeds</a></li>
 				<li><a href="/gamedata">gameData</a></li>
 				<li><a href="/publish">Publish</a></li>
 				<li><a href="/versions">MAME versions</a></li>
