@@ -10,7 +10,8 @@ namespace LEDSpicerTools\Common;
  * then its own, the most specific winning. Tokens are column=value pairs, or one word stored as "cause".
  * A key may end in "@<constraint>" for MAME versions: 0.264, >0.264, >=0.264, <0.270, <=0.270 or
  * 0.250-0.264 (inclusive). Lines for other versions are dropped at load; a versioned line's values go
- * over its key's general ones.
+ * over its key's general ones. Files are read in order, a later file's values going over an earlier one's:
+ * the repository's config, then the user's.
  */
 final class Rules {
 
@@ -18,9 +19,21 @@ final class Rules {
 	private array $entries = [];
 
 	/**
+	 * @param string[] $paths
 	 * @param string $version MAME release, e.g. "0.264".
 	 */
-	public function __construct(string $path, bool $pairs, string $version) {
+	public function __construct(array $paths, bool $pairs, string $version) {
+		foreach ($paths as $path)
+			foreach (self::read($path, $pairs, $version) as $key => $values)
+				$this->entries[$key] = [...$this->entries[$key] ?? [], ...$values];
+	}
+
+	/**
+	 * One file's values by key, versioned lines over general ones.
+	 *
+	 * @return array<string, array<string, string>>
+	 */
+	private static function read(string $path, bool $pairs, string $version): array {
 		$general = $versioned = [];
 		foreach (file($path, FILE_IGNORE_NEW_LINES) as $number => $line) {
 			$tokens = preg_split('/\s+/', trim($line), -1, PREG_SPLIT_NO_EMPTY);
@@ -47,8 +60,10 @@ final class Rules {
 			else
 				$versioned[$key] = [...$versioned[$key] ?? [], ...$values];
 		}
+		$entries = [];
 		foreach (array_keys($general + $versioned) as $key)
-			$this->entries[$key] = [...$general[$key] ?? [], ...$versioned[$key] ?? []];
+			$entries[$key] = [...$general[$key] ?? [], ...$versioned[$key] ?? []];
+		return $entries;
 	}
 
 	/**

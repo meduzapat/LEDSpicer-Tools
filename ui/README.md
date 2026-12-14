@@ -24,7 +24,7 @@ Then open http://127.0.0.1:16164/. The working directory (created when missing) 
 | Path | Content |
 |---|---|
 | `settings.ini` | Listen address and port, runs kept, MAME versions. Address and port apply on the next start. |
-| `results/`, `cache/`, `nvram-defaults/`, `cfg-defaults/` | The profiler's `--data` directory, shared by every MAME version. |
+| `results/`, `cache/`, `seeds/` | The profiler's `--data` directory, shared by every MAME version. |
 | `runs/current/` | The run in progress: `run.sh`, `pid`, `log`, `exit` once it ended, `stopped` after Stop. |
 | `runs/<start>/` | Ended runs, the newest kept (settings: runs kept). A run's Pack button downloads it as .tar.xz with its results and logs. |
 | `lists/<name>.txt` | Set lists, one set per line, shared by every version; usable as `discover.php --sets @file`. |

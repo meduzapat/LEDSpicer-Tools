@@ -19,8 +19,8 @@ final class BuilderTest extends TestCase {
 		file_put_contents("$this->temp/overrides.txt", $overrides);
 		return new Builder(
 			new ListXml(self::MOCKS . '/listxml.xml'),
-			new Filter(new Catver(self::MOCKS . '/catver.ini'), new Rules("$this->temp/ignore.txt", false, '0.264'), ['Slot Machine']),
-			new Rules("$this->temp/overrides.txt", true, '0.264')
+			new Filter(new Catver(self::MOCKS . '/catver.ini'), new Rules(["$this->temp/ignore.txt"], false, '0.264'), ['Slot Machine']),
+			new Rules(["$this->temp/overrides.txt"], true, '0.264')
 		);
 	}
 

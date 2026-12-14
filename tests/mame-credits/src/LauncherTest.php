@@ -133,22 +133,22 @@ final class LauncherTest extends TestCase {
 	}
 
 	public function testSeedSkipsThePowerCycle(): void {
-		mkdir("$this->temp/nvram-defaults/nvok", 0755, true);
+		mkdir("$this->temp/seeds/nvram/nvok", 0755, true);
 		$this->discover('--sets', 'nvok');
 		$this->assertSame('success', $this->column('nvok', 'status'));
 		$this->assertSame('no', $this->column('nvok', 'power_cycle'));
 	}
 
 	public function testPowerCycleStartsFromTheSeedAgain(): void {
-		mkdir("$this->temp/nvram-defaults/seeded", 0755, true);
+		mkdir("$this->temp/seeds/nvram/seeded", 0755, true);
 		$this->discover('--sets', 'seeded');
 		$this->assertSame('success', $this->column('seeded', 'status'));
 		$this->assertSame('yes', $this->column('seeded', 'power_cycle'));
 	}
 
 	public function testSeedCfgIsCopied(): void {
-		mkdir("$this->temp/cfg-defaults", 0755, true);
-		touch("$this->temp/cfg-defaults/jumper.cfg");
+		mkdir("$this->temp/seeds/cfg", 0755, true);
+		touch("$this->temp/seeds/cfg/jumper.cfg");
 		$this->discover('--sets', 'jumper');
 		$this->assertSame('success', $this->column('jumper', 'status'));
 		$this->assertSame('no', $this->column('jumper', 'power_cycle'));

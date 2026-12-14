@@ -14,13 +14,21 @@ final class RulesTest extends TestCase {
 
 	private function rules(string $content, bool $pairs, string $version = '0.264'): Rules {
 		file_put_contents("$this->temp/r.txt", $content);
-		return new Rules("$this->temp/r.txt", $pairs, $version);
+		return new Rules(["$this->temp/r.txt"], $pairs, $version);
 	}
 
 	public function testMostSpecificWinsPerValue(): void {
 		$rules = $this->rules("# note\nx/drv.cpp a=1 b=1\nparent b=2 c=2\nclone c=3\n", true);
 		$this->assertSame(['a' => '1', 'b' => '2', 'c' => '3'], $rules->lookup('x/drv.cpp', 'parent', 'clone'));
 		$this->assertSame([], $rules->lookup('x/other.cpp', '', 'other'));
+	}
+
+	public function testLaterFileWinsEvenOverVersionedLines(): void {
+		file_put_contents("$this->temp/repo.txt", "parent a=1 b=1\nparent@0.264 b=2\nother x=1\n");
+		file_put_contents("$this->temp/user.txt", "parent b=3 c=3\n");
+		$rules = new Rules(["$this->temp/repo.txt", "$this->temp/user.txt"], true, '0.264');
+		$this->assertSame(['a' => '1', 'b' => '3', 'c' => '3'], $rules->lookup('parent'));
+		$this->assertSame(['x' => '1'], $rules->lookup('other'));
 	}
 
 	public function testOneWordIsTheCause(): void {

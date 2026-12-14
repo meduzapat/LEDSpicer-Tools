@@ -18,12 +18,15 @@ final class Tuning {
 
 	private Rules $rules;
 
-	public function __construct(string $path, string $version) {
-		$this->rules = new Rules($path, true, $version);
+	/**
+	 * @param string[] $paths
+	 */
+	public function __construct(array $paths, string $version) {
+		$this->rules = new Rules($paths, true, $version);
 		foreach ($this->rules->entries() as $key => $values) {
 			foreach ($values as $name => $value) {
 				if (!in_array($name, ['seconds', 'timeout', 'drc', ...self::LUA], true) || !ctype_digit($value))
-					throw new \UnexpectedValueException("$path: $key: unknown setting or not a number: $name=$value");
+					throw new \UnexpectedValueException(implode(', ', $paths) . ": $key: unknown setting or not a number: $name=$value");
 			}
 		}
 	}

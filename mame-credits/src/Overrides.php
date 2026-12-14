@@ -13,8 +13,11 @@ final class Overrides {
 
 	private Rules $rules;
 
-	public function __construct(string $path, string $version) {
-		$this->rules = new Rules($path, true, $version);
+	/**
+	 * @param string[] $paths
+	 */
+	public function __construct(array $paths, string $version) {
+		$this->rules = new Rules($paths, true, $version);
 	}
 
 	/**

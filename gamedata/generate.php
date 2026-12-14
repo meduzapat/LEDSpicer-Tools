@@ -44,8 +44,8 @@ try {
 	);
 	$builder = new Builder(
 		$listXml,
-		new Filter($catver, new Rules("$config/ignore.txt", false, $listXml->version), $categories),
-		new Rules("$config/overrides.txt", true, $listXml->version)
+		new Filter($catver, new Rules(["$config/ignore.txt"], false, $listXml->version), $categories),
+		new Rules(["$config/overrides.txt"], true, $listXml->version)
 	);
 }
 finally {

@@ -293,8 +293,8 @@ final class Launcher {
 	 * settings, jumpers: G-NET rewrites its flash on every boot until JP1 is off).
 	 */
 	private function seed(Machine $machine, string $tempDir): void {
-		$seed  = "{$this->options->data}/nvram-defaults/{$machine->name}";
-		$cfg   = "{$this->options->data}/cfg-defaults/{$machine->name}.cfg";
+		$seed  = "{$this->options->data}/seeds/nvram/{$machine->name}";
+		$cfg   = "{$this->options->data}/seeds/cfg/{$machine->name}.cfg";
 		$nvram = "$tempDir/nvram/{$machine->name}";
 		if (is_dir($seed)) {
 			if (is_dir($nvram))

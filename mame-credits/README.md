@@ -30,8 +30,8 @@ directories and ignores the user's other settings and plugins. Results go to the
 or to `--data DIR`.
 
 Games that need a first-boot setup (calibration, settings) start from a seed: the set's NVRAM folder saved
-right after that setup by hand, with no coins, in `nvram-defaults/<set>/` under the data directory, and its
-`cfg/<set>.cfg` in `cfg-defaults/` when the setup changed DIP switches or jumpers (G-NET: JP1 off after the
+right after that setup by hand, with no coins, in `seeds/nvram/<set>/` under the data directory, and its
+`cfg/<set>.cfg` in `seeds/cfg/` when the setup changed DIP switches or jumpers (G-NET: JP1 off after the
 flash). Each run starts from a copy of them.
 
 | Step | Command | |
@@ -110,6 +110,10 @@ not its 2 player clones). A key may carry a MAME version constraint (`konami/ksy
 | `ignore.txt` | Sets not worth discovering, each with its cause: fruit, gambling, medal, mechanical and non-arcade machines, games that are broken on a MAME version, and uncommon ones (no start input, odd counters). Users can still profile those by hand. |
 | `tuning.txt` | Run settings for sets needing other than the defaults (slow CD/HDD systems, boot behaviour, no DRC). |
 | `overrides.txt` | Reviewed behaviour discovery cannot measure (`profile=coin`, `extend`, `pool`; inputs, counters), applied over the result. |
+
+Your own lines go in the same files under `<data>/config/`, read after the repository's: for the same key your
+values win, even over a repository line with a version constraint. They add to the repository's rules; they
+cannot remove one.
 
 ## Output
 
