@@ -27,10 +27,11 @@ final class MameDirectory {
 	}
 
 	/**
-	 * Creates the missing search directories inside this directory; absolute paths elsewhere are the user's.
+	 * Creates the missing search directories and catver.ini's directory inside this directory; absolute paths
+	 * elsewhere are the user's.
 	 */
 	public function prepare(): void {
-		foreach ($this->searchDirectories() as $directory)
+		foreach ([...$this->searchDirectories(), dirname($this->mame->catver)] as $directory)
 			if (!str_starts_with($directory, '/') && !is_dir($this->resolve($directory)))
 				mkdir($this->resolve($directory), 0777, true);
 	}
@@ -53,7 +54,7 @@ final class MameDirectory {
 		$checks[] = ['coinop plugin', is_dir($plugin), self::describe($plugin)];
 		$checks[] = ['credits.dat', is_file("$plugin/credits.dat"), self::describe("$plugin/credits.dat")];
 		$catver   = $this->resolve($this->mame->catver);
-		$checks[] = ['catver.ini', is_file($catver), self::describe($catver)];
+		$checks[] = ['catver.ini', is_file($catver), is_link($catver) || is_file($catver) ? self::describe($catver) : "missing: copy it to $catver"];
 		return $checks;
 	}
 

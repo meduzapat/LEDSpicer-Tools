@@ -29,6 +29,7 @@ final class MameDirectoryTest extends TestCase {
 		$this->assertSame(['mame_0264', 'roms;/missing/abs'], [$directory->mame->folder, $directory->config['rompath']]);
 		$this->assertFalse($directory->check()[1][1]);
 		$directory->prepare();
+		$this->assertDirectoryExists("$this->temp/folders");
 		mkdir("$this->temp/plugins/coinop");
 		symlink("$this->temp/output/credits-0264.dat", "$this->temp/plugins/coinop/credits.dat");
 		$this->assertSame(
@@ -39,7 +40,7 @@ final class MameDirectoryTest extends TestCase {
 				['plugins', true, '1 entries'],
 				['coinop plugin', true, 'present'],
 				['credits.dat', false, "link to $this->temp/output/credits-0264.dat, target missing"],
-				['catver.ini', false, 'missing'],
+				['catver.ini', false, "missing: copy it to $this->temp/folders/catver.ini"],
 			],
 			$directory->check()
 		);
