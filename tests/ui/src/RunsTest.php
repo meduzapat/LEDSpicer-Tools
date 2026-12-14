@@ -13,11 +13,11 @@ final class RunsTest extends TestCase {
 
 	/// discover.php's output shape: sections and one line per finished set.
 	private const OUTPUT = <<<'SH'
-		echo '== mame_0264'
+		echo '== mame_0264 1000'
 		echo '[1/3] a success: 1.0s'
 		echo '[2/3] b found:no_spend 2.0s'
 		echo '[3/3] c success: 1.0s'
-		echo '== mame_0289'
+		echo '== mame_0289 1030'
 		echo '[1/2] a error:timeout 600.0s'
 		cat sets.txt
 
@@ -27,12 +27,15 @@ final class RunsTest extends TestCase {
 		$runs = new Runs($this->temp, 20);
 		$run  = $this->finish($runs->start('Title', self::OUTPUT . "exit 3\n", ['sets.txt' => "x\n"]));
 		$this->assertSame([RunState::Finished, 3, 'Title'], [$run->state(), $run->exitCode(), $run->title()]);
+		$progress = $run->progress();
+		$this->assertGreaterThan(0, $progress['mame_0289']['elapsed']);
+		$progress['mame_0289']['elapsed'] = 0;
 		$this->assertSame(
 			[
-				'mame_0264' => ['done' => 3, 'total' => 3, 'counts' => ['success:' => 2, 'found:no_spend' => 1], 'last' => '[3/3] c success: 1.0s'],
-				'mame_0289' => ['done' => 1, 'total' => 2, 'counts' => ['error:timeout' => 1], 'last' => '[1/2] a error:timeout 600.0s'],
+				'mame_0264' => ['done' => 3, 'total' => 3, 'counts' => ['success:' => 2, 'found:no_spend' => 1], 'last' => '[3/3] c success: 1.0s', 'elapsed' => 30, 'left' => null],
+				'mame_0289' => ['done' => 1, 'total' => 2, 'counts' => ['error:timeout' => 1], 'last' => '[1/2] a error:timeout 600.0s', 'elapsed' => 0, 'left' => null],
 			],
-			$run->progress()
+			$progress
 		);
 		$this->assertStringEndsWith("x\n", $run->log());
 		$this->assertSame("x\n", $run->log(strlen($run->log()) - 2));
@@ -40,10 +43,27 @@ final class RunsTest extends TestCase {
 
 	public function testStopEndsTheWholeSession(): void {
 		$runs = new Runs($this->temp, 20);
-		$run  = $runs->start('Long', "sleep 30\n");
+		$run  = $runs->start('Long', 'echo "== v $(($(date +%s) - 10))"' . "\necho '[1/3] a success: 1.0s'\nsleep 30\n");
 		usleep(200000);
 		$this->assertSame(RunState::Running, $run->state());
+		// 10 s for the first of 3 sets: 20 s left.
+		$this->assertEqualsWithDelta(20, $run->progress()['v']['left'], 2);
 		$run->stop();
+		$this->assertSame(RunState::Stopped, $this->finish($run)->state());
+	}
+
+	public function testRunLeavesTheServerPortFree(): void {
+		$address = 'tcp://127.0.0.1:' . random_int(20000, 60000);
+		$server  = stream_socket_server($address);
+		$run     = (new Runs($this->temp, 20))->start('Long', "sleep 30\n");
+		usleep(200000);
+		fclose($server);
+		try {
+			fclose(stream_socket_server($address));
+		}
+		finally {
+			$run->stop();
+		}
 		$this->assertSame(RunState::Stopped, $this->finish($run)->state());
 	}
 

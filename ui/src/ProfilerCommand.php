@@ -62,7 +62,7 @@ final class ProfilerCommand {
 		$script   = "run=\$PWD\n";
 		foreach ($this->versions as $folder => $directory) {
 			$quoted  = escapeshellarg($directory);
-			$script .= 'echo ' . escapeshellarg(Run::SECTION . $folder) . "\ncd $quoted\n"
+			$script .= Run::section($folder) . "cd $quoted\n"
 				. "PATH=$quoted:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . " $discover --data " . escapeshellarg($work)
 				. ($this->sets ? ' --sets @"$run/' . self::SETS . '"' : '')
 				. ($this->arguments ? ' ' . implode(' ', array_map('escapeshellarg', $this->arguments)) : '') . "\n";

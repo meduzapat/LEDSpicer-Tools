@@ -19,4 +19,5 @@
 	<pre><?= View::e($run->script()) ?></pre>
 </details>
 <?php $log = $run->log() ?>
-<pre id="log" data-run="<?= View::e($run->name()) ?>" data-offset="<?= strlen($log) ?>" data-state="<?= $state ?>"><?= View::e($log) ?></pre>
+<p><small>Last <?= View::TAIL ?> lines. <a href="/run/full?name=<?= View::e($run->name()) ?>" target="_blank">Full log</a></small></p>
+<pre id="log" data-run="<?= View::e($run->name()) ?>" data-offset="<?= strlen($log) ?>" data-state="<?= $state ?>" data-tail="<?= View::TAIL ?>"><?= View::e(View::tail($log)) ?></pre>

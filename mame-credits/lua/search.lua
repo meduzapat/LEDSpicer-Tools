@@ -142,8 +142,8 @@ local function coinage(state)
 				if (state.encoding[name] or 0) & bit ~= 0 then
 					local credits, low, high = 0, math.huge, 0
 					for back = 0, length - 1 do
-						local step = added(name, state.history, back)
-						credits, low, high = credits + step, math.min(low, step), math.max(high, step)
+						local gained = added(name, state.history, back)
+						credits, low, high = credits + gained, math.min(low, gained), math.max(high, gained)
 					end
 					local scaled = credits > MAX_STEP and length == 1 and name == "bin"
 					if credits >= 1 and (credits <= MAX_STEP or scaled) and high - low <= 1 then

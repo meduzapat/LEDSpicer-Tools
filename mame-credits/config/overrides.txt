@@ -5,9 +5,19 @@
 # a versioned line's values go over the key's general ones.
 # A set with an override whose credit counter discovery found becomes success, reason override.
 
-# Coins buy health; each player's button 2 (Magic) joins, a slot per player.
-gauntlet profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2|P3_BUTTON2|P4_BUTTON2
-gaunt2   profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2|P3_BUTTON2|P4_BUTTON2
+# Coins buy health; each player's button 2 (Magic) joins, a slot per player. Discovery ends with no_spend (a join
+# spends nothing), so it never measures the other slots. The 2 player sets have no P3/P4 inputs.
+gauntlet     profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2|P3_BUTTON2|P4_BUTTON2 coins_per_credit=1/1|1/1|1/1|1/1
+gaunt2       profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2|P3_BUTTON2|P4_BUTTON2 coins_per_credit=1/1|1/1|1/1|1/1
+gauntlet2p   profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2 coins_per_credit=1/1|1/1
+gauntlet2pg  profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2 coins_per_credit=1/1|1/1
+gauntlet2pg1 profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2 coins_per_credit=1/1|1/1
+gauntlet2pj  profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2 coins_per_credit=1/1|1/1
+gauntlet2pj2 profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2 coins_per_credit=1/1|1/1
+gauntlet2pr3 profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2 coins_per_credit=1/1|1/1
+gaunt22p     profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2 coins_per_credit=1/1|1/1
+gaunt22p1    profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2 coins_per_credit=1/1|1/1
+gaunt22pg    profile=extend credit_scope=per_player start_field=P1_BUTTON2|P2_BUTTON2 coins_per_credit=1/1|1/1
 
 # Coins wait in a counter per player (a slot each, tested on the 4 player sets) until the player's start turns
 # them all into lives; in play a coin is a life at once, the counter drops with no press. TMNT starts on button 1

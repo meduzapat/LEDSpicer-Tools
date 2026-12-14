@@ -186,6 +186,13 @@ final class Launcher {
 				if ($row === null)
 					continue;
 				unset($running[$index]);
+				// A failed hint's coins stay as credits, the search after it sees nothing rise (lastduel): a clean
+				// boot without hints, as a set that never had any.
+				if (!$this->interrupted && $row['reason'] === 'hint_failed') {
+					self::remove($job->tempDir);
+					$running[] = $this->start($job->machine, $results, false);
+					continue;
+				}
 				if (!$this->interrupted && !$job->powerCycled && in_array($row['reason'], self::POWER_CYCLE, true)) {
 					// A seeded set powers up on its seed again: the first run's coins stay in its NVRAM (term2: a
 					// wrong hint's coins left it at its credit limit).
@@ -225,13 +232,13 @@ final class Launcher {
 		return null;
 	}
 
-	private function start(Machine $machine, Results $results): Job {
+	private function start(Machine $machine, Results $results, bool $hinted = true): Job {
 		$tempDir = "$this->tempRoot/{$machine->name}";
 		mkdir($tempDir, 0700, true);
 		$this->seed($machine, $tempDir);
 		$env     = $this->options->verify
 			? ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name))]
-			: ['MAMECREDITS_HINTS' => $this->hints->for($machine, $results)];
+			: ['MAMECREDITS_HINTS' => $hinted ? $this->hints->for($machine, $results) : ''];
 		[$seconds, $timeout] = $this->tuning->limits($machine, $this->options->seconds, $this->options->timeout);
 		return new Job(
 			$machine,

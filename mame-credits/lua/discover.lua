@@ -47,11 +47,16 @@ local ioport  = machine.ioport
 -- Frame subscription (MAME 0.254+); report() referencing it keeps it from being collected, which unsubscribes.
 local subscription
 
--- Writes the result file; a run the time cap ends keeps the last one saved.
+-- Writes the result file, keys sorted; a run the time cap ends keeps the last one saved.
 local function save(values)
-	local file = assert(io.open(os.getenv("MAMECREDITS_OUT"), "w"))
-	for name, value in pairs(values) do
-		file:write(name, "=", tostring(value), "\n")
+	local file  = assert(io.open(os.getenv("MAMECREDITS_OUT"), "w"))
+	local names = {}
+	for name in pairs(values) do
+		names[#names + 1] = name
+	end
+	table.sort(names)
+	for _, name in ipairs(names) do
+		file:write(name, "=", tostring(values[name]), "\n")
 	end
 	file:close()
 end
@@ -421,15 +426,15 @@ local function softReset()
 	wait(SETTLE)
 end
 
-local function isDigit(value)
-	return value >= 1 and value <= 9
+local function isDigit(byte)
+	return byte >= 1 and byte <= 9
 end
 
 -- A found counter: where it is and how it counts, nil for a digit without tens (a display digit
 -- cycling 0-9) or a scaled counter off the main CPU (sound CPUs count coin sounds in parts: ninjakd2a).
 -- A "digits" counter has wrapped past 9, so its tens digit is the neighbour holding 1-9:
 -- before it (address = tens, "digits") or after it ("digits_le").
-local function counter(list, candidate, state)
+local function newCounter(list, candidate, state)
 	local index, offset = Search.split(candidate)
 	local region        = list[index]
 	if state.unit and region.rank > 1 then
@@ -520,7 +525,7 @@ local function findCounters(list, coin, excluded)
 	local function found()
 		local counters = {}
 		for _, entry in ipairs(search:confirmed(CONFIRM_CHANGES)) do
-			counters[#counters + 1] = counter(list, entry.candidate, entry.state)
+			counters[#counters + 1] = newCounter(list, entry.candidate, entry.state)
 		end
 		return sort(kept(counters, excluded))
 	end
@@ -566,8 +571,8 @@ local function findCounters(list, coin, excluded)
 		-- compare the state, not the key.
 		local stopped = search.candidates[leader.candidate]
 		if stopped ~= leader.state then
-			local kept = stopped and stopped.limit and stopped or saved.candidates[leader.candidate]
-			kept.limit, saved.candidates[leader.candidate] = leader.state.value, kept
+			local settled = stopped and stopped.limit and stopped or saved.candidates[leader.candidate]
+			settled.limit, saved.candidates[leader.candidate] = leader.state.value, settled
 			search:restore(saved)
 			saturated = true
 		end
@@ -679,21 +684,24 @@ end
 
 -- Coins a hinted counter up to ENCODE_CREDITS like the search does: a coin that adds nothing is the credit
 -- limit, and the credits seen settle an "any" encoding (a byte BCD cannot hold is binary). A loss is a start
--- timer running out, which ends it without a limit.
+-- timer running out, which ends it without a limit; a coin taking it back to 0 wrapped a byte that is no credit
+-- counter (berzerk's 8a3 counts to 3, its credits are 8a5's high nibble): false.
 local function saturate(found, coin)
-	local deadline = emu.time() + BOOT_MAX
+	local deadline, wrapped = emu.time() + BOOT_MAX, false
 	while value(found) < ENCODE_CREDITS and emu.time() < deadline do
 		local added = adds(found, coin)
 		if added == 0 then
 			found.limit = found.region.peek(found.offset)
 		end
 		if added <= 0 then
+			wrapped = added < 0 and value(found) == 0
 			break
 		end
 	end
 	if found.encoding == "any" and not Search.isBcd(found.region.peek(found.offset)) then
 		found.encoding = "bin"
 	end
+	return not wrapped
 end
 
 -- After a reset: waits the boot time, then coins until each counter the coins raise gained `wanted` credits, or its
@@ -701,7 +709,8 @@ end
 -- when all hold them (kept through the reset). A counter the coins leave alone is no counter of this coin (alien3u:
 -- noise at 0, ssriders P3: at 236), nor one that falls more than a credit step (gtclassc: 0 to 253 and back) or
 -- before it rose (shadfrceu P2: random bytes). One that falls after rising stops holding it up (doa P2: sound bytes),
--- a jump past a credit step is no credit (shadfrceu: 3 to 25), and nothing left to coin is not ready.
+-- a jump past a credit step is no credit unless a start proved the counter (shadfrceu: 3 to 25; ringrageu's
+-- proven counter jumps 3 to 49), and nothing left to coin is not ready.
 -- When nothing rose in half the boot time, the reset left the game deaf to coins (ddribble, now and then) and
 -- another one wakes it; yukon takes coins 38 s after its boot time.
 local function ready(counters, coin, wanted, boot, excluded)
@@ -727,7 +736,7 @@ local function ready(counters, coin, wanted, boot, excluded)
 				or nil
 			if not excluded[key] then
 				local need  = counter.limit and math.min(wanted, Search.decode(counter.limit, counter.encoding)) or wanted
-				local jump  = now - last[index] > Search.MAX_STEP
+				local jump  = not counter.proven and now - last[index] > Search.MAX_STEP
 				fell[index] = fell[index] or now < last[index]
 				idle[index], last[index] = now > last[index] and 0 or idle[index] + 1, now
 				risen = risen or now > first[index]
@@ -754,11 +763,12 @@ local function ready(counters, coin, wanted, boot, excluded)
 	return false
 end
 
--- Presses each input, in up to START_ROUNDS rounds, until counters lose credits; returns {token, cost, paid}
--- (the input, the credits it took, the counters that paid) or nil, and whether any press changed a counter.
--- A press adds no credits: a counter that rises follows the inputs (sound, coin totals) and is `excluded`.
-local function start(counters, inputs, excluded)
-	local changed = false
+-- Presses each of `player`'s start inputs, in up to START_ROUNDS rounds, until counters lose credits; returns
+-- {token, cost, paid} (the input, the credits it took, the counters that paid) or nil, and whether any press
+-- changed a counter. A press adds no credits: a counter that rises follows the inputs (sound, coin totals) and
+-- is `excluded`.
+local function start(counters, player, excluded)
+	local inputs, changed = startInputs(player), false
 	for round = 1, START_ROUNDS do
 		if round > 1 then
 			wait(START_PAUSE)
@@ -775,13 +785,15 @@ local function start(counters, inputs, excluded)
 			for index, found in ipairs(counters) do
 				changed = changed or value(found) ~= before[index].credits
 				-- More than MAX_STEP credits gone, or more than it held, is no start, the byte is no credit counter
-				-- (gijoe: COIN3's byte fell by 9 from 4); a scaled counter loses exactly one credit (thndrx2: 12).
+				-- (gijoe: COIN3's byte fell by 9 from 4); a scaled counter loses whole credits, one per player at most
+				-- (thndrx2: 12; berzerk's START2: 2 of 16).
 				local key  = where(found)
 				local loss = -change(found, before[index])
 				if loss < 0 then
 					excluded[key] = true
 				end
-				local whole = not found.unit or loss == 1 and before[index].byte - found.region.peek(found.offset) == found.unit
+				local whole = not found.unit
+					or loss <= player and before[index].byte - found.region.peek(found.offset) == loss * found.unit
 				loss = loss <= Search.MAX_STEP and loss <= before[index].credits and whole and not excluded[key] and loss or 0
 				if loss > 0 and (cost == nil or loss < cost) then
 					cost, paid = loss, {}
@@ -791,6 +803,9 @@ local function start(counters, inputs, excluded)
 				end
 			end
 			if cost then
+				for _, found in ipairs(paid) do
+					found.proven = true
+				end
 				return {token = token(input[1]), cost = cost, paid = paid}, true
 			end
 		end
@@ -820,24 +835,34 @@ local function disableFreePlay(result)
 end
 
 -- Finds the credit counters into `run`: the regions, the counters sorted, the boot time and the method.
--- A confirmed hint replaces the search; verify mode only checks the hints and is false when none confirms.
+-- A confirmed hint replaces the search; verify mode only checks the hints and is false when none confirms, discovery
+-- too when a hint coined the game.
 local function locate(run, result)
 	-- Device byte arrays are read from the start only when a hint points into one.
 	local hinted, items = hints(), false
 	for _, hint in ipairs(hinted) do
 		items = items or isItem(hint.space)
 	end
-	run.list    = regions(items)
-	local began = emu.time()
+	run.list            = regions(items)
+	local began, coined = emu.time(), false
 	for _, hint in ipairs(hinted) do
 		local found = located(run.list, hint)
+		coined      = coined or found ~= nil
 		if found and confirms(found, run.coin) then
-			run.counters, run.boot, run.method = {found}, emu.time() - began, hint.method
-			saturate(found, run.coin)
-			return true
+			local boot = emu.time() - began
+			if saturate(found, run.coin) then
+				run.counters, run.boot, run.method = {found}, boot, hint.method
+				return true
+			end
 		end
 	end
 	if os.getenv("MAMECREDITS_MODE") == "verify" then
+		return false
+	end
+	-- A failed hint's coins stay as credits and the search sees nothing rise (lastduel: 0.289's address on 0.264
+	-- filled it to 9): the launcher boots the set again without hints.
+	if coined then
+		result.reason = "hint_failed"
 		return false
 	end
 	run.counters, run.boot = findCounters(run.list, run.coin, run.excluded)
@@ -865,7 +890,7 @@ local function startFirst(run)
 			softReset()
 			ready({leader}, run.coin, 1, run.boot, run.excluded)
 		end
-		started, changed = start(run.counters, startInputs(1), run.excluded)
+		started, changed = start(run.counters, 1, run.excluded)
 		run.counters     = kept(run.counters, run.excluded)
 		if #run.counters == 0 and again then
 			softReset()
@@ -956,13 +981,13 @@ local function startOthers(run, result, chosen, coins, first)
 		softReset()
 		local coin    = counters[1] == chosen and run.coin or coins[player]
 		local started = ready(counters, coin, START_CREDITS, run.boot, run.excluded)
-			and start(counters, startInputs(player), run.excluded)
+			and start(counters, player, run.excluded)
 		local counter = started and started.paid[1] or counters[1]
 		-- A dead slot (avsp's default 2 players, 1 chute: COIN2 credits nothing): player 1's counter and coin.
 		if not started and counter ~= chosen then
 			softReset()
 			started = ready({chosen}, run.coin, START_CREDITS, run.boot, run.excluded)
-				and start({chosen}, startInputs(player), run.excluded)
+				and start({chosen}, player, run.excluded)
 			counter = started and chosen or counter
 		end
 		if not started then
@@ -1011,7 +1036,7 @@ local function discover()
 	local run = {coin = coins[1], excluded = {}, method = "search"}
 	-- Like a search without a counter, so the launcher power cycles it the same way.
 	if not locate(run, result) then
-		result.reason = "no_reaction"
+		result.reason = result.reason or "no_reaction"
 		return result
 	end
 	local started, changed = startFirst(run)

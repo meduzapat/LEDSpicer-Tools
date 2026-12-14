@@ -103,6 +103,14 @@ final class Pages {
 	}
 
 	/**
+	 * The whole log, as plain text.
+	 */
+	public function fullLog(): void {
+		header('Content-Type: text/plain; charset=utf-8');
+		echo $this->runs->get($_GET['name'])->log();
+	}
+
+	/**
 	 * JSON for the run page's polling: the log after the offset, the state, the progress as HTML.
 	 */
 	public function runLog(): void {
@@ -243,7 +251,7 @@ final class Pages {
 			$this->settings->gameData = $_POST['out'];
 			$this->settings->save();
 			$generate = escapeshellarg(dirname(__DIR__, 2) . '/gamedata/generate.php');
-			$script   = "echo '" . Run::SECTION . "gamedata'\n"
+			$script   = Run::section('gamedata')
 				. 'mkdir -p ' . escapeshellarg(dirname($_POST['out'])) . "\n"
 				. 'cd ' . escapeshellarg($this->settings->versions[$_POST['version']]) . "\n"
 				. escapeshellarg(PHP_BINARY) . " $generate --mame ./mame --out " . escapeshellarg($_POST['out']) . "\n";
@@ -278,7 +286,7 @@ final class Pages {
 				$this->settings->save();
 			}
 			$directory = escapeshellarg($this->settings->versions[$folder]);
-			$this->runs->start("Publish $folder", 'echo ' . escapeshellarg(Run::SECTION . $folder) . "\ncd $directory\n"
+			$this->runs->start("Publish $folder", Run::section($folder) . "cd $directory\n"
 				. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/mame-credits/discover.php')
 				. ' --data ' . escapeshellarg($this->settings->work) . " --dat\n"
 				. 'mkdir -p ' . escapeshellarg(dirname($_POST['path'])) . "\n"

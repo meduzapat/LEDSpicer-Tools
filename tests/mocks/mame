@@ -2,7 +2,7 @@
 # Stand-in MAME binary: identity, configuration, -listxml and one behaviour per set name.
 case "$1" in
 	-version)    echo "0.999 (mock)"; exit 0 ;;
-	-showconfig) printf 'rompath                   %s\ncategorypath              %s\n' "$MOCK_ROMPATH" "$(dirname "$0")/gamedata"; exit 0 ;;
+	-showconfig) printf 'rompath                   %s\ninipath                   %s\n' "$MOCK_ROMPATH" "${MOCK_INIPATH:-/nowhere}"; exit 0 ;;
 	-listxml)    cat "$(dirname "$0")/listxml.xml"; exit 0 ;;
 esac
 echo "$@" > "$(dirname "$MAMECREDITS_OUT")/args"
@@ -21,8 +21,9 @@ case "$1" in
 	jumper)     # a counter once its seeded CFG sets a jumper (G-NET JP1)
 		if [ -f "$cfg/jumper.cfg" ]; then printf 'status=success\nreason=\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' > "$MAMECREDITS_OUT"
 		else printf 'status=found\nreason=no_reaction\n' > "$MAMECREDITS_OUT"; fi ;;
-	ok|okclone) # a counter at :maincpu program 10, reported under the first hint's method
+	ok|okclone) # a counter at :maincpu program 10, reported under the first hint's method; a hint at 99 fails
 		method=${MAMECREDITS_HINTS%%,*}
+		[ "$MAMECREDITS_MODE" != verify ] && case "$MAMECREDITS_HINTS" in *,99,*) printf 'status=found\nreason=hint_failed\n' > "$MAMECREDITS_OUT"; exit 0 ;; esac
 		printf 'status=success\nreason=\nmethod=%s\ncpu=:maincpu\nspace=program\naddress=10\nencoding=bin\n' "${method:-search}" > "$MAMECREDITS_OUT" ;;
 	deaf)       printf 'status=found\nreason=no_reaction\n' > "$MAMECREDITS_OUT" ;;
 	missing)    exit 2 ;;

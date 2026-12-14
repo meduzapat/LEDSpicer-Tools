@@ -21,12 +21,26 @@ spl_autoload_register(function (string $class): void {
 	require __DIR__ . $directories[$tool] . "$name.php";
 });
 
+$settings = new Settings(getenv('LEDSPICER_TOOLS_WORK'));
+
+// DNS rebinding reaches this server under an attacker's name: only IP addresses, localhost and the configured host are ours.
+// Cross-site forms: browsers send Origin on every POST, and pages cannot change it.
+$host = parse_url("http://{$_SERVER['HTTP_HOST']}", PHP_URL_HOST);
+if (
+	!(filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) || in_array($host, ['localhost', $settings->host], true))
+	|| $_SERVER['REQUEST_METHOD'] === 'POST' && ($_SERVER['HTTP_ORIGIN'] ?? '') !== "http://{$_SERVER['HTTP_HOST']}"
+) {
+	http_response_code(403);
+	echo "Forbidden: request from another site\n";
+	return true;
+}
+
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if (is_file(__DIR__ . "/public$path"))
 	return false;
 
 try {
-	$pages = new Pages(new Settings(getenv('LEDSPICER_TOOLS_WORK')));
+	$pages = new Pages($settings);
 	match ($path) {
 		'/'          => $pages->dashboard(),
 		'/settings'  => $pages->settings(),
@@ -35,6 +49,7 @@ try {
 		'/runs'      => $pages->runs(),
 		'/run'       => $pages->run(),
 		'/run/log'   => $pages->runLog(),
+		'/run/full'  => $pages->fullLog(),
 		'/run/pack'  => $pages->pack(),
 		'/browse'    => $pages->browse(),
 		'/results'   => $pages->results(),

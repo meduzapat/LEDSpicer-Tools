@@ -118,6 +118,14 @@ final class LauncherTest extends TestCase {
 		$this->assertStringStartsWith("verify: success: :maincpu,program,10,bin\n", file_get_contents("$this->temp/results/mame_0999/logs/okclone.log"));
 	}
 
+	public function testFailedHintBootsAgainWithoutHints(): void {
+		$this->discover('--sets', 'ok');
+		$this->edit('ok', ['address' => '99']);
+		$this->discover('--sets', 'okclone');
+		$this->assertSame('search', $this->column('okclone', 'method'));
+		$this->assertSame('no', $this->column('okclone', 'power_cycle'));
+	}
+
 	public function testVerifyKeepsTheHintThroughAPowerCycle(): void {
 		$this->discover('--sets', 'nvok');
 		$this->discover('--verify');
@@ -154,13 +162,15 @@ final class LauncherTest extends TestCase {
 		$this->assertSame('any', $this->column('ok', 'encoding'));
 	}
 
-	public function testOtherVersionsVerifiedResultIsTheFirstHint(): void {
+	public function testOtherVersionsResultIsTheFirstHintUnlessItFailedVerify(): void {
 		mkdir("$this->temp/results/mame_0998", 0755, true);
 		$row = array_fill_keys(Results::COLUMNS, '');
-		Tsv::write("$this->temp/results/mame_0998/results.tsv", Results::COLUMNS, [
-			[...$row, 'set' => 'ok', 'status' => 'success', 'cpu' => ':maincpu', 'space' => 'program', 'address' => '10', 'encoding' => 'bin', 'verified' => 'yes'],
-		]);
+		$row = [...$row, 'set' => 'ok', 'status' => 'success', 'cpu' => ':maincpu', 'space' => 'program', 'address' => '10', 'encoding' => 'bin'];
+		Tsv::write("$this->temp/results/mame_0998/results.tsv", Results::COLUMNS, [$row]);
 		$this->discover('--sets', 'ok');
 		$this->assertSame('previous_version', $this->column('ok', 'method'));
+		Tsv::write("$this->temp/results/mame_0998/results.tsv", Results::COLUMNS, [[...$row, 'verified' => 'no']]);
+		$this->discover('--sets', 'ok', '--force');
+		$this->assertSame('search', $this->column('ok', 'method'));
 	}
 }

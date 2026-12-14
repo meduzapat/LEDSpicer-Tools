@@ -57,3 +57,8 @@ The version page shows whether the plugin and its `credits.dat` are there; Publi
 
 The UI starts processes on the machine it runs on and has no login. Keep the default listen address,
 `127.0.0.1`, unless the network is trusted.
+
+Other web pages open in the same browser are kept out by the router: a request must name this server by IP
+address, `localhost` or the configured host (a DNS rebinding attack uses its own name), and a POST must come
+with the browser's `Origin` of this server (a cross-site form carries its own). Both fail with 403. Reaching
+the UI by another host name, such as a LAN name, is refused for the same reason; use its IP address.

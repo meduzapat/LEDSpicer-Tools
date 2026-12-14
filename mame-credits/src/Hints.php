@@ -60,14 +60,14 @@ final class Hints {
 	public function for(Machine $machine, Results $results): string {
 		$hints = [];
 		foreach ($this->previous as $rows)
-			$hints[] = self::hint('previous_version', $rows[$machine->name] ?? null, true);
-		$hints[] = self::hint('parent', $results->row($machine->cloneof), false);
+			$hints[] = self::hint('previous_version', $rows[$machine->name] ?? null);
+		$hints[] = self::hint('parent', $results->row($machine->cloneof));
 		foreach ($this->votes[$this->family($machine)] ?? [] as $location => $parents) {
 			if (count($parents) >= self::PROMOTE)
 				$hints[] = "family,$location";
 		}
 		foreach ($this->previous as $rows)
-			$hints[] = self::hint('parent_previous', $rows[$machine->cloneof] ?? null, true);
+			$hints[] = self::hint('parent_previous', $rows[$machine->cloneof] ?? null);
 		// One try per location, the best method's: a hint that fails costs its whole confirmation time
 		// (defence: the same location from previous_version and parent_previous outran -str).
 		$unique = [];
@@ -88,10 +88,12 @@ final class Hints {
 	}
 
 	/**
+	 * A result not verified yet is a hint, the run confirms it; one that failed verify is none.
+	 *
 	 * @param array<string, string>|null $row
 	 */
-	private static function hint(string $method, ?array $row, bool $verified): ?string {
-		if ($row === null || ($verified && $row['verified'] !== 'yes'))
+	private static function hint(string $method, ?array $row): ?string {
+		if ($row === null || $row['verified'] === 'no')
 			return null;
 		$location = self::location($row);
 		return $location === null ? null : "$method,$location";

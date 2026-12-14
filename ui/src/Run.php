@@ -12,13 +12,20 @@ final class Run {
 
 	public const SCRIPT = 'run.sh';
 
-	/// Section marker a script echoes before each tool call, e.g. "== mame_0264".
-	public const SECTION = '== ';
+	/// Section line a script echoes before each tool call, with its start time: "== mame_0264 1734150000".
+	private const SECTION = '/^== (\S+)(?: (\d+))?$/';
 
 	/// discover.php's line per finished set: "[done/total] set status:reason elapseds".
 	private const PROGRESS = '/^\[(\d+)\/(\d+)\] (\S+) (\S+)/';
 
 	public function __construct(public readonly string $path) {}
+
+	/**
+	 * The shell line that opens a section.
+	 */
+	public static function section(string $name): string {
+		return 'echo ' . escapeshellarg("== $name") . " \"\$(date +%s)\"\n";
+	}
 
 	/**
 	 * Writes the script, its files and starts it; the script's second line is "# <title>".
@@ -30,8 +37,10 @@ final class Run {
 		file_put_contents("$path/" . self::SCRIPT, "#!/bin/sh\n# $title\nset -e\n$script");
 		foreach ($files as $name => $content)
 			file_put_contents("$path/$name", $content);
+		// The server's sockets are inherited: closing them lets the server restart while the run goes on.
 		$pid = exec(
-			'cd ' . escapeshellarg($path) . ' && setsid sh -c \'sh ' . self::SCRIPT . ' > log 2>&1; echo $? > exit\''
+			'cd ' . escapeshellarg($path) . ' && setsid bash -c \'for fd in /proc/$$/fd/*; do fd=${fd##*/}; [ $fd -gt 2 ] && exec {fd}>&-; done;'
+			. ' sh ' . self::SCRIPT . ' > log 2>&1; echo $? > exit\''
 			. ' < /dev/null > /dev/null 2>&1 & echo $!'
 		);
 		file_put_contents("$path/pid", $pid);
@@ -96,21 +105,29 @@ final class Run {
 	}
 
 	/**
-	 * Per section of the log: sets done, sets total, counts by "status:reason", the last set line.
+	 * Per section of the log: sets done, sets total, counts by "status:reason", the last set line,
+	 * seconds elapsed and, while it runs, seconds left at its pace so far; null when the log has no start time.
 	 *
-	 * @return array<string, array{done: int, total: int, counts: array<string, int>, last: string}>
+	 * @return array<string, array{done: int, total: int, counts: array<string, int>, last: string, elapsed: ?int, left: ?int}>
 	 */
 	public function progress(): array {
 		$sections = [];
 		$section  = '';
+		$starts   = [];
+		$ends     = [];
 		foreach (explode("\n", $this->log()) as $line) {
-			if (str_starts_with($line, self::SECTION)) {
-				$section = substr($line, strlen(self::SECTION));
+			if (preg_match(self::SECTION, $line, $match)) {
+				// A section ends where the next one starts.
+				if (isset($match[2]) && isset($starts[$section]))
+					$ends[$section] = (int) $match[2];
+				$section = $match[1];
+				if (isset($match[2]))
+					$starts[$section] = (int) $match[2];
 				continue;
 			}
 			if (!preg_match(self::PROGRESS, $line, $match))
 				continue;
-			$sections[$section] ??= ['done' => 0, 'total' => 0, 'counts' => [], 'last' => ''];
+			$sections[$section] ??= ['done' => 0, 'total' => 0, 'counts' => [], 'last' => '', 'elapsed' => null, 'left' => null];
 			$current           = &$sections[$section];
 			$current['done']   = (int) $match[1];
 			$current['total']  = (int) $match[2];
@@ -118,8 +135,15 @@ final class Run {
 			$current['counts'][$match[4]] = ($current['counts'][$match[4]] ?? 0) + 1;
 			unset($current);
 		}
-		foreach ($sections as &$current)
+		$running = $this->state() === RunState::Running;
+		foreach ($sections as $name => &$current) {
 			arsort($current['counts']);
+			$elapsed            = isset($starts[$name]) ? ($ends[$name] ?? ($running ? time() : filemtime("$this->path/log"))) - $starts[$name] : null;
+			$current['elapsed'] = $elapsed;
+			$current['left']    = $elapsed !== null && $running && !isset($ends[$name])
+				? (int) round($elapsed / $current['done'] * ($current['total'] - $current['done']))
+				: null;
+		}
 		return $sections;
 	}
 
@@ -132,8 +156,8 @@ final class Run {
 		$sets    = [];
 		$section = '';
 		foreach (explode("\n", $this->log()) as $line) {
-			if (str_starts_with($line, self::SECTION))
-				$section = substr($line, strlen(self::SECTION));
+			if (preg_match(self::SECTION, $line, $match))
+				$section = $match[1];
 			elseif (preg_match(self::PROGRESS, $line, $match))
 				$sets[$section][] = $match[3];
 		}

@@ -1,6 +1,17 @@
 <?php use LEDSpicerTools\Ui\View; ?>
 <?php foreach ($run->progress() as $section => $progress): ?>
-	<h4><?= View::e($section) ?> <?= $progress['done'] ?>/<?= $progress['total'] ?></h4>
+	<h4>
+		<?= View::e($section) ?> <?= $progress['done'] ?>/<?= $progress['total'] ?>
+		<?php if ($progress['elapsed'] !== null): ?>
+			<small>
+				· elapsed <?= View::duration($progress['elapsed']) ?>
+				· <?= number_format($progress['elapsed'] / $progress['done'], 1) ?> s/set
+				<?php if ($progress['left'] !== null): ?>
+					· ~<?= View::duration($progress['left']) ?> left (done ≈ <?= date('H:i', time() + $progress['left']) ?>)
+				<?php endif ?>
+			</small>
+		<?php endif ?>
+	</h4>
 	<progress value="<?= $progress['done'] ?>" max="<?= $progress['total'] ?>"></progress>
 	<p>
 		<?php foreach ($progress['counts'] as $result => $count): ?>

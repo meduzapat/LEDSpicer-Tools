@@ -19,7 +19,7 @@ final class ProfilerCommandTest extends TestCase {
 		$this->assertSame(['--force', '--jobs', '2', '--', '-nodrc'], $command->arguments);
 		$this->assertSame([ProfilerCommand::SETS => "ok\ndeaf\ncrash\n"], $command->files());
 		$script = $command->script('/w');
-		$this->assertStringContainsString("echo '== mame_0264'\ncd '/m/0264'\nPATH='/m/0264':\"\$PATH\" ", $script);
+		$this->assertStringContainsString("echo '== mame_0264' \"\$(date +%s)\"\ncd '/m/0264'\nPATH='/m/0264':\"\$PATH\" ", $script);
 		$this->assertStringContainsString("cd '/m/it'\\''s'", $script);
 		$this->assertStringContainsString(" --data '/w' --sets @\"\$run/sets.txt\" '--force' '--jobs' '2' '--' '-nodrc'\n", $script);
 	}

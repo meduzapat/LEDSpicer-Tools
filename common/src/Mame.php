@@ -23,7 +23,8 @@ final class Mame {
 	public readonly string $rompath;
 
 	/// catver.ini in the first categorypath directory holding one, else where the first expects it;
-	/// relative paths are MAME's: from the working directory.
+	/// relative paths are MAME's: from the working directory. categorypath is a UI option: MAME reads it
+	/// from the first ui.ini on its inipath, and -showconfig never shows it.
 	public readonly string $catver;
 
 	public function __construct(public readonly string $binary) {
@@ -32,7 +33,9 @@ final class Mame {
 		$this->folder  = 'mame_' . str_replace('.', '', $this->version);
 		$config        = self::capture([$binary, '-showconfig']);
 		$this->rompath = self::setting($config, 'rompath');
-		$catvers       = array_map(fn(string $directory): string => "$directory/catver.ini", explode(';', self::setting($config, 'categorypath')));
+		$ui            = current(array_filter(self::files($config, 'inipath', 'ui.ini'), 'is_file'));
+		// Without a ui.ini MAME uses its default.
+		$catvers       = self::files($ui ? file_get_contents($ui) : "categorypath folders\n", 'categorypath', 'catver.ini');
 		$this->catver  = current(array_filter($catvers, 'is_file')) ?: $catvers[0];
 	}
 
@@ -54,12 +57,21 @@ final class Mame {
 	 * A -showconfig value, environment variables expanded.
 	 */
 	private static function setting(string $config, string $key): string {
-		preg_match("/^$key\\s+(.*)$/m", $config, $match);
+		preg_match("/^{$key}[ \\t]+(.*)$/m", $config, $match);
 		return preg_replace_callback(
 			'/\$(?:\{(\w+)\}|(\w+))/',
 			fn(array $m): string => (string) getenv($m[1] !== '' ? $m[1] : $m[2]),
 			trim($match[1])
 		);
+	}
+
+	/**
+	 * The file in each directory of a path setting, in order.
+	 *
+	 * @return string[]
+	 */
+	private static function files(string $config, string $key, string $name): array {
+		return array_map(fn(string $directory): string => "$directory/$name", explode(';', self::setting($config, $key)));
 	}
 
 	private static function capture(array $command): string {
