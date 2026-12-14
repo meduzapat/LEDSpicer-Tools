@@ -189,7 +189,7 @@ final class Pages {
 			'status'  => $status,
 			'search'  => $search,
 			'total'   => count($rows),
-			'rows'    => array_slice($rows, 0, self::MAX_ROWS),
+			'rows'    => array_slice($rows, 0, self::MAX_ROWS, true),
 		]);
 	}
 
