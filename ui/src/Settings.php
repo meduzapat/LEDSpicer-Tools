@@ -11,6 +11,7 @@ final class Settings {
 
 	public string
 		$host     = '127.0.0.1',
+		$jobs     = '',
 		$gameData;
 
 	public int
@@ -34,6 +35,7 @@ final class Settings {
 		$this->host     = $ini['host'];
 		$this->port     = (int) $ini['port'];
 		$this->keepRuns = (int) $ini['keep_runs'];
+		$this->jobs     = $ini['jobs'] ?? '';
 		$this->gameData = $ini['gamedata'] ?? $this->gameData;
 		$this->versions = $ini['versions'] ?? [];
 		$this->dats     = $ini['dats'] ?? [];
@@ -47,7 +49,7 @@ final class Settings {
 	}
 
 	public function save(): void {
-		$content = "host = \"$this->host\"\nport = $this->port\nkeep_runs = $this->keepRuns\n"
+		$content = "host = \"$this->host\"\nport = $this->port\nkeep_runs = $this->keepRuns\njobs = \"$this->jobs\"\n"
 			. "gamedata = \"$this->gameData\"\n";
 		foreach (['versions' => $this->versions, 'dats' => $this->dats] as $section => $paths) {
 			$content .= "\n[$section]\n";

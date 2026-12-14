@@ -57,6 +57,10 @@ final class LauncherTest extends TestCase {
 		$this->assertSame(['ok' => 'success:'], $this->discover('--sets', 'ok,poker'));
 	}
 
+	public function testSetsThisVersionLacksAreSkipped(): void {
+		$this->assertSame(['ok' => 'success:'], $this->discover('--sets', 'ok,paraca'));
+	}
+
 	public function testDatLeavesOutNowSkippedSets(): void {
 		$this->discover('--sets', 'ok');
 		$rows = Results::read($this->path());

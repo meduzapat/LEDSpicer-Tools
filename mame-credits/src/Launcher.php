@@ -130,17 +130,20 @@ final class Launcher {
 	}
 
 	/**
-	 * Requested machines, unknown names are an error.
+	 * Requested machines; names this MAME version lacks are skipped (one list runs on every version), none known is
+	 * an error.
 	 *
 	 * @param array<string, Machine> $machines
 	 * @return Machine[]
 	 */
 	private function select(array $machines): array {
 		if ($this->options->sets) {
-			$unknown = array_diff($this->options->sets, array_keys($machines));
-			if ($unknown)
-				throw new \InvalidArgumentException('Unknown sets: ' . implode(', ', $unknown));
+			$unknown  = array_diff($this->options->sets, array_keys($machines));
 			$machines = array_intersect_key($machines, array_flip($this->options->sets));
+			if (!$machines)
+				throw new \InvalidArgumentException('Unknown sets: ' . implode(', ', $unknown));
+			if ($unknown)
+				printf("Not in MAME %s, skipped: %s\n", $this->mame->version, implode(', ', $unknown));
 		}
 		if ($this->options->present) {
 			$present  = $this->presentSets();

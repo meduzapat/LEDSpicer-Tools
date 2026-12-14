@@ -19,11 +19,13 @@ Installation and first steps: see the [main README](../README.md#installation).
 ui/serve.php --work ~/ledspicer-work
 ```
 
+Times show in the system time zone (`TZ` if set, else `/etc/localtime`).
+
 Then open http://127.0.0.1:16164/. The working directory (created when missing) holds everything the UI and the tools write:
 
 | Path | Content |
 |---|---|
-| `settings.ini` | Listen address and port, runs kept, MAME versions. Address and port apply on the next start. |
+| `settings.ini` | Listen address and port, runs kept, profiler jobs (empty = CPU count), MAME versions. Address and port apply on the next start. |
 | `results/`, `cache/`, `seeds/` | The profiler's `--data` directory, shared by every MAME version. |
 | `runs/current/` | The run in progress: `run.sh`, `pid`, `log`, `exit` once it ended, `stopped` after Stop. |
 | `runs/<start>/` | Ended runs, the newest kept (settings: runs kept). A run's Pack button downloads it as .tar.xz with its results and logs. |

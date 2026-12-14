@@ -44,6 +44,7 @@ final class Pages {
 			$this->settings->host     = $_POST['host'];
 			$this->settings->port     = (int) $_POST['port'];
 			$this->settings->keepRuns = (int) $_POST['keep_runs'];
+			$this->settings->jobs     = $_POST['jobs'];
 			$this->settings->save();
 			View::redirect('/settings');
 			return;
@@ -81,6 +82,7 @@ final class Pages {
 			'current'  => $this->runs->current(),
 			'lists'    => $this->lists->all(),
 			'list'     => $_GET['list'] ?? '',
+			'jobs'     => $this->settings->jobs,
 		]);
 	}
 
@@ -356,7 +358,7 @@ final class Pages {
 				'test'       => $seeder->test($set, $this->settings->versions[$version]),
 				'delete'     => $seeder->delete($set),
 				'profile'    => $this->profile(
-					new ProfilerCommand(['sets' => $set, 'force' => '1', 'extra' => ''] + array_fill_keys(ProfilerCommand::VALUES, ''), $this->settings->versions)
+					new ProfilerCommand(['sets' => $set, 'force' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + array_fill_keys(ProfilerCommand::VALUES, ''), $this->settings->versions)
 				),
 			};
 			View::redirect(match ($_POST['action']) {

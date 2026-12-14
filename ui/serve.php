@@ -45,6 +45,8 @@ $settings->save();
 // The router reads the working directory from the environment; workers keep a slow page from stalling the others.
 putenv("LEDSPICER_TOOLS_WORK=$work");
 putenv('PHP_CLI_SERVER_WORKERS=4');
+// PHP ignores the system zone and falls back to UTC.
+$zone = getenv('TZ') ?: preg_replace('#^.*/zoneinfo/#', '', readlink('/etc/localtime'));
 echo "LEDSpicer Tools: http://$settings->host:$settings->port/ (working directory $work)\n";
 // -q: no line per request; errors still get one, from the router.
-pcntl_exec(PHP_BINARY, ['-q', '-S', "$settings->host:$settings->port", '-t', __DIR__ . '/public', __DIR__ . '/router.php']);
+pcntl_exec(PHP_BINARY, ['-q', '-d', "date.timezone=$zone", '-S', "$settings->host:$settings->port", '-t', __DIR__ . '/public', __DIR__ . '/router.php']);

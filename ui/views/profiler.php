@@ -30,7 +30,7 @@
 			<label><input type="checkbox" name="dat"> Write credits.dat only, run nothing</label>
 		</fieldset>
 		<div class="grid">
-			<label>Jobs <input name="jobs" type="number" min="1" placeholder="CPU count"></label>
+			<label>Jobs <input name="jobs" type="number" min="1" value="<?= $jobs ?>" placeholder="CPU count"></label>
 			<label>Timeout, s <input name="timeout" type="number" min="1" placeholder="600"></label>
 			<label>Emulated seconds <input name="seconds" type="number" min="1" placeholder="300"></label>
 			<label>Lowest driver status
