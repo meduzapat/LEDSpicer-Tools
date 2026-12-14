@@ -64,6 +64,8 @@ try {
 	};
 }
 catch (\Throwable $error) {
+	// -q mutes error_log() too: the terminal gets the line directly.
+	file_put_contents('php://stderr', date('[D M j H:i:s Y] ') . "[500] {$_SERVER['REQUEST_METHOD']} $path: {$error->getMessage()}\n");
 	http_response_code(500);
 	View::render('error', 'Error', ['error' => $error]);
 }

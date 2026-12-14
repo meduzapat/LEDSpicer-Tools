@@ -46,4 +46,5 @@ $settings->save();
 putenv("LEDSPICER_TOOLS_WORK=$work");
 putenv('PHP_CLI_SERVER_WORKERS=4');
 echo "LEDSpicer Tools: http://$settings->host:$settings->port/ (working directory $work)\n";
-pcntl_exec(PHP_BINARY, ['-S', "$settings->host:$settings->port", '-t', __DIR__ . '/public', __DIR__ . '/router.php']);
+// -q: no line per request; errors still get one, from the router.
+pcntl_exec(PHP_BINARY, ['-q', '-S', "$settings->host:$settings->port", '-t', __DIR__ . '/public', __DIR__ . '/router.php']);
