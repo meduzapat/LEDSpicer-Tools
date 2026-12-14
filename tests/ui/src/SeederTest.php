@@ -11,7 +11,7 @@ final class SeederTest extends TestCase {
 
 	use TempDirectory;
 
-	/// A MAME that writes the set's NVRAM and CFG where it is told, then quits.
+	/// A MAME that writes the set's NVRAM and CFG where it is told, then quits after a moment.
 	private const MAME = <<<'SH'
 		#!/bin/sh
 		while [ $# -gt 0 ]; do
@@ -27,15 +27,19 @@ final class SeederTest extends TestCase {
 		printf 'setup' > "$nvram/$set/eeprom"
 		printf '<mameconfig/>' > "$cfg/$set.cfg"
 		echo "ran from $PWD"
+		sleep 0.5
 
 		SH;
 
 	public function testSessionGoodAndSeedList(): void {
 		$seeder = $this->seeder();
 		$this->assertNull($seeder->session('game'));
-		$seeder->open('game', "$this->temp/mame");
+		$seeder->open('game', 'mame_0999', "$this->temp/mame");
 		$session = $this->closed($seeder, 'game');
-		$this->assertSame([['eeprom' => 5], true, "ran from $this->temp/mame\n"], [$session['nvram'], $session['cfg'], $session['log']]);
+		$this->assertSame(
+			['mame_0999', ['eeprom' => 5], true, "ran from $this->temp/mame\n"],
+			[$session['version'], $session['nvram'], $session['cfg'], $session['log']]
+		);
 		$seeder->good('game', 'mame_0999', false);
 		$this->assertSame('setup', file_get_contents("$this->temp/seeds/nvram/game/eeprom"));
 		$this->assertFileDoesNotExist("$this->temp/seeds/cfg/game.cfg");
@@ -49,10 +53,29 @@ final class SeederTest extends TestCase {
 
 	public function testGoodKeepsTheCfgWhenAsked(): void {
 		$seeder = $this->seeder();
-		$seeder->open('game', "$this->temp/mame");
+		$seeder->open('game', 'mame_0999', "$this->temp/mame");
 		$this->closed($seeder, 'game');
 		$seeder->good('game', 'mame_0999', true);
 		$this->assertSame('<mameconfig/>', file_get_contents("$this->temp/seeds/cfg/game.cfg"));
+	}
+
+	public function testOneSessionAtATime(): void {
+		$seeder = $this->seeder();
+		$seeder->open('game', 'mame_0999', "$this->temp/mame");
+		$this->assertSame('game', $seeder->active());
+		foreach ([fn() => $seeder->open('game', 'mame_0999', "$this->temp/mame"), fn() => $seeder->open('other', 'mame_0999', "$this->temp/mame")] as $refused) {
+			try {
+				$refused();
+				$this->fail('A second open while MAME runs');
+			}
+			catch (\LogicException) {
+			}
+		}
+		$this->closed($seeder, 'game');
+		$seeder->open('game', 'mame_0999', "$this->temp/mame");
+		$this->closed($seeder, 'game');
+		$this->expectException(\LogicException::class);
+		$seeder->open('other', 'mame_0999', "$this->temp/mame");
 	}
 
 	public function testIgnoreWritesTheUserConfigAndSkipRecordsNothing(): void {

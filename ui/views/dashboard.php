@@ -7,6 +7,9 @@
 <?php else: ?>
 	<p>Nothing is running.</p>
 <?php endif ?>
+<?php if ($seeding !== null): ?>
+	<p>Seeding <a href="/seeds"><?= View::e($seeding) ?></a>: it waits for MAME to quit, then for an outcome.</p>
+<?php endif ?>
 <?php if ($archived): ?>
 	<article>
 		<header>Ended since the last visit, <?= $archived->state()->value ?><?= $archived->exitCode() !== null ? ', exit ' . $archived->exitCode() : '' ?>:

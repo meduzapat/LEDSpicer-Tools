@@ -6,7 +6,7 @@
 	<p>A seed is a set's NVRAM, and its CFG when kept, saved right after its first-boot setup by hand, with no coins.
 		Every profiler run starts that set from a copy of it. MAME opens on this computer's display.</p>
 	<form method="get">
-		<div class="grid">
+		<fieldset <?= $active !== null ? 'disabled' : '' ?>><div class="grid">
 			<label>MAME version
 				<select name="version">
 					<?php foreach ($versions as $folder): ?>
@@ -23,13 +23,13 @@
 				</select>
 			</label>
 		</div>
-		<button class="secondary">Show</button>
+		<button class="secondary">Show</button></fieldset>
 	</form>
 	<p><?= count($queue) ?> sets without an outcome.</p>
 	<?php if ($set !== null): ?>
 		<?php $session = $seeder->session($set) ?>
 		<article>
-			<header><strong><?= View::e($set) ?></strong><?php if ($source === ''): ?> <a href="/set?version=<?= urlencode($version) ?>&set=<?= urlencode($set) ?>">result</a><?php endif ?></header>
+			<header><strong><?= View::e($set) ?></strong><?php if ($source === '' && in_array($set, $queue, true)): ?> <a href="/set?version=<?= urlencode($version) ?>&set=<?= urlencode($set) ?>">result</a><?php endif ?></header>
 			<?php if ($session === null): ?>
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
@@ -37,7 +37,7 @@
 					<button name="action" value="skip" class="secondary">Skip</button>
 				</form>
 			<?php elseif ($session['open']): ?>
-				<p id="reload">MAME is open. Set the game up, leave it with no coins, then quit MAME.</p>
+				<p id="reload" aria-busy="true">Waiting for MAME results. Set the game up, leave it with no coins, then quit MAME.</p>
 			<?php else: ?>
 				<p>
 					NVRAM: <?= $session['nvram'] ? implode(', ', array_map(fn(string $file, int $size): string => View::e($file) . " ($size bytes)", array_keys($session['nvram']), $session['nvram'])) : 'none written' ?>.
@@ -82,9 +82,11 @@
 					<td>
 						<form method="post" class="inline">
 							<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($name) ?>">
-							<a href="/seeds?<?= View::e(http_build_query(['version' => $version, 'source' => $source, 'set' => $name])) ?>" role="button" class="secondary">Re-seed</a>
+							<?php if ($active === null): ?>
+								<a href="/seeds?<?= View::e(http_build_query(['version' => $version, 'source' => $source, 'set' => $name])) ?>" role="button" class="secondary">Re-seed</a>
+							<?php endif ?>
 							<button name="action" value="profile" class="secondary" <?= $busy ? 'disabled' : '' ?>>Profile now</button>
-							<button name="action" value="delete" class="secondary outline">Delete</button>
+							<button name="action" value="delete" class="secondary outline" <?= $active !== null ? 'disabled' : '' ?>>Delete</button>
 						</form>
 					</td>
 				</tr>

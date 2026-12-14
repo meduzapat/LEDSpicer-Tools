@@ -44,21 +44,34 @@ final class Seeder {
 	}
 
 	/**
-	 * Opens the set in a MAME window recording into an empty scratch directory; MAME runs from its own directory.
+	 * The set seeding now: its session exists until an outcome (or Skip) ends it. One at a time.
 	 */
-	public function open(string $set, string $mame): void {
+	public function active(): ?string {
+		$sessions = glob("$this->directory/scratch/*", GLOB_ONLYDIR);
+		return $sessions ? basename($sessions[0]) : null;
+	}
+
+	/**
+	 * Opens the set in a MAME window recording into an empty scratch directory; MAME runs from its own directory.
+	 * Only the active set may open again (Rerun), once its MAME has quit.
+	 */
+	public function open(string $set, string $version, string $mame): void {
+		$active = $this->active();
+		if ($active !== null && ($active !== $set || $this->session($set)['open']))
+			throw new \LogicException("Seeding $active: give it an outcome first");
 		$scratch = $this->scratch($set);
 		exec('rm -rf ' . escapeshellarg($scratch));
 		mkdir($scratch, 0777, true);
+		file_put_contents("$scratch/version", $version);
 		Detached::start($scratch, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window'
 			. ' -nvram_directory ' . escapeshellarg("$scratch/nvram") . ' -cfg_directory ' . escapeshellarg("$scratch/cfg") . ') > log 2>&1');
 	}
 
 	/**
-	 * The set's session: null when not opened, else whether MAME is still open, the NVRAM files written with
-	 * their sizes, whether a CFG was written and MAME's output.
+	 * The set's session: null when not opened, else its MAME version, whether MAME is still open, the NVRAM files
+	 * written with their sizes, whether a CFG was written and MAME's output.
 	 *
-	 * @return ?array{open: bool, nvram: array<string, int>, cfg: bool, log: string}
+	 * @return ?array{version: string, open: bool, nvram: array<string, int>, cfg: bool, log: string}
 	 */
 	public function session(string $set): ?array {
 		$scratch = $this->scratch($set);
@@ -69,10 +82,11 @@ final class Seeder {
 			foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$scratch/nvram/$set", \FilesystemIterator::SKIP_DOTS)) as $file)
 				$nvram[substr($file->getPathname(), strlen("$scratch/nvram/$set/"))] = $file->getSize();
 		return [
-			'open'  => Detached::alive($scratch),
-			'nvram' => $nvram,
-			'cfg'   => is_file("$scratch/cfg/$set.cfg"),
-			'log'   => is_file("$scratch/log") ? file_get_contents("$scratch/log") : '',
+			'version' => file_get_contents("$scratch/version"),
+			'open'    => Detached::alive($scratch),
+			'nvram'   => $nvram,
+			'cfg'     => is_file("$scratch/cfg/$set.cfg"),
+			'log'     => is_file("$scratch/log") ? file_get_contents("$scratch/log") : '',
 		];
 	}
 
@@ -138,6 +152,8 @@ final class Seeder {
 	}
 
 	public function delete(string $set): void {
+		if ($this->active() === $set)
+			throw new \LogicException("Seeding $set: give it an outcome first");
 		exec('rm -rf ' . escapeshellarg("$this->directory/nvram/$set") . ' ' . escapeshellarg("$this->directory/cfg/$set.cfg"));
 	}
 

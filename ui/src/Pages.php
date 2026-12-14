@@ -34,6 +34,7 @@ final class Pages {
 		View::render('dashboard', 'Dashboard', [
 			'archived' => $this->runs->archive(),
 			'current'  => $this->runs->current(),
+			'seeding'  => (new Seeder($this->settings->work))->active(),
 			'counts'   => $counts,
 		]);
 	}
@@ -347,7 +348,7 @@ final class Pages {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$set = $_POST['set'];
 			match ($_POST['action']) {
-				'open'       => $seeder->open($set, $this->settings->versions[$version]),
+				'open'       => $seeder->open($set, $version, $this->settings->versions[$version]),
 				'good'       => $seeder->good($set, $version, isset($_POST['cfg'])),
 				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
 				'ignore'     => $seeder->ignore($set, $version, $_POST['cause'], $_POST['note']),
@@ -365,7 +366,10 @@ final class Pages {
 			});
 			return;
 		}
-		$queue = $seeder->queue($source === '' ? $this->needsSetup($version) : $this->lists->get($source));
+		// A session takes the page over, in its own version, until it gets an outcome.
+		$active  = $seeder->active();
+		$version = $active === null ? $version : $seeder->session($active)['version'];
+		$queue   = $seeder->queue($source === '' ? $this->needsSetup($version) : $this->lists->get($source));
 		$after = array_search($_GET['after'] ?? null, $queue, true);
 		View::render('seeds', 'Seeds', [
 			'versions' => array_keys($this->settings->versions),
@@ -373,7 +377,8 @@ final class Pages {
 			'source'   => $source,
 			'lists'    => array_keys($this->lists->all()),
 			'queue'    => $queue,
-			'set'      => $_GET['set'] ?? $queue[$after === false ? 0 : $after + 1] ?? null,
+			'set'      => $active ?? $_GET['set'] ?? $queue[$after === false ? 0 : $after + 1] ?? null,
+			'active'   => $active,
 			'seeder'   => $seeder,
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
 		]);
