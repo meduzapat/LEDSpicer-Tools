@@ -30,11 +30,17 @@ Then open http://127.0.0.1:16164/. The working directory (created when missing) 
 | `runs/current/` | The run in progress: `run.sh`, `pid`, `log`, `exit` once it ended, `stopped` after Stop. |
 | `runs/<start>/` | Ended runs, the newest kept (settings: runs kept). A run's Pack button downloads it as .tar.xz with its results and logs. |
 | `lists/<name>.txt` | Set lists, one set per line, shared by every version; usable as `discover.php --sets @file`. |
+| `tests/` | Plugin tests: `session/` while one runs (MAME's output, the plugin's lines in `events`), `<version>.tsv` with each tested set's result, failed rows and issues. |
 | `output/` | Default destination of gameData.xml and each version's published `credits-<version>.dat`. |
 
 Runs are started detached, in their own session: closing the browser or stopping the server does not stop them.
 Stop sends SIGTERM to the whole run; the profiler finishes the sets in flight and resumes on the next run.
 Only one run at a time, as the profiler requires.
+
+A plugin test runs MAME with `-plugin coinop` on a copy of the set's seed. `ui/tap.php` connects to the plugin's
+port (its `plugin.cfg`, else 16163), says `hi` and writes every line with the time until MAME quits; it reconnects
+after a reset and never closes first, since MAME dies writing to a closed connection. Stop MAME kills it (MAME can
+ignore SIGTERM); nothing is lost, the NVRAM is a throwaway copy.
 
 ## MAME versions
 

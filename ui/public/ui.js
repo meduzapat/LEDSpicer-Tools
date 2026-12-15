@@ -22,6 +22,33 @@ if (log && log.dataset.state === 'running') {
 if (document.getElementById('reload'))
 	setTimeout(() => location.reload(), 3000);
 
+// Plugin test: refreshes what the plugin reports and ticks the rows it proves; reloads once MAME quits.
+const live = document.getElementById('live');
+if (live && live.dataset.open === '1') {
+	const poll = async () => {
+		const data = await (await fetch('/plugin/live')).json();
+		if (!data.open) {
+			location.reload();
+			return;
+		}
+		live.innerHTML = data.live;
+		for (const key of data.seen) {
+			const row = document.querySelector(`tr[data-row="${key}"]`);
+			// Rows appear with the header: a reload builds them.
+			if (!row) {
+				location.reload();
+				return;
+			}
+			row.querySelector('.seen').textContent = '✓';
+			const mark = row.querySelector('select');
+			if (mark.value === '')
+				mark.value = 'pass';
+		}
+		setTimeout(poll, 1000);
+	};
+	setTimeout(poll, 1000);
+}
+
 // Profiler presets: tick their flags, untick the others; the user reviews and starts.
 for (const preset of document.querySelectorAll('[data-preset]'))
 	preset.onclick = () => {

@@ -1,0 +1,247 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LEDSpicerTools\Ui;
+
+use LEDSpicerTools\Common\Tsv;
+
+/**
+ * Plugin tests by hand at the MAME window, in <work>/tests: session/ while one runs (MAME with the coinop plugin and
+ * tap.php writing the plugin's lines to "events"), <version>.tsv with the outcome of every tested set.
+ */
+final class PluginTest {
+
+	/// Port the plugin listens on unless its settings say otherwise (coinop/init.lua).
+	public const PORT = 16163;
+
+	/// Row marks: open until seen or set by hand; the set passes with none failed or open.
+	public const MARKS = ['', 'pass', 'fail', 'n/a'];
+
+	private const RESULTS = ['set', 'result', 'failed', 'issues', 'date'];
+
+	private readonly string $directory;
+
+	private readonly string $session;
+
+	public function __construct(string $work) {
+		$this->directory = "$work/tests";
+		$this->session   = "$this->directory/session";
+		if (!is_dir($this->directory))
+			mkdir($this->directory);
+	}
+
+	/**
+	 * The set's credits.dat entry as key => value: every set and family line before it, its lines after; null when
+	 * the dat has no entry for the set.
+	 *
+	 * @return ?array<string, string>
+	 */
+	public static function entry(string $dat, string $set): ?array {
+		foreach (preg_split('/\n\n+/', preg_replace('/^;.*\n/m', '', file_get_contents($dat))) as $block) {
+			preg_match_all('/^([^=\s]+):$/m', $block, $names);
+			if (in_array($set, $names[1], true)) {
+				preg_match_all('/^(\w+)=(.*)$/m', $block, $lines);
+				return array_combine($lines[1], $lines[2]);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The plugin's port from its settings, <homepath>/coinop/plugin.cfg.
+	 */
+	public static function port(string $homepath): int {
+		$settings = "$homepath/coinop/plugin.cfg";
+		return is_file($settings) ? (int) json_decode(file_get_contents($settings), true, flags: JSON_THROW_ON_ERROR)['port'] : self::PORT;
+	}
+
+	/**
+	 * @return ?array{set: string, version: string, profile: string, open: bool} the session, null when none.
+	 */
+	public function active(): ?array {
+		if (!is_file("$this->session/pid"))
+			return null;
+		[$set, $version, $profile] = explode("\n", file_get_contents("$this->session/test"));
+		return ['set' => $set, 'version' => $version, 'profile' => $profile, 'open' => Detached::alive($this->session)];
+	}
+
+	/**
+	 * Opens the set in a MAME window with the coinop plugin, playing a fresh copy of the set's seed; tap.php connects
+	 * to the plugin, reconnecting after a reset, until MAME quits. The session keeps its events across launches.
+	 */
+	public function launch(string $set, string $version, string $profile, string $mame, int $port, string $seeds): void {
+		$active = $this->active();
+		if ($active !== null && ($active['set'] !== $set || $active['open']))
+			throw new \LogicException("Testing $active[set]: save or skip it first");
+		if (!preg_match('/^\w+$/', $set))
+			throw new \InvalidArgumentException("Not a set name: $set");
+		exec('rm -rf ' . escapeshellarg("$this->session/nvram") . ' ' . escapeshellarg("$this->session/cfg"));
+		mkdir("$this->session/nvram", 0777, true);
+		mkdir("$this->session/cfg");
+		if (is_dir("$seeds/nvram/$set"))
+			exec('cp -a ' . escapeshellarg("$seeds/nvram/$set") . ' ' . escapeshellarg("$this->session/nvram/"));
+		if (is_file("$seeds/cfg/$set.cfg"))
+			copy("$seeds/cfg/$set.cfg", "$this->session/cfg/$set.cfg");
+		file_put_contents("$this->session/test", "$set\n$version\n$profile");
+		Detached::start($this->session, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window -plugin coinop'
+			. ' -nvram_directory ' . escapeshellarg("$this->session/nvram") . ' -cfg_directory ' . escapeshellarg("$this->session/cfg") . ') > log 2>&1 &'
+			. ' ' . escapeshellarg(PHP_BINARY) . ' -d date.timezone=' . escapeshellarg(date_default_timezone_get()) . ' ' . escapeshellarg(dirname(__DIR__) . '/tap.php') . " $port \$! >> events; wait");
+	}
+
+	/**
+	 * What the plugin said: its last header, last credits, coins by slot and starts by player; the checklist rows
+	 * the header and profile call for, each with whether its fact was seen; MAME's output and the event lines.
+	 *
+	 * @return array{header: ?string, players: array<string, array{?string, int, int}>,
+	 *     rows: array<string, array{string, string, bool}>, events: string, log: string}
+	 */
+	public function state(): array {
+		$active  = $this->active();
+		$events  = is_file("$this->session/events") ? file_get_contents("$this->session/events") : '';
+		$header  = $credits = $boot = null;
+		$coins   = $started = [];
+		// Lines are "HH:MM:SS <what the plugin said>".
+		foreach (explode("\n", $events) as $line) {
+			$fact = explode(' ', substr($line, 9));
+			if ($fact[0] === 'rom')
+				$header = substr($line, 9);
+			elseif ($fact[0] === 'credits') {
+				$credits = $fact[1];
+				$boot  ??= $credits;
+			}
+			elseif ($fact[0] === 'coin')
+				$coins[(int) $fact[1]] = ($coins[(int) $fact[1]] ?? 0) + 1;
+			elseif ($fact[0] === 'started')
+				$started[(int) $fact[1]] = ($started[(int) $fact[1]] ?? 0) + 1;
+		}
+		return [
+			'header'  => $header,
+			'players' => $header === null ? [] : self::players(self::entries($header), $credits, $coins, $started),
+			'rows'    => $header === null ? [] : self::rows(self::entries($header), $active['profile'], $boot, $coins, $started),
+			'events'  => $events,
+			'log'     => is_file("$this->session/log") ? file_get_contents("$this->session/log") : '',
+		];
+	}
+
+	/**
+"	 * The header's key=value entries.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function entries(string $header): array {
+		preg_match_all('/ (\w+)=(\S+)/', $header, $entries);
+		return array_combine($entries[1], $entries[2]);
+	}
+
+	/**
+	 * Credits, coins and starts by player ("shared" for player 0): coins by their slot's player in coin=, credits
+	 * on the shared row unless counted per player.
+	 *
+	 * @param array<string, string> $entries
+	 * @param array<int, int> $coins
+	 * @param array<int, int> $started
+	 * @return array<string, array{?string, int, int}>
+	 */
+	private static function players(array $entries, ?string $credits, array $coins, array $started): array {
+		$counts  = $credits === null ? [] : explode(',', $credits);
+		$players = [];
+		foreach (explode(',', $entries['coin']) as $slot => $input) {
+			$player             = (int) explode(':', $input)[1];
+			$players[$player] ??= [null, 0, 0];
+			$players[$player][1] += $coins[$slot + 1] ?? 0;
+		}
+		foreach ($started as $player => $count)
+			$players[$player] = [null, $players[$player][1] ?? 0, $count];
+		foreach ($counts as $index => $count)
+			$players[count($counts) === 1 ? 0 : $index + 1][0] = $count;
+		ksort($players);
+		$named = [];
+		foreach ($players as $player => $row)
+			$named[$player === 0 ? 'shared' : "P$player"] = $row + [null, 0, 0];
+		return $named;
+	}
+
+	/**
+	 * Checklist by key: label, what to look for, seen.
+	 *
+	 * @param array<string, string> $entries
+	 * @param array<int, int> $coins
+	 * @param array<int, int> $started
+	 * @return array<string, array{string, string, bool}>
+	 */
+	public static function rows(array $entries, string $profile, ?string $boot, array $coins, array $started): array {
+		$rows    = ['header' => ['Header matches the game', 'players, coin slots, price', false]];
+		if ($profile !== 'extend')
+			$rows['boot'] = ['Boot shows credits 0', 'no garbage before the game settles', $boot !== null && !array_filter(explode(',', $boot))];
+		foreach (explode(',', $entries['coin']) as $slot => $input) {
+			$slot++;
+			$rows["coin$slot"] = ["Coin slot $slot", "coin $slot, credits up by the coinage (" . strtok($input, ':') . ')', isset($coins[$slot])];
+		}
+		$players = $entries['begin'] === 'coin' ? [1] : array_unique(array_map(fn(string $begin): int => (int) explode(':', $begin)[1], explode(',', $entries['begin'])));
+		foreach ($players as $player)
+			$rows["start$player"] = match ($profile) {
+				'coin'   => ["Coin starts P$player", "started $player with no start press", isset($started[$player])],
+				'extend' => ["P$player joins after a coin", "started $player on the start press", isset($started[$player])],
+				default  => ["Start P$player", "started $player, credits down by the price", isset($started[$player])],
+			};
+		$rows += match ($profile) {
+			'press_timer' => ['timer' => ['Timer starts the game', 'started with no start press', false]],
+			'pool'        => ['pool' => ['Coin during play', 'started again for the playing player', (bool) array_filter($started, fn(int $count): bool => $count > 1)]],
+			default       => [],
+		};
+		return $rows;
+	}
+
+	/**
+	 * Records the session's outcome in <version>.tsv and ends it: pass with every row passed or n/a, fail with any failed.
+	 *
+	 * @param array<string, string> $marks mark by row key, over the seen rows' pass.
+	 */
+	public function save(array $marks, string $issues): void {
+		$active = $this->active();
+		$this->idle($active);
+		$marks += array_map(fn(array $row): string => $row[2] ? 'pass' : '', $this->state()['rows']);
+		$failed = array_keys($marks, 'fail', true);
+		if (!$failed && in_array('', $marks, true))
+			throw new \LogicException('Mark every open row first: ' . implode(', ', array_keys($marks, '', true)));
+		$path = "$this->directory/$active[version].tsv";
+		$row  = [$active['set'], $failed ? 'fail' : 'pass', implode(',', $failed), preg_replace('/\s+/', ' ', trim($issues)), date('Y-m-d H:i')];
+		if (is_file($path))
+			file_put_contents($path, Tsv::line($row), FILE_APPEND);
+		else
+			Tsv::write($path, self::RESULTS, [$row]);
+		$this->discard();
+	}
+
+	public function discard(): void {
+		$this->idle($this->active());
+		exec('rm -rf ' . escapeshellarg($this->session));
+		// PHP's stat cache still holds the files rm took.
+		clearstatcache();
+	}
+
+	/**
+	 * Kills MAME, which can ignore SIGTERM; nothing is lost, its NVRAM is a throwaway copy. tap.php sees the
+	 * connection close and ends with it.
+	 */
+	public function stop(): void {
+		exec('pkill -KILL -x mame -s ' . (int) file_get_contents("$this->session/pid"));
+	}
+
+	/**
+	 * @return list<array<string, string>> the version's tested sets, newest first.
+	 */
+	public function results(string $version): array {
+		$path = "$this->directory/$version.tsv";
+		return is_file($path) ? array_reverse(array_map(fn(array $row): array => array_combine(self::RESULTS, $row), Tsv::read($path, self::RESULTS))) : [];
+	}
+
+	/**
+	 * Fails while MAME runs: the session's files are in use.
+	 */
+	private function idle(?array $active): void {
+		if ($active['open'])
+			throw new \LogicException("MAME is still running $active[set]: quit it first");
+	}
+}

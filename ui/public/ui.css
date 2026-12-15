@@ -11,5 +11,7 @@ td.changed { background: var(--pico-mark-background-color); }
 header nav { font-size: 0.9rem; }
 header nav a, header nav strong, button { white-space: nowrap; }
 h1 .help { font-size: 1rem; vertical-align: super; text-decoration: none; }
+.problem { color: var(--pico-del-color); }
+.warning { color: var(--pico-mark-color); background: var(--pico-mark-background-color); }
 /* Tooltips on form labels: no dotted underline (outweighs Pico's :not(...,[role=button])). */
 label[data-tooltip]:not([role=button]) { border-bottom: none; }

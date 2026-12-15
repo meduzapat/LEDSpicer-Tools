@@ -50,12 +50,26 @@ final class MameDirectory {
 				$exists ? count(scandir($full)) - 2 . ' entries' . (is_link($full) ? ', link to ' . readlink($full) : '') : 'missing'
 			];
 		}
-		$plugin   = $this->resolve(explode(';', $this->config['pluginspath'])[0]) . '/coinop';
+		$plugin   = $this->plugin();
 		$checks[] = ['coinop plugin', is_dir($plugin), self::describe($plugin)];
 		$checks[] = ['credits.dat', is_file("$plugin/credits.dat"), self::describe("$plugin/credits.dat")];
 		$catver   = $this->resolve($this->mame->catver);
 		$checks[] = ['catver.ini', is_file($catver), is_link($catver) || is_file($catver) ? self::describe($catver) : "missing: copy it to $catver"];
 		return $checks;
+	}
+
+	/**
+	 * The coinop plugin's folder: in the first plugins path, where MAME looks first.
+	 */
+	public function plugin(): string {
+		return $this->resolve(explode(';', $this->config['pluginspath'])[0]) . '/coinop';
+	}
+
+	/**
+	 * Where plugins keep their settings: the first home path.
+	 */
+	public function homepath(): string {
+		return $this->resolve(explode(';', $this->config['homepath'])[0]);
 	}
 
 	/**

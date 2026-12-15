@@ -99,7 +99,8 @@ final class Seeder {
 		return [
 			'version' => file_get_contents("$scratch/version"),
 			'open'    => Detached::alive($scratch),
-			'testing' => is_file("$scratch/test/pid") && Detached::alive("$scratch/test"),
+			// The copy's own rm -rf takes its pid file before the directory: testing until the directory is gone.
+			'testing' => is_dir("$scratch/test") && (!is_file("$scratch/test/pid") || Detached::alive("$scratch/test")),
 			'nvram'   => $nvram,
 			'cfg'     => is_file("$scratch/cfg/$set.cfg"),
 			'log'     => is_file("$scratch/log") ? file_get_contents("$scratch/log") : '',

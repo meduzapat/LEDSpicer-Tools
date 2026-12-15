@@ -29,6 +29,7 @@ final class View {
 		'list'      => 'Set-lists',
 		'gamedata'  => 'gameData',
 		'seeds'     => 'Seeding',
+		'plugin'    => 'Plugin-test',
 		'publish'   => 'Publish',
 	];
 

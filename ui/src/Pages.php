@@ -388,6 +388,88 @@ final class Pages {
 	}
 
 	/**
+	 * Plugin test: a set in a MAME window with the coinop plugin, checked against what the plugin reports.
+	 * A session takes the page over until it is saved or skipped.
+	 */
+	public function pluginTest(): void {
+		$test = new PluginTest($this->settings->work);
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			match ($_POST['action']) {
+				'launch' => $this->launch($test, $_POST['set'], $_POST['version']),
+				'stop'   => $test->stop(),
+				'save'   => $test->save(array_filter($_POST['marks'] ?? [], fn(string $mark): bool => $mark !== ''), $_POST['issues']),
+				'skip'   => $test->discard(),
+			};
+			View::redirect('/plugin?' . http_build_query(['version' => $_POST['version']]));
+			return;
+		}
+		$active  = $test->active();
+		$version = $active['version'] ?? $_GET['version'] ?? array_key_first($this->settings->versions);
+		$set     = $active['set'] ?? $_GET['set'] ?? '';
+		View::render('plugin', 'Plugin test', [
+			'versions' => array_keys($this->settings->versions),
+			'version'  => $version,
+			'set'      => $set,
+			'active'   => $active,
+			'test'     => $test,
+			'problems' => $active === null && $set !== '' ? $this->pluginProblems($version, $set) : [],
+		]);
+	}
+
+	/**
+	 * The running session's live part, and the checklist rows seen so far.
+	 */
+	public function pluginLive(): void {
+		$test  = new PluginTest($this->settings->work);
+		$state = $test->state();
+		ob_start();
+		require dirname(__DIR__) . '/views/plugin-live.php';
+		header('Content-Type: application/json');
+		echo json_encode([
+			'live' => ob_get_clean(),
+			'seen' => array_keys(array_filter($state['rows'], fn(array $row): bool => $row[2])),
+			'open' => $test->active()['open'],
+		]);
+	}
+
+	/**
+	 * What keeps the set from a plugin test, each with where to fix it; credits.dat behind the results is a warning.
+	 *
+	 * @return list<array{string, ?string, bool}> message, link, blocking.
+	 */
+	private function pluginProblems(string $version, string $set): array {
+		$mame = new MameDirectory($this->settings->versions[$version]);
+		$dat  = $mame->plugin() . '/credits.dat';
+		if (!is_dir($mame->plugin()))
+			return [["No coinop plugin in {$mame->plugin()}", '/versions', true]];
+		if (!is_file($dat))
+			return [["No credits.dat in the plugin folder", '/publish', true]];
+		$problems = [];
+		$written  = "{$this->settings->work}/results/$version/credits.dat";
+		if (is_file($written) && md5_file($written) !== md5_file($dat))
+			$problems[] = ["The plugin's credits.dat differs from the last one written from the results", '/publish', false];
+		if (PluginTest::entry($dat, $set) === null) {
+			$profiled   = in_array($version, ResultsTable::folders($this->settings->work), true) && isset(ResultsTable::open($this->settings->work, $version)->rows[$set]);
+			$problems[] = $profiled
+				? ["$set is not in the plugin's credits.dat: it has no verified success", '/set?' . http_build_query(['version' => $version, 'set' => $set]), true]
+				: ["$set is not in the plugin's credits.dat: it has no result yet", '/profiler', true];
+		}
+		return $problems;
+	}
+
+	private function launch(PluginTest $test, string $set, string $version): void {
+		$mame = new MameDirectory($this->settings->versions[$version]);
+		$test->launch(
+			$set,
+			$version,
+			PluginTest::entry($mame->plugin() . '/credits.dat', $set)['profile'],
+			$mame->path,
+			PluginTest::port($mame->homepath()),
+			"{$this->settings->work}/seeds"
+		);
+	}
+
+	/**
 	 * The version's sets whose result is found:needs_setup; none before its first results.
 	 *
 	 * @return string[]
