@@ -39,7 +39,6 @@
 			<label data-tooltip="Otherwise sets with a result are skipped; the new result replaces the old"><input type="checkbox" name="force"> Run sets that already have a result</label>
 			<label data-tooltip="Timeouts and crashes run again; other results are kept"><input type="checkbox" name="retry-errors"> Run sets whose result is an error</label>
 			<label data-tooltip="Re-runs new successes checking only their own result; credits.dat takes verified ones only"><input type="checkbox" name="verify"> Verify successes not verified yet</label>
-			<label data-tooltip="Publish does this too, and copies the file for the plugin"><input type="checkbox" name="dat"> Write credits.dat only, run nothing</label>
 		</fieldset>
 		<div class="grid">
 			<label data-tooltip="MAME processes at once; lower it if big sets run out of memory">Jobs <input name="jobs" type="number" min="1" value="<?= $jobs ?>" placeholder="CPU count"></label>

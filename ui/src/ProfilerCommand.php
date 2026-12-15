@@ -15,7 +15,7 @@ final class ProfilerCommand {
 	public const SETS = 'sets.txt';
 
 	/// Form checkboxes, each the discover.php flag of the same name.
-	public const FLAGS = ['present', 'force', 'retry-errors', 'verify', 'dat'];
+	public const FLAGS = ['present', 'force', 'retry-errors', 'verify'];
 
 	/// Form numbers and words, each the discover.php option of the same name; empty = the tool's default.
 	public const VALUES = ['jobs', 'timeout', 'seconds', 'status'];
