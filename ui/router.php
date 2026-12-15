@@ -35,6 +35,17 @@ if (
 	return true;
 }
 
+// Browsers ask for the login once and send it with every request after.
+if (
+	$settings->login($_SERVER['REMOTE_ADDR'])
+	&& !(($_SERVER['PHP_AUTH_USER'] ?? '') === $settings->user && password_verify($_SERVER['PHP_AUTH_PW'] ?? '', $settings->password))
+) {
+	http_response_code(401);
+	header('WWW-Authenticate: Basic realm="LEDSpicer Tools"');
+	echo "Login required\n";
+	return true;
+}
+
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if (is_file(__DIR__ . "/public$path"))
 	return false;

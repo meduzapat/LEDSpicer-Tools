@@ -12,6 +12,9 @@ final class Settings {
 	public string
 		$host     = '127.0.0.1',
 		$jobs     = '',
+		$user     = '',
+		// password_hash() of the password, never the password itself.
+		$password = '',
 		$gameData;
 
 	public int
@@ -36,9 +39,25 @@ final class Settings {
 		$this->port     = (int) $ini['port'];
 		$this->keepRuns = (int) $ini['keep_runs'];
 		$this->jobs     = $ini['jobs'] ?? '';
+		$this->user     = $ini['user'] ?? '';
+		$this->password = $ini['password'] ?? '';
 		$this->gameData = $ini['gamedata'] ?? $this->gameData;
 		$this->versions = $ini['versions'] ?? [];
 		$this->dats     = $ini['dats'] ?? [];
+	}
+
+	/**
+	 * Loopback hosts serve only this computer, whose own programs need no login.
+	 */
+	public static function loopback(string $host): bool {
+		return $host === 'localhost' || $host === '::1' || str_starts_with($host, '127.');
+	}
+
+	/**
+	 * Whether a request from this client address must log in: from another computer, with user and password set.
+	 */
+	public function login(string $client): bool {
+		return !self::loopback($client) && $this->user !== '' && $this->password !== '';
 	}
 
 	/**
@@ -50,7 +69,7 @@ final class Settings {
 
 	public function save(): void {
 		$content = "host = \"$this->host\"\nport = $this->port\nkeep_runs = $this->keepRuns\njobs = \"$this->jobs\"\n"
-			. "gamedata = \"$this->gameData\"\n";
+			. "user = \"$this->user\"\npassword = \"$this->password\"\ngamedata = \"$this->gameData\"\n";
 		foreach (['versions' => $this->versions, 'dats' => $this->dats] as $section => $paths) {
 			$content .= "\n[$section]\n";
 			foreach ($paths as $folder => $path)

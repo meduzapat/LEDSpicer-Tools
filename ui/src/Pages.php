@@ -45,6 +45,14 @@ final class Pages {
 			$this->settings->port     = (int) $_POST['port'];
 			$this->settings->keepRuns = (int) $_POST['keep_runs'];
 			$this->settings->jobs     = $_POST['jobs'];
+			// Login fields are disabled, so not sent, on a loopback address; an empty password keeps the saved one.
+			if (isset($_POST['user'])) {
+				$this->settings->user = $_POST['user'];
+				if ($_POST['user'] === '')
+					$this->settings->password = '';
+				elseif ($_POST['password'] !== '')
+					$this->settings->password = password_hash($_POST['password'], PASSWORD_DEFAULT);
+			}
 			$this->settings->save();
 			View::redirect('/settings');
 			return;

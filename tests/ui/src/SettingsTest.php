@@ -32,4 +32,15 @@ final class SettingsTest extends TestCase {
 		);
 		$this->assertSame(['/p/coinop/credits.dat', "$this->temp/output/credits-0289.dat"], [$read->dat('mame_0264'), $read->dat('mame_0289')]);
 	}
+
+	public function testLoginOnlyFromOtherComputersWithBothSet(): void {
+		$settings           = new Settings($this->temp);
+		$settings->user     = 'pat';
+		$this->assertFalse($settings->login('192.168.1.5'));
+		$settings->password = password_hash('secret', PASSWORD_DEFAULT);
+		$settings->save();
+		$read = new Settings($this->temp);
+		$this->assertTrue(password_verify('secret', $read->password));
+		$this->assertSame([true, false, false, false], array_map($read->login(...), ['192.168.1.5', '127.0.0.1', '127.0.1.1', '::1']));
+	}
 }

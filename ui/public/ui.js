@@ -121,3 +121,10 @@ for (const input of document.querySelectorAll('input[data-pick]')) {
 	button.onclick     = () => { target = input; browse(input.value); picker.showModal(); };
 	input.after(button);
 }
+
+// Settings: login fields only for an address other computers can reach.
+const host = document.getElementById('host');
+if (host) {
+	const login = document.getElementById('login');
+	host.oninput = () => login.hidden = login.disabled = host.value === 'localhost' || host.value === '::1' || host.value.startsWith('127.');
+}
