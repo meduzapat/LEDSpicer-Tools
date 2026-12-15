@@ -93,6 +93,18 @@ final class RunsTest extends TestCase {
 		$this->assertNull($runs->current());
 	}
 
+	public function testHistoryByStartNotName(): void {
+		$runs = new Runs($this->temp, 1);
+		$this->finish($runs->start('old', "true\n"));
+		$runs->archive();
+		// Named in another time zone: later than the next run's name.
+		rename($runs->history()[0]->path, "$this->temp/runs/20991231-000000");
+		sleep(1);
+		$this->finish($runs->start('new', "true\n"));
+		$this->assertSame('new', $runs->archive()->title());
+		$this->assertSame(['new'], array_map(fn(Run $run): string => $run->title(), $runs->history()));
+	}
+
 	public function testUnknownRunFails(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		(new Runs($this->temp, 2))->get('../x');

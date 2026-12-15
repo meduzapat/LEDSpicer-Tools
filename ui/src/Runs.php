@@ -54,11 +54,12 @@ final class Runs {
 	}
 
 	/**
-	 * @return Run[] archived runs, newest first.
+	 * @return Run[] archived runs, newest first: by start, names change with the time zone.
 	 */
 	public function history(): array {
-		$names = array_diff(scandir($this->directory, SCANDIR_SORT_DESCENDING), ['.', '..', self::CURRENT]);
-		return array_map(fn(string $name): Run => new Run("$this->directory/$name"), array_values($names));
+		$runs = array_map(fn(string $name): Run => new Run("$this->directory/$name"), array_values(array_diff(scandir($this->directory), ['.', '..', self::CURRENT])));
+		usort($runs, fn(Run $a, Run $b): int => $b->started() <=> $a->started());
+		return $runs;
 	}
 
 	public function get(string $name): Run {
