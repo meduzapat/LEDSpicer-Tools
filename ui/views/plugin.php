@@ -16,7 +16,8 @@
 	<?php foreach ($problems as [$message, $link, $blocking]): ?>
 		<p class="<?= $blocking ? 'problem' : 'warning' ?>"><?= View::e($message) ?>. <a href="<?= $link ?>">Fix it →</a></p>
 	<?php endforeach ?>
-	<?php if (!array_filter(array_column($problems, 2))): ?>
+	<?php $launchable = !array_filter(array_column($problems, 2)) ?>
+	<?php if ($launchable): ?>
 		<form method="post" class="grid launch">
 			<input type="hidden" name="version" value="<?= View::e($version) ?>">
 			<input name="set" value="<?= View::e($set) ?>" list="sets" autocomplete="off" required aria-label="Set"
@@ -29,10 +30,14 @@
 	<?php if ($results): ?>
 		<h2>Tested on <?= View::e($version) ?></h2>
 		<table>
-			<thead><tr><th>Set</th><th>Result</th><th>Failed</th><th>Notes</th><th>Date</th></tr></thead>
+			<thead><tr><th>Set</th><th>Result</th><th>Failed</th><th>Notes</th><th>Date</th><?php if ($launchable): ?><th></th><?php endif ?></tr></thead>
 			<tbody>
 				<?php foreach ($results as $row): ?>
-					<tr><td><?= View::e($row['set']) ?><?php if (isset($titles[$row['set']])): ?><br><small><?= View::e($titles[$row['set']]) ?></small><?php endif ?></td><td><?= $row['result'] ?></td><td><?= View::e($row['failed']) ?></td><td><?= View::e($row['notes']) ?></td><td><?= $row['date'] ?></td></tr>
+					<tr><td><?= View::e($row['set']) ?><?php if (isset($titles[$row['set']])): ?><br><small><?= View::e($titles[$row['set']]) ?></small><?php endif ?></td><td><?= $row['result'] ?></td><td><?= View::e($row['failed']) ?></td><td><?= View::e($row['notes']) ?></td><td><?= $row['date'] ?></td>
+						<?php if ($launchable): ?>
+							<td><form method="post"><input type="hidden" name="version" value="<?= View::e($version) ?>"><input type="hidden" name="set" value="<?= View::e($row['set']) ?>"><button name="action" value="launch" class="secondary">Retest</button></form></td>
+						<?php endif ?>
+					</tr>
 				<?php endforeach ?>
 			</tbody>
 		</table>

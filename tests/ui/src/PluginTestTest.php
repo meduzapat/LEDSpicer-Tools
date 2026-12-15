@@ -109,6 +109,16 @@ final class PluginTestTest extends TestCase {
 		$this->assertSame([['set' => 'robby', 'result' => 'fail', 'failed' => 'start2', 'notes' => 'P2 dead', 'date' => date('Y-m-d H:i')]], $test->results('mame_0999'));
 	}
 
+	public function testRetestReplacesTheSetsRow(): void {
+		[$test, $mame] = $this->mame(self::HEADER . "\ncredits 0\ncoin 1\ncoin 2\n");
+		foreach (['fail', 'pass'] as $mark) {
+			$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds");
+			$this->closed($test);
+			$test->save(['header' => $mark, 'start1' => 'n/a', 'start2' => 'n/a'], '');
+		}
+		$this->assertSame(['pass'], array_column($test->results('mame_0999'), 'result'));
+	}
+
 	/**
 	 * A MAME directory whose plugin will say these lines on a free port.
 	 *

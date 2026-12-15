@@ -204,7 +204,7 @@ final class PluginTest {
 	}
 
 	/**
-	 * Records the session's outcome in <version>.tsv and ends it: pass with every row passed or n/a, fail with any failed.
+	 * Records the session's outcome in <version>.tsv, replacing the set's earlier one, and ends it: pass with every row passed or n/a, fail with any failed.
 	 *
 	 * @param array<string, string> $marks mark by row key, over the seen rows' pass.
 	 */
@@ -216,11 +216,10 @@ final class PluginTest {
 		if (!$failed && in_array('', $marks, true))
 			throw new \LogicException('Mark every open row first: ' . implode(', ', array_keys($marks, '', true)));
 		$path = "$this->directory/$active[version].tsv";
-		$row  = [$active['set'], $failed ? 'fail' : 'pass', implode(',', $failed), preg_replace('/\s+/', ' ', trim($notes)), date('Y-m-d H:i')];
-		if (is_file($path))
-			file_put_contents($path, Tsv::line($row), FILE_APPEND);
-		else
-			Tsv::write($path, self::RESULTS, [$row]);
+		// One row per set: a retest replaces the older outcome.
+		$rows   = is_file($path) ? array_filter(Tsv::read($path, self::RESULTS), fn(array $row): bool => $row[0] !== $active['set']) : [];
+		$rows[] = [$active['set'], $failed ? 'fail' : 'pass', implode(',', $failed), preg_replace('/\s+/', ' ', trim($notes)), date('Y-m-d H:i')];
+		Tsv::write($path, self::RESULTS, $rows);
 		$this->discard();
 	}
 
