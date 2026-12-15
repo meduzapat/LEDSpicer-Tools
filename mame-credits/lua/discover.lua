@@ -259,6 +259,22 @@ local function hasSpaces(device)
 	return false
 end
 
+-- A device's space names, program first then by name: pairs() order changes per run, and RAM that both
+-- program and opcodes map (Sega System 1: flicky, wboy) belongs to the space reached first.
+local function spaceNames(spaces)
+	local names = {}
+	for name in pairs(spaces) do
+		names[#names + 1] = name
+	end
+	table.sort(names, function(a, b)
+		if (a == "program") ~= (b == "program") then
+			return a == "program"
+		end
+		return a < b
+	end)
+	return names
+end
+
 -- Readable RAM of every address space into `list`, each share once (`used` by tag).
 -- A map names shares relative to the device owning the map, so shares match by their last tag part.
 -- A memory mapper (System 16B/18: Sega 315-5195) moves shares at runtime: a mapped share is read through
@@ -272,7 +288,9 @@ local function spaceRegions(list, used, main)
 		banks[tag:match("[^:]+$")] = bank
 	end
 	for tag, device in pairs(machine.devices) do
-		for name, space in pairs(device.spaces) do
+		local spaces = device.spaces
+		for _, name in ipairs(spaceNames(spaces)) do
+			local space = spaces[name]
 			for _, entry in ipairs(space.map.entries) do
 				local held = entry.share and shares[entry.share:match("[^:]+$")]
 				if isRam(entry, banks) and not (held and used[held.tag]) and entry.address_end - entry.address_start < REGION_MAX then
