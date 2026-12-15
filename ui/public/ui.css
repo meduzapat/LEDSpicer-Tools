@@ -15,3 +15,10 @@ h1 .help { font-size: 1rem; vertical-align: super; text-decoration: none; }
 .warning { color: var(--pico-mark-color); background: var(--pico-mark-background-color); }
 /* Tooltips on form labels: no dotted underline (outweighs Pico's :not(...,[role=button])). */
 label[data-tooltip]:not([role=button]) { border-bottom: none; }
+/* Logo and icons: 2x images shown at half size. */
+header nav .brand { display: flex; align-items: center; color: inherit; font-weight: bold; text-decoration: none; }
+header nav .logo { width: 40px; height: 40px; margin-right: 0.5rem; }
+/* Menu entries: icon over a short label, so every page fits one line. */
+header nav ul:last-child a { display: flex; flex-direction: column; align-items: center; font-size: 0.75rem; padding: 0.25rem 0.4rem; }
+header nav .icon { width: 28px; height: 28px; }
+h1 .title-icon { width: 40px; height: 40px; margin-right: 0.6rem; vertical-align: -4px; }

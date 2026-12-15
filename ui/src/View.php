@@ -14,23 +14,39 @@ final class View {
 	/// Log lines the run page shows.
 	public const TAIL = 20;
 
-	/// The wiki page explaining each view, linked from its title.
-	private const HELP = [
-		'dashboard' => 'Web-interface',
-		'settings'  => 'Web-interface',
-		'versions'  => 'MAME-versions',
-		'profiler'  => 'Profiler',
-		'runs'      => 'Runs',
-		'run'       => 'Runs',
-		'results'   => 'Profiler-results',
-		'set'       => 'Profiler-results',
-		'compare'   => 'Profiler-results',
-		'lists'     => 'Set-lists',
-		'list'      => 'Set-lists',
-		'gamedata'  => 'gameData',
-		'seeds'     => 'Seeding',
-		'plugin'    => 'Plugin-test',
-		'publish'   => 'Publish',
+	/// Navigation: label and icon (ui/public/icons/<icon>.png) by path.
+	public const NAV = [
+		'/'         => ['Dashboard', 'dashboard'],
+		'/profiler' => ['Profiler', 'profiler'],
+		'/runs'     => ['Runs', 'runs'],
+		'/results'  => ['Results', 'results'],
+		'/compare'  => ['Compare', 'compare'],
+		'/lists'    => ['Set lists', 'lists'],
+		'/seeds'    => ['Seeds', 'seeds'],
+		'/plugin'   => ['Plugin test', 'plugin'],
+		'/gamedata' => ['gameData', 'gamedata'],
+		'/publish'  => ['Publish', 'publish'],
+		'/versions' => ['MAME versions', 'versions'],
+		'/settings' => ['Settings', 'settings'],
+	];
+
+	/// Each view's wiki page, linked from its title, and its icon.
+	private const PAGES = [
+		'dashboard' => ['Web-interface', 'dashboard'],
+		'settings'  => ['Web-interface', 'settings'],
+		'versions'  => ['MAME-versions', 'versions'],
+		'profiler'  => ['Profiler', 'profiler'],
+		'runs'      => ['Runs', 'runs'],
+		'run'       => ['Runs', 'runs'],
+		'results'   => ['Profiler-results', 'results'],
+		'set'       => ['Profiler-results', 'results'],
+		'compare'   => ['Profiler-results', 'compare'],
+		'lists'     => ['Set-lists', 'lists'],
+		'list'      => ['Set-lists', 'lists'],
+		'gamedata'  => ['gameData', 'gamedata'],
+		'seeds'     => ['Seeding', 'seeds'],
+		'plugin'    => ['Plugin-test', 'plugin'],
+		'publish'   => ['Publish', 'publish'],
 	];
 
 	/**
@@ -41,7 +57,7 @@ final class View {
 		ob_start();
 		require dirname(__DIR__) . "/views/$view.php";
 		$content = ob_get_clean();
-		$help    = self::HELP[$view] ?? null;
+		[$help, $icon] = self::PAGES[$view] ?? [null, null];
 		require dirname(__DIR__) . '/views/layout.php';
 	}
 
