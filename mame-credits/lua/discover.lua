@@ -684,24 +684,22 @@ end
 
 -- Coins a hinted counter up to ENCODE_CREDITS like the search does: a coin that adds nothing is the credit
 -- limit, and the credits seen settle an "any" encoding (a byte BCD cannot hold is binary). A loss is a start
--- timer running out, which ends it without a limit; a coin taking it back to 0 wrapped a byte that is no credit
--- counter (berzerk's 8a3 counts to 3, its credits are 8a5's high nibble): false.
+-- (a timer running out, gunfight's coin), which ends it without a limit. A scaled counter has its encoding and
+-- its digit wraps past 9 (berzerk's 8a5: the 10th coin leaves 0 and the game deaf to starts): not coined.
 local function saturate(found, coin)
-	local deadline, wrapped = emu.time() + BOOT_MAX, false
-	while value(found) < ENCODE_CREDITS and emu.time() < deadline do
+	local deadline = emu.time() + BOOT_MAX
+	while not found.unit and value(found) < ENCODE_CREDITS and emu.time() < deadline do
 		local added = adds(found, coin)
 		if added == 0 then
 			found.limit = found.region.peek(found.offset)
 		end
 		if added <= 0 then
-			wrapped = added < 0 and value(found) == 0
 			break
 		end
 	end
 	if found.encoding == "any" and not Search.isBcd(found.region.peek(found.offset)) then
 		found.encoding = "bin"
 	end
-	return not wrapped
 end
 
 -- After a reset: waits the boot time, then coins until each counter the coins raise gained `wanted` credits, or its
@@ -849,11 +847,9 @@ local function locate(run, result)
 		local found = located(run.list, hint)
 		coined      = coined or found ~= nil
 		if found and confirms(found, run.coin) then
-			local boot = emu.time() - began
-			if saturate(found, run.coin) then
-				run.counters, run.boot, run.method = {found}, boot, hint.method
-				return true
-			end
+			run.counters, run.boot, run.method = {found}, emu.time() - began, hint.method
+			saturate(found, run.coin)
+			return true
 		end
 	end
 	if os.getenv("MAMECREDITS_MODE") == "verify" then
@@ -908,11 +904,11 @@ end
 -- The result columns of the players proven so far.
 local function fillColumns(result, chosen, fields, costs, own, coinage, shared, separate)
 	result.start_field, result.start_cost = table.concat(fields, "|"), table.concat(costs, "|")
-	result.encoding                       = chosen.encoding
 	result.credit_scope                   = shared and "shared" or separate and "per_player" or ""
-	if shared then
+	if shared or separate then
 		result.coins_per_credit = table.concat(coinage, "|")
-	elseif separate then
+	end
+	if separate then
 		-- An unproven encoding takes the one the other players' counters all proved (tmht P3 never passed 9).
 		local proven = {}
 		for _, counter in ipairs(own) do
@@ -924,19 +920,20 @@ local function fillColumns(result, chosen, fields, costs, own, coinage, shared, 
 				counter.encoding = only
 			end
 		end
-		local columns = {cpu = {}, space = {}, address = {}, size = {}, encoding = {}}
-		for _, counter in ipairs(own) do
-			local cpu, space, address = location(counter)
-			table.insert(columns.cpu, cpu)
-			table.insert(columns.space, space)
-			table.insert(columns.address, string.format("%x", address))
-			table.insert(columns.size, counter.size)
-			table.insert(columns.encoding, counter.encoding)
-		end
-		for name, values in pairs(columns) do
-			result[name] = table.concat(values, "|")
-		end
-		result.coins_per_credit = table.concat(coinage, "|")
+	end
+	-- Every player's location when separate, else player 1's: an earlier save may hold more (harddunkj: P2 own, P3
+	-- shared).
+	local columns = {cpu = {}, space = {}, address = {}, size = {}, encoding = {}}
+	for _, counter in ipairs(separate and own or {chosen}) do
+		local cpu, space, address = location(counter)
+		table.insert(columns.cpu, cpu)
+		table.insert(columns.space, space)
+		table.insert(columns.address, string.format("%x", address))
+		table.insert(columns.size, counter.size)
+		table.insert(columns.encoding, counter.encoding)
+	end
+	for name, values in pairs(columns) do
+		result[name] = table.concat(values, "|")
 	end
 end
 
