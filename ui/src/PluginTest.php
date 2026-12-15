@@ -49,6 +49,16 @@ final class PluginTest {
 	}
 
 	/**
+	 * The sets a credits.dat has an entry for, in file order; family entries ("@name:") are not sets.
+	 *
+	 * @return string[]
+	 */
+	public static function sets(string $dat): array {
+		preg_match_all('/^(\w+):$/m', file_get_contents($dat), $names);
+		return $names[1];
+	}
+
+	/**
 	 * The plugin's port from its settings, <homepath>/coinop/plugin.cfg.
 	 */
 	public static function port(string $homepath): int {

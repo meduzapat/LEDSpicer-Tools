@@ -395,7 +395,8 @@ final class Pages {
 		$test = new PluginTest($this->settings->work);
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			match ($_POST['action']) {
-				'launch' => $this->launch($test, $_POST['set'], $_POST['version']),
+				// The search offers "<set>: <title>".
+				'launch' => $this->launch($test, explode(':', $_POST['set'])[0], $_POST['version']),
 				'stop'   => $test->stop(),
 				'save'   => $test->save(array_filter($_POST['marks'] ?? [], fn(string $mark): bool => $mark !== ''), $_POST['issues']),
 				'skip'   => $test->discard(),
@@ -405,14 +406,15 @@ final class Pages {
 		}
 		$active  = $test->active();
 		$version = $active['version'] ?? $_GET['version'] ?? array_key_first($this->settings->versions);
-		$set     = $active['set'] ?? $_GET['set'] ?? '';
+		$idle    = $active === null && $version !== null;
 		View::render('plugin', 'Plugin test', [
 			'versions' => array_keys($this->settings->versions),
 			'version'  => $version,
-			'set'      => $set,
+			'set'      => $active['set'] ?? $_GET['set'] ?? '',
 			'active'   => $active,
 			'test'     => $test,
-			'problems' => $active === null && $set !== '' ? $this->pluginProblems($version, $set) : [],
+			'problems' => $idle ? $this->pluginProblems($version) : [],
+			'sets'     => $idle ? $this->pluginSets($version) : [],
 		]);
 	}
 
@@ -433,28 +435,35 @@ final class Pages {
 	}
 
 	/**
-	 * What keeps the set from a plugin test, each with where to fix it; credits.dat behind the results is a warning.
+	 * What keeps the version from plugin tests, each with where to fix it; credits.dat behind the results is a warning.
 	 *
-	 * @return list<array{string, ?string, bool}> message, link, blocking.
+	 * @return list<array{string, string, bool}> message, link, blocking.
 	 */
-	private function pluginProblems(string $version, string $set): array {
+	private function pluginProblems(string $version): array {
 		$mame = new MameDirectory($this->settings->versions[$version]);
 		$dat  = $mame->plugin() . '/credits.dat';
 		if (!is_dir($mame->plugin()))
 			return [["No coinop plugin in {$mame->plugin()}", '/versions', true]];
 		if (!is_file($dat))
 			return [["No credits.dat in the plugin folder", '/publish', true]];
-		$problems = [];
-		$written  = "{$this->settings->work}/results/$version/credits.dat";
-		if (is_file($written) && md5_file($written) !== md5_file($dat))
-			$problems[] = ["The plugin's credits.dat differs from the last one written from the results", '/publish', false];
-		if (PluginTest::entry($dat, $set) === null) {
-			$profiled   = in_array($version, ResultsTable::folders($this->settings->work), true) && isset(ResultsTable::open($this->settings->work, $version)->rows[$set]);
-			$problems[] = $profiled
-				? ["$set is not in the plugin's credits.dat: it has no verified success", '/set?' . http_build_query(['version' => $version, 'set' => $set]), true]
-				: ["$set is not in the plugin's credits.dat: it has no result yet", '/profiler', true];
-		}
-		return $problems;
+		$written = "{$this->settings->work}/results/$version/credits.dat";
+		return is_file($written) && md5_file($written) !== md5_file($dat)
+			? [["The plugin's credits.dat differs from the last one written from the results", '/publish', false]]
+			: [];
+	}
+
+	/**
+	 * The sets the version's plugin can test, those in its credits.dat, as "<set>: <title>"; none without one.
+	 *
+	 * @return string[]
+	 */
+	private function pluginSets(string $version): array {
+		$mame = new MameDirectory($this->settings->versions[$version]);
+		$dat  = $mame->plugin() . '/credits.dat';
+		if (!is_file($dat))
+			return [];
+		$titles = $mame->titles("{$this->settings->work}/cache/$version/titles.tsv");
+		return array_map(fn(string $set): string => "$set: $titles[$set]", PluginTest::sets($dat));
 	}
 
 	private function launch(PluginTest $test, string $set, string $version): void {
@@ -462,7 +471,7 @@ final class Pages {
 		$test->launch(
 			$set,
 			$version,
-			PluginTest::entry($mame->plugin() . '/credits.dat', $set)['profile'],
+			(PluginTest::entry($mame->plugin() . '/credits.dat', $set) ?? throw new \InvalidArgumentException("$set is not in the plugin's credits.dat"))['profile'],
 			$mame->path,
 			PluginTest::port($mame->homepath()),
 			"{$this->settings->work}/seeds"

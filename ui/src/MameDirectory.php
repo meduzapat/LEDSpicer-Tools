@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LEDSpicerTools\Ui;
 
 use LEDSpicerTools\Common\Mame;
+use LEDSpicerTools\Common\Tsv;
 
 /**
  * A MAME version's own directory: the binary, mame.ini and every directory the ini names.
@@ -56,6 +57,21 @@ final class MameDirectory {
 		$catver   = $this->resolve($this->mame->catver);
 		$checks[] = ['catver.ini', is_file($catver), is_link($catver) || is_file($catver) ? self::describe($catver) : "missing: copy it to $catver"];
 		return $checks;
+	}
+
+	/**
+	 * Title by set (mame -listfull), kept in the cache file until the binary changes.
+	 *
+	 * @return array<string, string>
+	 */
+	public function titles(string $cache): array {
+		if (!is_file($cache) || filemtime($cache) < filemtime("$this->path/mame")) {
+			if (!is_dir(dirname($cache)))
+				mkdir(dirname($cache), 0777, true);
+			preg_match_all('/^(\S+)\s+"(.*)"$/m', self::run(['./mame', '-listfull']), $titles);
+			Tsv::write($cache, ['set', 'title'], array_map(null, $titles[1], $titles[2]));
+		}
+		return array_column(Tsv::read($cache, ['set', 'title']), 1, 0);
 	}
 
 	/**

@@ -59,6 +59,24 @@ for (const preset of document.querySelectorAll('[data-preset]'))
 			document.getElementById(preset.dataset.focus).focus();
 	};
 
+// Plugin test: Save waits until every row is marked, unless one failed, as the server requires; says which are open.
+const save = document.querySelector('button[value=save]');
+if (save && !save.disabled) {
+	const marks = [...document.querySelectorAll('select[name^=marks]')];
+	const check = () => {
+		const open = marks.filter((mark) => mark.value === '').map((mark) => mark.closest('tr').querySelector('td:nth-child(2)').firstChild.textContent);
+		save.disabled = open.length > 0 && !marks.some((mark) => mark.value === 'fail');
+		document.getElementById('open-rows').textContent = save.disabled ? 'Mark first: ' + open.join(', ') : '';
+	};
+	for (const mark of marks)
+		mark.onchange = check;
+	check();
+}
+
+// Selects that reload their form's page on change (the plugin test's version: its set list follows).
+for (const select of document.querySelectorAll('select[data-submit]'))
+	select.onchange = () => select.form.submit();
+
 // Path picker: a Browse button for every input with data-pick="dir" or "file", listing the server's directories.
 const picker = document.createElement('dialog');
 picker.innerHTML = '<article><header><strong class="path"></strong></header><ul class="entries"></ul>'

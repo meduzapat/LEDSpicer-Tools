@@ -5,28 +5,25 @@
 	<p>Plays a set in a MAME window with the coinop plugin, from a fresh copy of its seed, and checks what the plugin
 		reports. MAME opens on this computer's display.</p>
 	<form method="get">
-		<div class="grid">
-			<label>MAME version
-				<select name="version">
-					<?php foreach ($versions as $folder): ?>
-						<option <?= $folder === $version ? 'selected' : '' ?>><?= View::e($folder) ?></option>
-					<?php endforeach ?>
-				</select>
-			</label>
-			<label>Set <input name="set" value="<?= View::e($set) ?>" required></label>
-		</div>
-		<button class="secondary">Check</button>
+		<label>MAME version
+			<select name="version" data-submit>
+				<?php foreach ($versions as $folder): ?>
+					<option <?= $folder === $version ? 'selected' : '' ?>><?= View::e($folder) ?></option>
+				<?php endforeach ?>
+			</select>
+		</label>
 	</form>
-	<?php if ($set !== ''): ?>
-		<?php foreach ($problems as [$message, $link, $blocking]): ?>
-			<p class="<?= $blocking ? 'problem' : 'warning' ?>"><?= View::e($message) ?>. <a href="<?= View::e($link) ?>">Fix it →</a></p>
-		<?php endforeach ?>
-		<?php if (!array_filter(array_column($problems, 2))): ?>
-			<form method="post">
-				<input type="hidden" name="version" value="<?= View::e($version) ?>"><input type="hidden" name="set" value="<?= View::e($set) ?>">
-				<button name="action" value="launch">Launch <?= View::e($set) ?></button>
-			</form>
-		<?php endif ?>
+	<?php foreach ($problems as [$message, $link, $blocking]): ?>
+		<p class="<?= $blocking ? 'problem' : 'warning' ?>"><?= View::e($message) ?>. <a href="<?= $link ?>">Fix it →</a></p>
+	<?php endforeach ?>
+	<?php if (!array_filter(array_column($problems, 2))): ?>
+		<form method="post" class="grid launch">
+			<input type="hidden" name="version" value="<?= View::e($version) ?>">
+			<input name="set" value="<?= View::e($set) ?>" list="sets" autocomplete="off" required aria-label="Set"
+				placeholder="Search <?= count($sets) ?> sets in credits.dat by set or title">
+			<datalist id="sets"><?php foreach ($sets as $option): ?><option value="<?= View::e($option) ?>"><?php endforeach ?></datalist>
+			<button name="action" value="launch">Launch</button>
+		</form>
 	<?php endif ?>
 	<?php $results = $test->results($version) ?>
 	<?php if ($results): ?>
@@ -84,6 +81,7 @@
 				<div class="inline">
 					<button name="action" value="save" <?= $active['open'] ? 'disabled data-tooltip="Quit MAME first"' : '' ?>>Save</button>
 					<button name="action" value="skip" class="secondary" <?= $active['open'] ? 'disabled' : '' ?>>Skip</button>
+					<span id="open-rows" class="problem"></span>
 				</div>
 				<small>Saved as pass when every row is pass or n/a, as fail when any row failed; to tests/<?= View::e($version) ?>.tsv.</small>
 			</form>

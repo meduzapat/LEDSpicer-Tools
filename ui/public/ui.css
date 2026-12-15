@@ -22,3 +22,4 @@ header nav .logo { width: 40px; height: 40px; margin-right: 0.5rem; }
 header nav ul:last-child a { display: flex; flex-direction: column; align-items: center; font-size: 0.75rem; padding: 0.25rem 0.4rem; }
 header nav .icon { width: 28px; height: 28px; }
 h1 .title-icon { width: 40px; height: 40px; margin-right: 0.6rem; vertical-align: -4px; }
+.grid.launch { grid-template-columns: 1fr auto; }

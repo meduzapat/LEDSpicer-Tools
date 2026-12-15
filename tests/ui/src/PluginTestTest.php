@@ -52,6 +52,7 @@ final class PluginTestTest extends TestCase {
 			PluginTest::entry("$this->temp/credits.dat", 'robbya')
 		);
 		$this->assertNull(PluginTest::entry("$this->temp/credits.dat", 'set'));
+		$this->assertSame(['robby', 'robbya'], PluginTest::sets("$this->temp/credits.dat"));
 	}
 
 	public function testPortFromThePluginSettings(): void {
