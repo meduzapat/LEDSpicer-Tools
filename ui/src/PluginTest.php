@@ -18,7 +18,7 @@ final class PluginTest {
 	/// Row marks: open until seen or set by hand; the set passes with none failed or open.
 	public const MARKS = ['', 'pass', 'fail', 'n/a'];
 
-	private const RESULTS = ['set', 'result', 'failed', 'issues', 'date'];
+	private const RESULTS = ['set', 'result', 'failed', 'notes', 'date'];
 
 	private readonly string $directory;
 
@@ -208,7 +208,7 @@ final class PluginTest {
 	 *
 	 * @param array<string, string> $marks mark by row key, over the seen rows' pass.
 	 */
-	public function save(array $marks, string $issues): void {
+	public function save(array $marks, string $notes): void {
 		$active = $this->active();
 		$this->idle($active);
 		$marks += array_map(fn(array $row): string => $row[2] ? 'pass' : '', $this->state()['rows']);
@@ -216,7 +216,7 @@ final class PluginTest {
 		if (!$failed && in_array('', $marks, true))
 			throw new \LogicException('Mark every open row first: ' . implode(', ', array_keys($marks, '', true)));
 		$path = "$this->directory/$active[version].tsv";
-		$row  = [$active['set'], $failed ? 'fail' : 'pass', implode(',', $failed), preg_replace('/\s+/', ' ', trim($issues)), date('Y-m-d H:i')];
+		$row  = [$active['set'], $failed ? 'fail' : 'pass', implode(',', $failed), preg_replace('/\s+/', ' ', trim($notes)), date('Y-m-d H:i')];
 		if (is_file($path))
 			file_put_contents($path, Tsv::line($row), FILE_APPEND);
 		else

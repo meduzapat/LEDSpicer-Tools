@@ -175,10 +175,11 @@ final class Pages {
 		$table   = $folder ? ResultsTable::open($this->settings->work, $folder) : null;
 		$status  = $_REQUEST['status'] ?? '';
 		$search  = $_REQUEST['search'] ?? '';
+		$titles  = $this->titles($folder);
 		$rows    = $table ? array_filter(
 			$table->rows,
 			fn(array $row): bool => ($status === '' || "$row[status]:$row[reason]" === $status)
-				&& ($search === '' || str_contains("$row[set] $row[family]", $search))
+				&& ($search === '' || stripos("$row[set] $row[family] " . ($titles[$row['set']] ?? ''), $search) !== false)
 		) : [];
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$this->lists->save($_POST['name'], array_map('strval', array_keys($rows)));
@@ -193,6 +194,7 @@ final class Pages {
 			'search'  => $search,
 			'total'   => count($rows),
 			'rows'    => array_slice($rows, 0, self::MAX_ROWS, true),
+			'titles'  => $titles,
 		]);
 	}
 
@@ -200,7 +202,8 @@ final class Pages {
 		$table = ResultsTable::open($this->settings->work, $_GET['version']);
 		$set   = $_GET['set'];
 		$log   = "{$this->settings->work}/results/$_GET[version]/logs/$set.log";
-		View::render('set', $set, [
+		$title = $this->titles($_GET['version'])[$set] ?? null;
+		View::render('set', $title === null ? $set : "$set: $title", [
 			'folder' => $_GET['version'],
 			'row'    => $table->rows[$set] ?? throw new \InvalidArgumentException("No result for $set"),
 			'log'    => is_file($log) ? file_get_contents($log) : null,
@@ -242,6 +245,7 @@ final class Pages {
 			'filter'  => $filter,
 			'total'   => count($rows),
 			'rows'    => array_slice($rows, 0, self::MAX_ROWS, true),
+			'titles'  => $this->titles($b) + $this->titles($a),
 		]);
 	}
 
@@ -384,6 +388,7 @@ final class Pages {
 			'active'   => $active,
 			'seeder'   => $seeder,
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
+			'titles'   => $this->titles($version),
 		]);
 	}
 
@@ -398,7 +403,7 @@ final class Pages {
 				// The search offers "<set>: <title>".
 				'launch' => $this->launch($test, explode(':', $_POST['set'])[0], $_POST['version']),
 				'stop'   => $test->stop(),
-				'save'   => $test->save(array_filter($_POST['marks'] ?? [], fn(string $mark): bool => $mark !== ''), $_POST['issues']),
+				'save'   => $test->save(array_filter($_POST['marks'] ?? [], fn(string $mark): bool => $mark !== ''), $_POST['notes']),
 				'skip'   => $test->discard(),
 			};
 			View::redirect('/plugin?' . http_build_query(['version' => $_POST['version']]));
@@ -415,6 +420,7 @@ final class Pages {
 			'test'     => $test,
 			'problems' => $idle ? $this->pluginProblems($version) : [],
 			'sets'     => $idle ? $this->pluginSets($version) : [],
+			'titles'   => $this->titles($version),
 		]);
 	}
 
@@ -424,11 +430,16 @@ final class Pages {
 	public function pluginLive(): void {
 		$test  = new PluginTest($this->settings->work);
 		$state = $test->state();
-		ob_start();
-		require dirname(__DIR__) . '/views/plugin-live.php';
+		$part  = function (string $view) use ($test, $state): string {
+			ob_start();
+			require dirname(__DIR__) . "/views/$view.php";
+			return ob_get_clean();
+		};
 		header('Content-Type: application/json');
 		echo json_encode([
-			'live' => ob_get_clean(),
+			'live' => $part('plugin-live'),
+			'rows' => $part('plugin-rows'),
+			'keys' => array_keys($state['rows']),
 			'seen' => array_keys(array_filter($state['rows'], fn(array $row): bool => $row[2])),
 			'open' => $test->active()['open'],
 		]);
@@ -462,7 +473,7 @@ final class Pages {
 		$dat  = $mame->plugin() . '/credits.dat';
 		if (!is_file($dat))
 			return [];
-		$titles = $mame->titles("{$this->settings->work}/cache/$version/titles.tsv");
+		$titles = $this->titles($version);
 		return array_map(fn(string $set): string => "$set: $titles[$set]", PluginTest::sets($dat));
 	}
 
@@ -476,6 +487,16 @@ final class Pages {
 			PluginTest::port($mame->homepath()),
 			"{$this->settings->work}/seeds"
 		);
+	}
+
+	/**
+	 * Title by set of a configured MAME version; none for a version folder no longer configured.
+	 *
+	 * @return array<string, string>
+	 */
+	private function titles(?string $version): array {
+		$path = $this->settings->versions[$version ?? ''] ?? null;
+		return $path === null ? [] : MameDirectory::titles($path, "{$this->settings->work}/cache/$version/titles.tsv");
 	}
 
 	/**

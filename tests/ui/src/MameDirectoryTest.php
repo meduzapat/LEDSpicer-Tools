@@ -50,13 +50,12 @@ final class MameDirectoryTest extends TestCase {
 	public function testTitlesCachedUntilTheBinaryChanges(): void {
 		file_put_contents("$this->temp/mame", self::MAME);
 		chmod("$this->temp/mame", 0755);
-		$directory = new MameDirectory($this->temp);
-		$titles    = ['1942' => '1942 (Revision B)', 'robby' => 'The Adventures of Robby Roto!'];
-		$this->assertSame($titles, $directory->titles("$this->temp/cache/titles.tsv"));
+		$titles = ['1942' => '1942 (Revision B)', 'robby' => 'The Adventures of Robby Roto!'];
+		$this->assertSame($titles, MameDirectory::titles($this->temp, "$this->temp/cache/titles.tsv"));
 		file_put_contents("$this->temp/cache/titles.tsv", "set\ttitle\nrobby\tcached\n");
-		$this->assertSame(['robby' => 'cached'], $directory->titles("$this->temp/cache/titles.tsv"));
+		$this->assertSame(['robby' => 'cached'], MameDirectory::titles($this->temp, "$this->temp/cache/titles.tsv"));
 		touch("$this->temp/mame", time() + 1);
 		clearstatcache();
-		$this->assertSame($titles, $directory->titles("$this->temp/cache/titles.tsv"));
+		$this->assertSame($titles, MameDirectory::titles($this->temp, "$this->temp/cache/titles.tsv"));
 	}
 }

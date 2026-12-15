@@ -13,3 +13,6 @@
 	</table>
 <?php endif ?>
 <pre><?= View::e(View::tail($state['events'])) ?></pre>
+<?php if (!$test->active()['open'] && trim($state['log']) !== ''): ?>
+	<small>MAME's output</small><pre><?= View::e(View::tail($state['log'])) ?></pre>
+<?php endif ?>

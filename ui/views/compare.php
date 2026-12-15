@@ -37,7 +37,7 @@
 			<tbody>
 				<?php foreach ($rows as $set => $sides): ?>
 					<tr>
-						<td><?= View::e($set) ?></td>
+						<td><?= View::e($set) ?><?php if (isset($titles[$set])): ?><br><small><?= View::e($titles[$set]) ?></small><?php endif ?></td>
 						<?php foreach ($sides as $side => $summary): ?>
 							<?php foreach ($summary as $key => $value): ?>
 								<td class="<?= $value !== $sides[1 - $side][$key] ? 'changed' : '' ?>"><?= View::e($value) ?></td>

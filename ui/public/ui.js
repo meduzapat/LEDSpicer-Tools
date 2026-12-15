@@ -22,55 +22,59 @@ if (log && log.dataset.state === 'running') {
 if (document.getElementById('reload'))
 	setTimeout(() => location.reload(), 3000);
 
-// Plugin test: refreshes what the plugin reports and ticks the rows it proves; reloads once MAME quits.
+// Plugin test: refreshes what the plugin reports and ticks the rows it proves, keeping the marks made; once MAME
+// quits, Save and Skip open. Save waits until every row is marked, unless one failed, as the server requires.
 const live = document.getElementById('live');
-if (live && live.dataset.open === '1') {
+if (live) {
+	const rows  = document.getElementById('rows');
+	const save  = document.getElementById('save');
+	const marks = () => [...rows.querySelectorAll('select')];
+	const check = () => {
+		const open = marks().filter((mark) => mark.value === '').map((mark) => mark.closest('tr').querySelector('td:nth-child(2)').firstChild.textContent);
+		save.disabled = open.length > 0 && !marks().some((mark) => mark.value === 'fail');
+		document.getElementById('open-rows').textContent = save.disabled ? 'Mark first: ' + open.join(', ') : '';
+	};
+	const quit = () => {
+		document.getElementById('running').hidden = true;
+		document.getElementById('quit').hidden    = false;
+		document.getElementById('skip').disabled  = false;
+		rows.onchange = check;
+		check();
+	};
 	const poll = async () => {
 		const data = await (await fetch('/plugin/live')).json();
-		if (!data.open) {
-			location.reload();
-			return;
-		}
 		live.innerHTML = data.live;
+		// New rows come with a header (first boot, a DIP change): rebuilt, keeping the marks of the rows that stay.
+		if (data.keys.join() !== [...rows.querySelectorAll('tr[data-row]')].map((row) => row.dataset.row).join()) {
+			const kept = Object.fromEntries(marks().map((mark) => [mark.name, mark.value]));
+			rows.innerHTML = data.rows;
+			for (const mark of marks())
+				if (mark.name in kept)
+					mark.value = kept[mark.name];
+		}
 		for (const key of data.seen) {
-			const row = document.querySelector(`tr[data-row="${key}"]`);
-			// Rows appear with the header: a reload builds them.
-			if (!row) {
-				location.reload();
-				return;
-			}
+			const row = rows.querySelector(`tr[data-row="${key}"]`);
 			row.querySelector('.seen').textContent = '✓';
 			const mark = row.querySelector('select');
 			if (mark.value === '')
 				mark.value = 'pass';
 		}
+		if (data.open)
+			setTimeout(poll, 1000);
+		else
+			quit();
+	};
+	// Stop in the background: the next poll sees MAME gone, and the checklist stays as marked.
+	document.getElementById('stop').onclick = (event) => {
+		event.preventDefault();
+		const form = new FormData(event.target.form);
+		form.set('action', 'stop');
+		fetch('/plugin', {method: 'POST', body: form});
+	};
+	if (live.dataset.open === '1')
 		setTimeout(poll, 1000);
-	};
-	setTimeout(poll, 1000);
-}
-
-// Profiler presets: tick their flags, untick the others; the user reviews and starts.
-for (const preset of document.querySelectorAll('[data-preset]'))
-	preset.onclick = () => {
-		const flags = preset.dataset.preset.split(' ');
-		for (const box of document.querySelectorAll('#flags input'))
-			box.checked = flags.includes(box.name);
-		if (preset.dataset.focus)
-			document.getElementById(preset.dataset.focus).focus();
-	};
-
-// Plugin test: Save waits until every row is marked, unless one failed, as the server requires; says which are open.
-const save = document.querySelector('button[value=save]');
-if (save && !save.disabled) {
-	const marks = [...document.querySelectorAll('select[name^=marks]')];
-	const check = () => {
-		const open = marks.filter((mark) => mark.value === '').map((mark) => mark.closest('tr').querySelector('td:nth-child(2)').firstChild.textContent);
-		save.disabled = open.length > 0 && !marks.some((mark) => mark.value === 'fail');
-		document.getElementById('open-rows').textContent = save.disabled ? 'Mark first: ' + open.join(', ') : '';
-	};
-	for (const mark of marks)
-		mark.onchange = check;
-	check();
+	else
+		quit();
 }
 
 // Selects that reload their form's page on change (the plugin test's version: its set list follows).

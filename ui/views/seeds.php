@@ -29,7 +29,7 @@
 	<?php if ($set !== null): ?>
 		<?php $session = $seeder->session($set) ?>
 		<article>
-			<header><strong><?= View::e($set) ?></strong><?php if ($source === '' && in_array($set, $queue, true)): ?> <a href="/set?version=<?= urlencode($version) ?>&set=<?= urlencode($set) ?>">result</a><?php endif ?></header>
+			<header><strong><?= View::e($set) ?></strong><?= isset($titles[$set]) ? ': ' . View::e($titles[$set]) : '' ?><?php if ($source === '' && in_array($set, $queue, true)): ?> <a href="/set?version=<?= urlencode($version) ?>&set=<?= urlencode($set) ?>">result</a><?php endif ?></header>
 			<?php if ($session === null): ?>
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
@@ -82,7 +82,7 @@
 		<tbody>
 			<?php foreach ($seeder->seeds() as $name => $seed): ?>
 				<tr>
-					<td><?= View::e($name) ?></td>
+					<td><?= View::e($name) ?><?php if (isset($titles[$name])): ?><br><small><?= View::e($titles[$name]) ?></small><?php endif ?></td>
 					<td class="number"><?= $seed['nvram'] ?? '-' ?></td>
 					<td><?= $seed['cfg'] ? 'yes' : '' ?></td>
 					<td><?= date('Y-m-d H:i', $seed['date']) ?></td>

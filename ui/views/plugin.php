@@ -29,10 +29,10 @@
 	<?php if ($results): ?>
 		<h2>Tested on <?= View::e($version) ?></h2>
 		<table>
-			<thead><tr><th>Set</th><th>Result</th><th>Failed</th><th>Issues</th><th>Date</th></tr></thead>
+			<thead><tr><th>Set</th><th>Result</th><th>Failed</th><th>Notes</th><th>Date</th></tr></thead>
 			<tbody>
 				<?php foreach ($results as $row): ?>
-					<tr><td><?= View::e($row['set']) ?></td><td><?= $row['result'] ?></td><td><?= View::e($row['failed']) ?></td><td><?= View::e($row['issues']) ?></td><td><?= $row['date'] ?></td></tr>
+					<tr><td><?= View::e($row['set']) ?><?php if (isset($titles[$row['set']])): ?><br><small><?= View::e($titles[$row['set']]) ?></small><?php endif ?></td><td><?= $row['result'] ?></td><td><?= View::e($row['failed']) ?></td><td><?= View::e($row['notes']) ?></td><td><?= $row['date'] ?></td></tr>
 				<?php endforeach ?>
 			</tbody>
 		</table>
@@ -40,50 +40,31 @@
 <?php else: ?>
 	<?php $state = $test->state() ?>
 	<?php $hidden = '<input type="hidden" name="version" value="' . View::e($version) . '"><input type="hidden" name="set" value="' . View::e($set) . '">' ?>
-	<h2><?= View::e($set) ?> <small>(<?= View::e($version) ?>, profile <?= View::e($active['profile']) ?>)</small></h2>
+	<h2><?= View::e($set) ?><?= isset($titles[$set]) ? ': ' . View::e($titles[$set]) : '' ?> <small>(<?= View::e($version) ?>, profile <?= View::e($active['profile']) ?>)</small></h2>
 	<form method="post" class="inline">
 		<?= $hidden ?>
-		<?php if ($active['open']): ?>
-			<span aria-busy="true">MAME is running.</span> <button name="action" value="stop" class="secondary">Stop MAME</button>
-		<?php else: ?>
-			MAME has quit. <button name="action" value="launch" class="secondary">Launch again</button>
-		<?php endif ?>
+		<span id="running" <?= $active['open'] ? '' : 'hidden' ?>><span aria-busy="true">MAME is running.</span> <button name="action" value="stop" id="stop" class="secondary">Stop MAME</button></span>
+		<span id="quit" <?= $active['open'] ? 'hidden' : '' ?>>MAME has quit. <button name="action" value="launch" class="secondary">Launch again</button></span>
 	</form>
 	<div class="grid">
 		<article>
 			<header><strong>Plugin</strong></header>
 			<div id="live" data-open="<?= $active['open'] ? 1 : 0 ?>"><?php require __DIR__ . '/plugin-live.php' ?></div>
-			<?php if (!$active['open'] && trim($state['log']) !== ''): ?>
-				<small>MAME's output</small><pre><?= View::e(View::tail($state['log'])) ?></pre>
-			<?php endif ?>
 		</article>
 		<article>
 			<header><strong>Checklist</strong></header>
 			<form method="post">
 				<?= $hidden ?>
 				<table>
-					<tbody>
-						<?php foreach ($state['rows'] as $key => [$label, $hint, $seen]): ?>
-							<tr data-row="<?= $key ?>">
-								<td class="seen"><?= $seen ? '✓' : '○' ?></td>
-								<td><?= View::e($label) ?><br><small><?= View::e($hint) ?></small></td>
-								<td><select name="marks[<?= $key ?>]">
-									<?php foreach (PluginTest::MARKS as $mark): ?>
-										<option value="<?= $mark ?>" <?= $seen && $mark === 'pass' ? 'selected' : '' ?>><?= $mark === '' ? 'open' : $mark ?></option>
-									<?php endforeach ?>
-								</select></td>
-							</tr>
-						<?php endforeach ?>
-					</tbody>
+					<tbody id="rows"><?php require __DIR__ . '/plugin-rows.php' ?></tbody>
 				</table>
-				<?php if (!$state['rows']): ?><p>The checklist comes with the plugin's header.</p><?php endif ?>
-				<label>Issues to investigate <textarea name="issues" rows="2"></textarea></label>
+				<label>Notes, issues or special cases <textarea name="notes" rows="2"></textarea></label>
 				<div class="inline">
-					<button name="action" value="save" <?= $active['open'] ? 'disabled data-tooltip="Quit MAME first"' : '' ?>>Save</button>
-					<button name="action" value="skip" class="secondary" <?= $active['open'] ? 'disabled' : '' ?>>Skip</button>
+					<button name="action" value="save" id="save" <?= $active['open'] ? 'disabled' : '' ?>>Save</button>
+					<button name="action" value="skip" id="skip" class="secondary" <?= $active['open'] ? 'disabled' : '' ?>>Skip</button>
 					<span id="open-rows" class="problem"></span>
 				</div>
-				<small>Saved as pass when every row is pass or n/a, as fail when any row failed; to tests/<?= View::e($version) ?>.tsv.</small>
+				<small>Quit MAME to save. Saved as pass when every row is pass or n/a, as fail when any row failed; to tests/<?= View::e($version) ?>.tsv.</small>
 			</form>
 		</article>
 	</div>

@@ -15,7 +15,7 @@
 					<option value="<?= View::e($result) ?>" <?= $result === $status ? 'selected' : '' ?>><?= View::e("$result ($count)") ?></option>
 				<?php endforeach ?>
 			</select>
-			<input type="search" name="search" value="<?= View::e($search) ?>" placeholder="Set or family">
+			<input type="search" name="search" value="<?= View::e($search) ?>" placeholder="Set, family or title">
 		</div>
 	</form>
 	<form method="post">
@@ -34,7 +34,7 @@
 			<tbody>
 				<?php foreach ($rows as $set => $row): ?>
 					<tr>
-						<td><a href="/set?version=<?= View::e($folder) ?>&amp;set=<?= urlencode((string) $set) ?>"><?= View::e((string) $set) ?></a></td>
+						<td><a href="/set?version=<?= View::e($folder) ?>&amp;set=<?= urlencode((string) $set) ?>"><?= View::e((string) $set) ?></a><?php if (isset($titles[$set])): ?><br><small><?= View::e($titles[$set]) ?></small><?php endif ?></td>
 						<?php foreach (array_slice($row, 1) as $value): ?><td><?= View::e($value) ?></td><?php endforeach ?>
 					</tr>
 				<?php endforeach ?>

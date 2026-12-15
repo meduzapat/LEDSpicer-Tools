@@ -106,7 +106,7 @@ final class PluginTestTest extends TestCase {
 		}
 		$test->save(['header' => 'pass', 'start1' => 'n/a', 'start2' => 'fail'], "P2\tdead");
 		$this->assertNull($test->active());
-		$this->assertSame([['set' => 'robby', 'result' => 'fail', 'failed' => 'start2', 'issues' => 'P2 dead', 'date' => date('Y-m-d H:i')]], $test->results('mame_0999'));
+		$this->assertSame([['set' => 'robby', 'result' => 'fail', 'failed' => 'start2', 'notes' => 'P2 dead', 'date' => date('Y-m-d H:i')]], $test->results('mame_0999'));
 	}
 
 	/**

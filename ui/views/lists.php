@@ -9,20 +9,29 @@
 		<?php endforeach ?>
 	</tbody>
 </table>
-<h2>New list</h2>
-<form method="post">
-	<label>Name <input name="name" pattern="[\w.\-]+" required></label>
-	<label><input type="radio" name="source" value="sets" checked> Sets
-		<textarea name="sets" rows="4" placeholder="One per line, or separated by commas"></textarea>
-	</label>
+<div class="grid">
+	<article>
+		<header><strong>New list from set names</strong></header>
+		<form method="post">
+			<input type="hidden" name="source" value="sets">
+			<input name="name" pattern="[\w.\-]+" placeholder="List name" aria-label="List name" required>
+			<textarea name="sets" rows="4" placeholder="Set names, one per line or separated by commas" aria-label="Sets" required></textarea>
+			<button>Create</button>
+		</form>
+	</article>
 	<?php if ($indexes): ?>
-		<label><input type="radio" name="source" value="family"> Family: every set whose name, parent, driver source or BIOS is</label>
-		<div class="grid">
-			<select name="version">
-				<?php foreach ($indexes as $folder): ?><option><?= View::e($folder) ?></option><?php endforeach ?>
-			</select>
-			<input name="key" placeholder="e.g. sf2, capcom/cps1.cpp, neogeo">
-		</div>
+		<article>
+			<header><strong>New list from a family</strong></header>
+			<form method="post">
+				<input type="hidden" name="source" value="family">
+				<input name="name" pattern="[\w.\-]+" placeholder="List name" aria-label="List name" required>
+				<select name="version" aria-label="MAME version">
+					<?php foreach ($indexes as $folder): ?><option><?= View::e($folder) ?></option><?php endforeach ?>
+				</select>
+				<input name="key" placeholder="sf2, capcom/cps1.cpp or neogeo" aria-label="Family" required>
+				<small>Every set whose name, parent, driver source or BIOS is this.</small>
+				<button>Create</button>
+			</form>
+		</article>
 	<?php endif ?>
-	<button>Create</button>
-</form>
+</div>
