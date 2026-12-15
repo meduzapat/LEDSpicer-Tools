@@ -22,6 +22,16 @@ if (log && log.dataset.state === 'running') {
 if (document.getElementById('reload'))
 	setTimeout(() => location.reload(), 3000);
 
+// Profiler presets: tick their flags, untick the others; the user reviews and starts.
+for (const preset of document.querySelectorAll('[data-preset]'))
+	preset.onclick = () => {
+		const flags = preset.dataset.preset.split(' ');
+		for (const box of document.querySelectorAll('#flags input'))
+			box.checked = flags.includes(box.name);
+		if (preset.dataset.focus)
+			document.getElementById(preset.dataset.focus).focus();
+	};
+
 // Path picker: a Browse button for every input with data-pick="dir" or "file", listing the server's directories.
 const picker = document.createElement('dialog');
 picker.innerHTML = '<article><header><strong class="path"></strong></header><ul class="entries"></ul>'

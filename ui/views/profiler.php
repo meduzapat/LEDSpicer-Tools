@@ -4,6 +4,18 @@
 <?php elseif (!$versions): ?>
 	<p><a href="/versions">Add a MAME version</a> first.</p>
 <?php else: ?>
+	<?php $presets = [
+		'Profile new sets'     => [['present'], 'Sets in your rompath with no result yet: the first run on a version, or after adding ROMs', ''],
+		'Profile all again'    => [['force'], 'Every set again, replacing its result: after a profiler update', ''],
+		'Verify results'       => [['verify'], 'Checks new successes once more; only verified ones go to credits.dat', ''],
+		'Retry failed sets'    => [['retry-errors'], 'Sets whose last run ended in a timeout or crash', ''],
+		'Profile a list again' => [['force'], 'The sets of a list, replacing their results: rerun lists, freshly seeded sets', 'list'],
+	] ?>
+	<p class="inline">
+		<?php foreach ($presets as $name => [$flags, $tip, $focus]): ?>
+			<button type="button" class="outline" data-preset="<?= implode(' ', $flags) ?>" data-focus="<?= $focus ?>" data-tooltip="<?= View::e($tip) ?>"><?= View::e($name) ?></button>
+		<?php endforeach ?>
+	</p>
 	<form method="post">
 		<fieldset>
 			<legend>MAME versions, run one after another</legend>
@@ -12,7 +24,7 @@
 			<?php endforeach ?>
 		</fieldset>
 		<label>Set list
-			<select name="list">
+			<select name="list" id="list">
 				<option value="">None</option>
 				<?php foreach ($lists as $name => $count): ?>
 					<option value="<?= View::e($name) ?>" <?= $name === $list ? 'selected' : '' ?>><?= View::e("$name ($count)") ?></option>
@@ -22,18 +34,18 @@
 		<label>Sets <small>(added to the list; neither: all)</small>
 			<textarea name="sets" rows="4" placeholder="One per line, or separated by commas"></textarea>
 		</label>
-		<fieldset>
-			<label><input type="checkbox" name="present"> Only sets found in the rompath</label>
-			<label><input type="checkbox" name="force"> Run sets that already have a result</label>
-			<label><input type="checkbox" name="retry-errors"> Run sets whose result is an error</label>
-			<label><input type="checkbox" name="verify"> Verify successes not verified yet</label>
-			<label><input type="checkbox" name="dat"> Write credits.dat only, run nothing</label>
+		<fieldset id="flags">
+			<label data-tooltip="Skips sets whose ROMs (or parent's) are not in the rompath"><input type="checkbox" name="present"> Only sets found in the rompath</label>
+			<label data-tooltip="Otherwise sets with a result are skipped; the new result replaces the old"><input type="checkbox" name="force"> Run sets that already have a result</label>
+			<label data-tooltip="Timeouts and crashes run again; other results are kept"><input type="checkbox" name="retry-errors"> Run sets whose result is an error</label>
+			<label data-tooltip="Re-runs new successes checking only their own result; credits.dat takes verified ones only"><input type="checkbox" name="verify"> Verify successes not verified yet</label>
+			<label data-tooltip="Publish does this too, and copies the file for the plugin"><input type="checkbox" name="dat"> Write credits.dat only, run nothing</label>
 		</fieldset>
 		<div class="grid">
-			<label>Jobs <input name="jobs" type="number" min="1" value="<?= $jobs ?>" placeholder="CPU count"></label>
-			<label>Timeout, s <input name="timeout" type="number" min="1" placeholder="600"></label>
-			<label>Emulated seconds <input name="seconds" type="number" min="1" placeholder="300"></label>
-			<label>Lowest driver status
+			<label data-tooltip="MAME processes at once; lower it if big sets run out of memory">Jobs <input name="jobs" type="number" min="1" value="<?= $jobs ?>" placeholder="CPU count"></label>
+			<label data-tooltip="Real time a set may take before it counts as a timeout">Timeout, s <input name="timeout" type="number" min="1" placeholder="600"></label>
+			<label data-tooltip="Game time a set may use; slow-booting games need more">Emulated seconds <input name="seconds" type="number" min="1" placeholder="300"></label>
+			<label data-tooltip="Sets whose MAME driver is below it are not run, and their results are removed">Lowest driver status
 				<select name="status">
 					<option value="">imperfect (default)</option>
 					<option>good</option>
@@ -41,7 +53,7 @@
 				</select>
 			</label>
 		</div>
-		<label>Extra MAME arguments <input name="extra"></label>
+		<label data-tooltip="Added to every MAME command, e.g. -nodrc">Extra MAME arguments <input name="extra"></label>
 		<button>Start</button>
 	</form>
 <?php endif ?>
