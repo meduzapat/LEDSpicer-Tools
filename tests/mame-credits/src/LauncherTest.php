@@ -166,15 +166,17 @@ final class LauncherTest extends TestCase {
 		$this->assertSame('any', $this->column('ok', 'encoding'));
 	}
 
-	public function testOtherVersionsResultIsTheFirstHintUnlessItFailedVerify(): void {
-		mkdir("$this->temp/results/mame_0998", 0755, true);
+	public function testOwnResultThenHintsFileUnlessTheyFailedVerify(): void {
 		$row = array_fill_keys(Results::COLUMNS, '');
 		$row = [...$row, 'set' => 'ok', 'status' => 'success', 'cpu' => ':maincpu', 'space' => 'program', 'address' => '10', 'encoding' => 'bin'];
-		Tsv::write("$this->temp/results/mame_0998/results.tsv", Results::COLUMNS, [$row]);
-		$this->discover('--sets', 'ok');
-		$this->assertSame('previous_version', $this->column('ok', 'method'));
-		Tsv::write("$this->temp/results/mame_0998/results.tsv", Results::COLUMNS, [[...$row, 'verified' => 'no']]);
-		$this->discover('--sets', 'ok', '--force');
+		Tsv::write("$this->temp/other.tsv", Results::COLUMNS, [$row]);
+		$this->discover('--sets', 'ok', '--hints', "$this->temp/other.tsv");
+		$this->assertSame('file', $this->column('ok', 'method'));
+		$this->discover('--sets', 'ok', '--force', '--hints', "$this->temp/other.tsv");
+		$this->assertSame('previous', $this->column('ok', 'method'));
+		$this->edit('ok', ['verified' => 'no']);
+		Tsv::write("$this->temp/other.tsv", Results::COLUMNS, [[...$row, 'verified' => 'no']]);
+		$this->discover('--sets', 'ok', '--force', '--hints', "$this->temp/other.tsv");
 		$this->assertSame('search', $this->column('ok', 'method'));
 	}
 }

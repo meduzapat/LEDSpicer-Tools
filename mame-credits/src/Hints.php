@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace LEDSpicerTools\MameCredits;
 
 /**
- * Known counter locations to verify before searching, best first: the same set in another MAME
- * version, the parent, the BIOS family once PROMOTE parents agree, the parent in another version.
+ * Known counter locations to verify before searching, best first: the set's own previous result, the parent, the
+ * BIOS family once PROMOTE parents agree, then the set and its parent in a hints file (another MAME version's results).
  */
 final class Hints {
 
 	/// Parents of a BIOS family that must agree before their counter is tried on the other members.
 	public const PROMOTE = 3;
 
-	/** @var list<array<string, array<string, string>>> rows of the other versions, newest first. */
-	private array $previous = [];
+	/** @var array<string, array<string, string>> rows of the hints file, none without one. */
+	private array $file = [];
 
 	/** @var array<string, array<string, array<string, true>>> family, then location, then voting parents. */
 	private array $votes = [];
@@ -22,13 +22,9 @@ final class Hints {
 	/**
 	 * @param array<string, Machine> $machines
 	 */
-	public function __construct(private readonly array $machines, string $resultsRoot, string $current, Results $results) {
-		$paths = glob("$resultsRoot/mame_*/results.tsv");
-		rsort($paths);
-		foreach ($paths as $path) {
-			if (basename(dirname($path)) !== $current)
-				$this->previous[] = Results::read($path);
-		}
+	public function __construct(private readonly array $machines, ?string $file, Results $results) {
+		if ($file !== null)
+			$this->file = Results::read($file);
 		foreach ($results->rows() as $row)
 			$this->record($row);
 	}
@@ -58,18 +54,18 @@ final class Hints {
 	 * Hints for discover.lua, "method,cpu,space,address,encoding;...".
 	 */
 	public function for(Machine $machine, Results $results): string {
-		$hints = [];
-		foreach ($this->previous as $rows)
-			$hints[] = self::hint('previous_version', $rows[$machine->name] ?? null);
-		$hints[] = self::hint('parent', $results->row($machine->cloneof));
+		$hints = [
+			self::hint('previous', $results->row($machine->name)),
+			self::hint('parent', $results->row($machine->cloneof)),
+		];
 		foreach ($this->votes[$this->family($machine)] ?? [] as $location => $parents) {
 			if (count($parents) >= self::PROMOTE)
 				$hints[] = "family,$location";
 		}
-		foreach ($this->previous as $rows)
-			$hints[] = self::hint('parent_previous', $rows[$machine->cloneof] ?? null);
+		$hints[] = self::hint('file', $this->file[$machine->name] ?? null);
+		$hints[] = self::hint('file_parent', $this->file[$machine->cloneof] ?? null);
 		// One try per location, the best method's: a hint that fails costs its whole confirmation time
-		// (defence: the same location from previous_version and parent_previous outran -str).
+		// (defence: the same location from two methods outran -str).
 		$unique = [];
 		foreach (array_filter($hints) as $hint)
 			$unique[explode(',', $hint, 2)[1]] ??= $hint;

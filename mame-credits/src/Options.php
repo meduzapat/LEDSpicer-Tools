@@ -17,6 +17,7 @@ Usage: discover.php [options] [-- extra MAME arguments]
   --force         run sets that already have a result
   --retry-errors  run sets whose result is an error
   --verify        re-run successes not verified yet, checking only their own result
+  --hints FILE    another MAME version's results.tsv, its locations tried after the set's own and its parent's
   --dat           write credits.dat from the verified successes, run nothing
   --jobs N        parallel MAME processes (default: CPU count)
   --timeout S     wall clock seconds per set (default: 600)
@@ -50,6 +51,8 @@ TXT;
 		$data   = '.',
 		$status = 'imperfect';
 
+	public ?string $hints = null;
+
 	/**
 	 * @param string[] $args arguments without the program name.
 	 */
@@ -65,6 +68,7 @@ TXT;
 				'--retry-errors' => $this->retryErrors = true,
 				'--verify'       => $this->verify = true,
 				'--dat'          => $this->dat = true,
+				'--hints'        => $this->hints = self::value($arg, $args),
 				'--jobs'         => $this->jobs = self::number($arg, $args),
 				'--timeout'      => $this->timeout = self::number($arg, $args),
 				'--seconds'      => $this->seconds = self::number($arg, $args),

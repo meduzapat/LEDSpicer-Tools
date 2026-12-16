@@ -68,7 +68,7 @@ final class Launcher {
 			echo "$this->resultsDir/credits.dat\n";
 			return 0;
 		}
-		$this->hints = new Hints($machines, "{$this->options->data}/results", $this->mame->folder, $results);
+		$this->hints = new Hints($machines, $this->options->hints, $results);
 		[$queue, $skipped] = $this->queue($machines, $results);
 
 		mkdir($this->tempRoot, 0755, true);

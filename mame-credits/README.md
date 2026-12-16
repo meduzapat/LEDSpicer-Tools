@@ -49,9 +49,9 @@ Arguments after `--` are passed to MAME.
 One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search.lua`):
 
 1. Free play switches are turned off; a game with no paid setting ends as `freeplay_only`.
-2. **Hints** first: known locations from other MAME versions, the parent, or the BIOS family once
-   3 parents agree. A hint is confirmed by coins the way the search confirms a counter; a confirmed hint
-   replaces the search.
+2. **Hints** first: the set's own previous result, the parent, the BIOS family once 3 parents agree, then
+   the set and its parent in the `--hints` file. A hint is confirmed by coins the way the search confirms a
+   counter; a confirmed hint replaces the search.
 3. **Search**: coins go in while every readable byte is compared; a byte that steps with the coins
    (1 or more credits per pattern of coins, steps differing by 1 at most) and holds through idle windows
    is a counter. Regions, most plausible first: the main CPU's RAM (`:maincpu`, else the first CPU with a
@@ -88,16 +88,14 @@ Verify runs check a success's own location only, on fresh directories.
 
 ## Several MAME versions
 
-Results are kept per MAME version, named from the binary's version, so versions never overwrite each other.
-To work with several versions:
+Results are kept per MAME version, named from the binary's version, and a run reads only its own version's.
+To move to another version:
 
-- Build or install each version separately, and give each its own working directory holding a `mame.ini`
-  with that version's rompath and a `PATH` entry (e.g. a `bin/mame` link) for that version's binary.
-- Run the tool from the version's working directory, with the same `--data DIR` for all versions.
-- A run uses the other versions' **verified** results as hints, re-checked, never copied: verify one
-  version before running the next, and the next mostly confirms known locations instead of searching.
+- Build or install it separately, with its own working directory holding a `mame.ini` with its rompath and a
+  `PATH` entry (e.g. a `bin/mame` link) for its binary.
+- Run it with `--hints <data>/results/mame_<old>/results.tsv`: the old version's locations are tried before
+  searching, re-checked, never copied. Rows that failed verify are no hints.
 - `config/` lines with a version constraint apply to the matching versions only.
-- Run one version at a time; parallel runs share the CPU.
 
 ## Configuration
 
