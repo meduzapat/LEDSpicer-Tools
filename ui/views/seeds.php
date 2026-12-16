@@ -1,19 +1,12 @@
 <?php use LEDSpicerTools\Ui\Seeder, LEDSpicerTools\Ui\View; ?>
-<?php if (!$versions): ?>
-	<p><a href="/versions">Add a MAME version</a> first.</p>
+<?php if ($version === null): ?>
+	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php else: ?>
-	<?php $hidden = '<input type="hidden" name="version" value="' . View::e($version) . '"><input type="hidden" name="source" value="' . View::e($source) . '">' ?>
+	<?php $hidden = '<input type="hidden" name="source" value="' . View::e($source) . '">' ?>
 	<p>A seed is a set's NVRAM, and its CFG when kept, saved right after its first-boot setup by hand, with no coins.
 		Every profiler run starts that set from a copy of it. MAME opens on this computer's display.</p>
 	<form method="get">
 		<fieldset <?= $active !== null ? 'disabled' : '' ?>><div class="grid">
-			<label>MAME version
-				<select name="version">
-					<?php foreach ($versions as $folder): ?>
-						<option <?= $folder === $version ? 'selected' : '' ?>><?= View::e($folder) ?></option>
-					<?php endforeach ?>
-				</select>
-			</label>
 			<label>Queue
 				<select name="source">
 					<option value="">Results found:needs_setup</option>
@@ -29,7 +22,7 @@
 	<?php if ($set !== null): ?>
 		<?php $session = $seeder->session($set) ?>
 		<article>
-			<header><strong><?= View::e($set) ?></strong><?= isset($titles[$set]) ? ': ' . View::e($titles[$set]) : '' ?><?php if ($source === '' && in_array($set, $queue, true)): ?> <a href="/set?version=<?= urlencode($version) ?>&set=<?= urlencode($set) ?>">result</a><?php endif ?></header>
+			<header><strong><?= View::e($set) ?></strong><?= isset($titles[$set]) ? ': ' . View::e($titles[$set]) : '' ?><?php if ($source === '' && in_array($set, $queue, true)): ?> <a href="/set?set=<?= urlencode($set) ?>">result</a><?php endif ?></header>
 			<?php if ($session === null): ?>
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
@@ -90,7 +83,7 @@
 						<form method="post" class="inline">
 							<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($name) ?>">
 							<?php if ($active === null): ?>
-								<a href="/seeds?<?= View::e(http_build_query(['version' => $version, 'source' => $source, 'set' => $name])) ?>" role="button" class="secondary">Re-seed</a>
+								<a href="/seeds?<?= View::e(http_build_query(['source' => $source, 'set' => $name])) ?>" role="button" class="secondary">Re-seed</a>
 							<?php endif ?>
 							<button name="action" value="profile" class="secondary" <?= $busy ? 'disabled' : '' ?>>Profile now</button>
 							<button name="action" value="delete" class="secondary outline" <?= $active !== null ? 'disabled' : '' ?>>Delete</button>

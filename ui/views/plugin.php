@@ -1,25 +1,15 @@
 <?php use LEDSpicerTools\Ui\PluginTest, LEDSpicerTools\Ui\View; ?>
-<?php if (!$versions): ?>
-	<p><a href="/versions">Add a MAME version</a> first.</p>
+<?php if ($version === null): ?>
+	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php elseif ($active === null): ?>
 	<p>Plays a set in a MAME window with the coinop plugin, from a fresh copy of its seed, and checks what the plugin
 		reports. MAME opens on this computer's display.</p>
-	<form method="get">
-		<label>MAME version
-			<select name="version" data-submit>
-				<?php foreach ($versions as $folder): ?>
-					<option <?= $folder === $version ? 'selected' : '' ?>><?= View::e($folder) ?></option>
-				<?php endforeach ?>
-			</select>
-		</label>
-	</form>
 	<?php foreach ($problems as [$message, $link, $blocking]): ?>
 		<p class="<?= $blocking ? 'problem' : 'warning' ?>"><?= View::e($message) ?>. <a href="<?= $link ?>">Fix it →</a></p>
 	<?php endforeach ?>
 	<?php $launchable = !array_filter(array_column($problems, 2)) ?>
 	<?php if ($launchable): ?>
 		<form method="post" class="grid launch">
-			<input type="hidden" name="version" value="<?= View::e($version) ?>">
 			<input name="set" value="<?= View::e($set) ?>" list="sets" autocomplete="off" required aria-label="Set"
 				placeholder="Search <?= count($sets) ?> sets in credits.dat by set or title">
 			<datalist id="sets"><?php foreach ($sets as $option): ?><option value="<?= View::e($option) ?>"><?php endforeach ?></datalist>
@@ -35,7 +25,7 @@
 				<?php foreach ($results as $row): ?>
 					<tr><td><?= View::e($row['set']) ?><?php if (isset($titles[$row['set']])): ?><br><small><?= View::e($titles[$row['set']]) ?></small><?php endif ?></td><td><?= $row['result'] ?></td><td><?= View::e($row['failed']) ?></td><td><?= View::e($row['notes']) ?></td><td><?= $row['date'] ?></td>
 						<?php if ($launchable): ?>
-							<td><form method="post"><input type="hidden" name="version" value="<?= View::e($version) ?>"><input type="hidden" name="set" value="<?= View::e($row['set']) ?>"><button name="action" value="launch" class="secondary">Retest</button></form></td>
+							<td><form method="post"><input type="hidden" name="set" value="<?= View::e($row['set']) ?>"><button name="action" value="launch" class="secondary">Retest</button></form></td>
 						<?php endif ?>
 					</tr>
 				<?php endforeach ?>
@@ -44,7 +34,7 @@
 	<?php endif ?>
 <?php else: ?>
 	<?php $state = $test->state() ?>
-	<?php $hidden = '<input type="hidden" name="version" value="' . View::e($version) . '"><input type="hidden" name="set" value="' . View::e($set) . '">' ?>
+	<?php $hidden = '<input type="hidden" name="set" value="' . View::e($set) . '">' ?>
 	<h2><?= View::e($set) ?><?= isset($titles[$set]) ? ': ' . View::e($titles[$set]) : '' ?> <small>(<?= View::e($version) ?>, profile <?= View::e($active['profile']) ?>)</small></h2>
 	<form method="post" class="inline">
 		<?= $hidden ?>

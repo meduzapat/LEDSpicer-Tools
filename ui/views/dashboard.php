@@ -1,4 +1,7 @@
 <?php use LEDSpicerTools\Ui\View; ?>
+<?php if ($folder === null): ?>
+	<p><a href="/settings">Set the MAME directory</a> first.</p>
+<?php endif ?>
 <?php if ($current): ?>
 	<article>
 		<header>Running: <a href="/run?name=current"><?= View::e($current->title()) ?></a></header>
@@ -17,17 +20,32 @@
 		<?php $run = $archived; require __DIR__ . '/progress.php' ?>
 	</article>
 <?php endif ?>
-<h2>Results</h2>
-<?php if (!$counts): ?>
-	<p>No results yet.</p>
-<?php endif ?>
-<?php foreach ($counts as $folder => $results): ?>
-	<details>
-		<summary><a href="/results?version=<?= View::e($folder) ?>"><?= View::e($folder) ?></a>: <?= array_sum($results) ?> sets</summary>
+<?php if ($folder !== null): ?>
+	<h2>Results on <?= View::e($folder) ?></h2>
+	<?php if (!$counts): ?>
+		<p>No results yet.</p>
+	<?php else: ?>
 		<table>
-			<?php foreach ($results as $result => $count): ?>
-				<tr><td><a href="/results?version=<?= View::e($folder) ?>&amp;status=<?= urlencode($result) ?>"><?= View::e($result) ?></a></td><td class="number"><?= $count ?></td></tr>
+			<?php foreach ($counts as $result => $count): ?>
+				<tr><td><a href="/results?status=<?= urlencode($result) ?>"><?= View::e($result) ?></a></td><td class="number"><?= $count ?></td></tr>
 			<?php endforeach ?>
+			<tr><th>Total</th><th class="number"><?= array_sum($counts) ?></th></tr>
 		</table>
-	</details>
-<?php endforeach ?>
+	<?php endif ?>
+<?php endif ?>
+<?php if ($history): ?>
+	<h2>Runs</h2>
+	<table>
+		<thead><tr><th>Started</th><th>Run</th><th>State</th><th>Exit</th></tr></thead>
+		<tbody>
+			<?php foreach ($history as $run): ?>
+				<tr>
+					<td><?= date('Y-m-d H:i', $run->started()) ?></td>
+					<td><a href="/run?name=<?= View::e($run->name()) ?>"><?= View::e($run->title()) ?></a></td>
+					<td><?= $run->state()->value ?></td>
+					<td><?= $run->exitCode() ?></td>
+				</tr>
+			<?php endforeach ?>
+		</tbody>
+	</table>
+<?php endif ?>

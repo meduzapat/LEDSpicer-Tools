@@ -19,23 +19,25 @@ final class Pages {
 
 	private readonly Lists $lists;
 
+	private ?MameDirectory $mame = null;
+
 	public function __construct(private readonly Settings $settings) {
 		$this->runs  = new Runs($settings->work, $settings->keepRuns);
 		$this->lists = new Lists($settings->work);
 	}
 
 	/**
-	 * The run in progress, or the one that ended since the last visit, and the results per version.
+	 * The run in progress, or the one that ended since the last visit, the MAME version's results and the run history.
 	 */
 	public function dashboard(): void {
-		$counts = [];
-		foreach (ResultsTable::folders($this->settings->work) as $folder)
-			$counts[$folder] = ResultsTable::open($this->settings->work, $folder)->counts();
+		$folder = $this->folder();
 		View::render('dashboard', 'Dashboard', [
 			'archived' => $this->runs->archive(),
 			'current'  => $this->runs->current(),
 			'seeding'  => (new Seeder($this->settings->work))->active(),
-			'counts'   => $counts,
+			'folder'   => $folder,
+			'counts'   => $this->table($folder)?->counts(),
+			'history'  => $this->runs->history(),
 		]);
 	}
 
@@ -45,6 +47,7 @@ final class Pages {
 			$this->settings->port     = (int) $_POST['port'];
 			$this->settings->keepRuns = (int) $_POST['keep_runs'];
 			$this->settings->jobs     = $_POST['jobs'];
+			$this->settings->mame     = $_POST['mame'] === '' ? '' : (realpath(rtrim($_POST['mame'], '/')) ?: throw new \InvalidArgumentException("No such directory: $_POST[mame]"));
 			// Login fields are disabled, so not sent, on a loopback address; an empty password keeps the saved one.
 			if (isset($_POST['user'])) {
 				$this->settings->user = $_POST['user'];
@@ -54,27 +57,24 @@ final class Pages {
 					$this->settings->password = password_hash($_POST['password'], PASSWORD_DEFAULT);
 			}
 			$this->settings->save();
+			$this->mame = null;
+			// A new MAME directory gets its missing folders, as MAME would need them.
+			$this->mame()?->prepare();
 			View::redirect('/settings');
 			return;
 		}
-		View::render('settings', 'Settings', ['settings' => $this->settings]);
+		View::render('settings', 'Settings', ['settings' => $this->settings, 'mame' => $this->mame(), 'folder' => $this->folder()]);
 	}
 
-	public function versions(): void {
-		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			match ($_POST['action']) {
-				'add'     => $this->addVersion(rtrim($_POST['path'], '/')),
-				'remove'  => $this->removeVersion($_POST['folder']),
-				'prepare' => (new MameDirectory($this->settings->versions[$_POST['folder']]))->prepare(),
-				'fetch'   => (new MameDirectory($this->settings->versions[$_POST['folder']]))->fetch($_POST['file'], $_POST['source']),
-			};
-			View::redirect('/versions');
-			return;
-		}
-		$checks = [];
-		foreach ($this->settings->versions as $folder => $path)
-			$checks[$folder] = (new MameDirectory($path))->check();
-		View::render('versions', 'MAME versions', ['versions' => $this->settings->versions, 'checks' => $checks]);
+	/**
+	 * The MAME directory's own actions: creating its missing folders, fetching a support file.
+	 */
+	public function mameAction(): void {
+		match ($_POST['action']) {
+			'prepare' => $this->mame()->prepare(),
+			'fetch'   => $this->mame()->fetch($_POST['file'], $_POST['source']),
+		};
+		View::redirect('/settings');
 	}
 
 	public function profiler(): void {
@@ -82,21 +82,21 @@ final class Pages {
 			$form = $_POST;
 			if ($form['list'] !== '')
 				$form['sets'] .= "\n" . implode("\n", $this->lists->get($form['list']));
-			$this->profile(new ProfilerCommand($form, array_intersect_key($this->settings->versions, array_flip($form['versions'] ?? []))));
+			$this->profile(new ProfilerCommand($form, $this->folder(), $this->settings->mame));
 			View::redirect('/run?name=current');
 			return;
 		}
+		$folder = $this->folder();
 		View::render('profiler', 'Profiler', [
-			'versions' => $this->settings->versions,
+			'folder'   => $folder,
+			// Another version's results, offered as hints; the version run never hints itself.
+			'hints'    => array_values(array_diff(ResultsTable::folders($this->settings->work), [$folder])),
+			'work'     => $this->settings->work,
 			'current'  => $this->runs->current(),
 			'lists'    => $this->lists->all(),
 			'list'     => $_GET['list'] ?? '',
 			'jobs'     => $this->settings->jobs,
 		]);
-	}
-
-	public function runs(): void {
-		View::render('runs', 'Runs', ['current' => $this->runs->current(), 'history' => $this->runs->history()]);
 	}
 
 	public function run(): void {
@@ -107,7 +107,7 @@ final class Pages {
 				'rerun'  => $this->runs->start($run->title(), $run->script(), $run->files()),
 				'delete' => $this->runs->delete($run->name()),
 			};
-			View::redirect($_POST['action'] === 'delete' ? '/runs' : '/run?name=current');
+			View::redirect($_POST['action'] === 'delete' ? '/' : '/run?name=current');
 			return;
 		}
 		View::render('run', $run->title(), ['run' => $run, 'busy' => (bool) $this->runs->current()]);
@@ -179,9 +179,8 @@ final class Pages {
 	 * A POST saves the filtered sets as a list.
 	 */
 	public function results(): void {
-		$folders = ResultsTable::folders($this->settings->work);
-		$folder  = $_REQUEST['version'] ?? $folders[0] ?? null;
-		$table   = $folder ? ResultsTable::open($this->settings->work, $folder) : null;
+		$folder  = $this->folder();
+		$table   = $this->table($folder);
 		$status  = $_REQUEST['status'] ?? '';
 		$search  = $_REQUEST['search'] ?? '';
 		$titles  = $this->titles($folder);
@@ -196,7 +195,6 @@ final class Pages {
 			return;
 		}
 		View::render('results', 'Results', [
-			'folders' => $folders,
 			'folder'  => $folder,
 			'table'   => $table,
 			'status'  => $status,
@@ -208,125 +206,72 @@ final class Pages {
 	}
 
 	public function set(): void {
-		$table = ResultsTable::open($this->settings->work, $_GET['version']);
-		$set   = $_GET['set'];
-		$log   = "{$this->settings->work}/results/$_GET[version]/logs/$set.log";
-		$title = $this->titles($_GET['version'])[$set] ?? null;
+		$folder = $this->folder();
+		$set    = $_GET['set'];
+		$log    = "{$this->settings->work}/results/$folder/logs/$set.log";
+		$title  = $this->titles($folder)[$set] ?? null;
+		$table  = $this->table($folder);
 		View::render('set', $title === null ? $set : "$set: $title", [
-			'folder' => $_GET['version'],
+			'folder' => $folder,
 			'row'    => $table->rows[$set] ?? throw new \InvalidArgumentException("No result for $set"),
 			'log'    => is_file($log) ? file_get_contents($log) : null,
 		]);
 	}
 
 	/**
-	 * Two versions' results side by side per set; a POST saves the filtered sets as a list.
-	 */
-	public function compare(): void {
-		$folders = ResultsTable::folders($this->settings->work);
-		$a       = $_REQUEST['a'] ?? $folders[1] ?? null;
-		$b       = $_REQUEST['b'] ?? $folders[0] ?? null;
-		$filter  = $_REQUEST['filter'] ?? 'differ';
-		$rows    = [];
-		if ($a && $b) {
-			$left  = ResultsTable::open($this->settings->work, $a)->rows;
-			$right = ResultsTable::open($this->settings->work, $b)->rows;
-			foreach ($left + $right as $set => $ignored) {
-				$row = [self::summary($left[$set] ?? null), self::summary($right[$set] ?? null)];
-				if (match ($filter) {
-					'all'    => true,
-					'differ' => $row[0] !== $row[1],
-					'a'      => self::success($row[0]) && !self::success($row[1]),
-					'b'      => self::success($row[1]) && !self::success($row[0]),
-				})
-					$rows[(string) $set] = $row;
-			}
-		}
-		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$this->lists->save($_POST['name'], array_map('strval', array_keys($rows)));
-			View::redirect('/list?name=' . urlencode($_POST['name']));
-			return;
-		}
-		View::render('compare', 'Compare versions', [
-			'folders' => $folders,
-			'a'       => $a,
-			'b'       => $b,
-			'filter'  => $filter,
-			'total'   => count($rows),
-			'rows'    => array_slice($rows, 0, self::MAX_ROWS, true),
-			'titles'  => $this->titles($b) + $this->titles($a),
-		]);
-	}
-
-	/**
-	 * Runs generate.php with a version's MAME; shows the report of the last file written.
-	 */
-	public function gameData(): void {
-		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$this->settings->gameData = $_POST['out'];
-			$this->settings->save();
-			$generate = escapeshellarg(dirname(__DIR__, 2) . '/gamedata/generate.php');
-			$script   = Run::section('gamedata')
-				. 'mkdir -p ' . escapeshellarg(dirname($_POST['out'])) . "\n"
-				. 'cd ' . escapeshellarg($this->settings->versions[$_POST['version']]) . "\n"
-				. escapeshellarg(PHP_BINARY) . " $generate --mame ./mame --out " . escapeshellarg($_POST['out']) . "\n";
-			$this->runs->start("gameData from $_POST[version]", $script);
-			View::redirect('/run?name=current');
-			return;
-		}
-		$info   = pathinfo($this->settings->gameData);
-		$report = "$info[dirname]/$info[filename]-report.tsv";
-		$rows   = is_file($report) ? Tsv::read($report, Builder::REPORT) : [];
-		$reason = $_GET['reason'] ?? '';
-		$counts = array_count_values(array_column($rows, 1));
-		arsort($counts);
-		View::render('gamedata', 'gameData', [
-			'settings' => $this->settings,
-			'report'   => $report,
-			'written'  => is_file($this->settings->gameData) ? filemtime($this->settings->gameData) : null,
-			'counts'   => $counts,
-			'reason'   => $reason,
-			'rows'     => $reason === '' ? [] : array_filter($rows, fn(array $row): bool => $row[1] === $reason),
-		]);
-	}
-
-	/**
-	 * Per version: the results' credits.dat against the published copy; a POST writes the dat and publishes it.
+	 * gameData and credits.dat from the same settings, published together; the last gameData's report.
+	 * A POST writes both and copies the dat into place.
 	 */
 	public function publish(): void {
+		$folder = $this->folder();
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$folder = $_POST['folder'];
-			if ($_POST['path'] !== $this->settings->dat($folder)) {
-				$this->settings->dats[$folder] = $_POST['path'];
-				$this->settings->save();
-			}
-			$directory = escapeshellarg($this->settings->versions[$folder]);
-			$this->runs->start("Publish $folder", Run::section($folder) . "cd $directory\n"
-				. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/mame-credits/discover.php')
+			$this->settings->gameData = $_POST['gamedata'];
+			if ($_POST['dat'] !== $this->settings->dat($folder))
+				$this->settings->dat = $_POST['dat'];
+			$this->settings->save();
+			$directory = escapeshellarg($this->settings->mame);
+			$tools     = dirname(__DIR__, 2);
+			$this->runs->start("Publish $folder", "cd $directory\n"
+				. Run::section('gamedata')
+				. 'mkdir -p ' . escapeshellarg(dirname($_POST['gamedata'])) . "\n"
+				. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/gamedata/generate.php") . ' --mame ./mame --out ' . escapeshellarg($_POST['gamedata']) . "\n"
+				. Run::section($folder)
+				. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/mame-credits/discover.php")
 				. ' --data ' . escapeshellarg($this->settings->work) . " --dat\n"
-				. 'mkdir -p ' . escapeshellarg(dirname($_POST['path'])) . "\n"
-				. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($_POST['path']) . "\n");
+				. 'mkdir -p ' . escapeshellarg(dirname($_POST['dat'])) . "\n"
+				. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($_POST['dat']) . "\n");
 			View::redirect('/run?name=current');
 			return;
 		}
-		$dats = [];
-		foreach (array_keys($this->settings->versions) as $folder) {
-			$written   = "{$this->settings->work}/results/$folder/credits.dat";
-			$published = $this->settings->dat($folder);
-			$dats[$folder] = [
+		$written   = "{$this->settings->work}/results/$folder/credits.dat";
+		$published = $this->settings->dat($folder ?? '');
+		$info      = pathinfo($this->settings->gameData);
+		$report    = "$info[dirname]/$info[filename]-report.tsv";
+		$rows      = is_file($report) ? Tsv::read($report, Builder::REPORT) : [];
+		$reason    = $_GET['reason'] ?? '';
+		$counts    = array_count_values(array_column($rows, 1));
+		arsort($counts);
+		View::render('publish', 'Publish', [
+			'folder'    => $folder,
+			'settings'  => $this->settings,
+			'dat'       => [
 				'path'      => $published,
 				'written'   => is_file($written) ? filemtime($written) : null,
 				'published' => is_file($published) ? filemtime($published) : null,
 				'changes'   => is_file($written) && is_file($published) ? self::changes($written, $published) : null,
-			];
-		}
-		View::render('publish', 'Publish', ['dats' => $dats]);
+			],
+			'report'    => $report,
+			'generated' => is_file($this->settings->gameData) ? filemtime($this->settings->gameData) : null,
+			'counts'    => $counts,
+			'reason'    => $reason,
+			'rows'      => $reason === '' ? [] : array_filter($rows, fn(array $row): bool => $row[1] === $reason),
+		]);
 	}
 
 	public function lists(): void {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$sets = $_POST['source'] === 'family'
-				? Lists::family("{$this->settings->work}/cache/$_POST[version]/index.tsv", trim($_POST['key']))
+				? Lists::family("{$this->settings->work}/cache/{$this->folder()}/index.tsv", trim($_POST['key']))
 				: preg_split('/[\s,]+/', $_POST['sets'], -1, PREG_SPLIT_NO_EMPTY);
 			if (!$sets)
 				throw new \InvalidArgumentException('The list would be empty');
@@ -334,8 +279,10 @@ final class Pages {
 			View::redirect('/list?name=' . urlencode($_POST['name']));
 			return;
 		}
-		$indexes = array_map('basename', array_map('dirname', glob("{$this->settings->work}/cache/mame_*/index.tsv")));
-		View::render('lists', 'Set lists', ['lists' => $this->lists->all(), 'indexes' => $indexes]);
+		View::render('lists', 'Set lists', [
+			'lists'  => $this->lists->all(),
+			'family' => is_file("{$this->settings->work}/cache/{$this->folder()}/index.tsv"),
+		]);
 	}
 
 	public function list(): void {
@@ -357,21 +304,21 @@ final class Pages {
 	 */
 	public function seeds(): void {
 		$seeder  = new Seeder($this->settings->work);
-		$version = $_REQUEST['version'] ?? array_key_first($this->settings->versions);
+		$version = $this->folder();
 		$source  = $_REQUEST['source'] ?? '';
-		$back    = '/seeds?' . http_build_query(['version' => $version, 'source' => $source]);
+		$back    = '/seeds?' . http_build_query(['source' => $source]);
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$set = $_POST['set'];
 			match ($_POST['action']) {
-				'open'       => $seeder->open($set, $version, $this->settings->versions[$version]),
+				'open'       => $seeder->open($set, $version, $this->settings->mame),
 				'good'       => $seeder->good($set, $version, isset($_POST['cfg'])),
 				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
 				'ignore'     => $seeder->ignore($set, $version, $_POST['cause'], $_POST['note']),
 				'skip'       => $seeder->discard($set),
-				'test'       => $seeder->test($set, $this->settings->versions[$version]),
+				'test'       => $seeder->test($set, $this->settings->mame),
 				'delete'     => $seeder->delete($set),
 				'profile'    => $this->profile(
-					new ProfilerCommand(['sets' => $set, 'force' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + array_fill_keys(ProfilerCommand::VALUES, ''), $this->settings->versions)
+					new ProfilerCommand(['sets' => $set, 'force' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + array_fill_keys(ProfilerCommand::VALUES, ''), $version, $this->settings->mame)
 				),
 			};
 			View::redirect(match ($_POST['action']) {
@@ -382,13 +329,11 @@ final class Pages {
 			});
 			return;
 		}
-		// A session takes the page over, in its own version, until it gets an outcome.
+		// A session takes the page over until it gets an outcome.
 		$active  = $seeder->active();
-		$version = $active === null ? $version : $seeder->session($active)['version'];
 		$queue   = $seeder->queue($source === '' ? $this->needsSetup($version) : $this->lists->get($source));
 		$after = array_search($_GET['after'] ?? null, $queue, true);
 		View::render('seeds', 'Seeds', [
-			'versions' => array_keys($this->settings->versions),
 			'version'  => $version,
 			'source'   => $source,
 			'lists'    => array_keys($this->lists->all()),
@@ -410,19 +355,18 @@ final class Pages {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			match ($_POST['action']) {
 				// The search offers "<set>: <title>".
-				'launch' => $this->launch($test, explode(':', $_POST['set'])[0], $_POST['version']),
+				'launch' => $this->launch($test, explode(':', $_POST['set'])[0]),
 				'stop'   => $test->stop(),
 				'save'   => $test->save(array_filter($_POST['marks'] ?? [], fn(string $mark): bool => $mark !== ''), $_POST['notes']),
 				'skip'   => $test->discard(),
 			};
-			View::redirect('/plugin?' . http_build_query(['version' => $_POST['version']]));
+			View::redirect('/plugin');
 			return;
 		}
 		$active  = $test->active();
-		$version = $active['version'] ?? $_GET['version'] ?? array_key_first($this->settings->versions);
+		$version = $this->folder();
 		$idle    = $active === null && $version !== null;
 		View::render('plugin', 'Plugin test', [
-			'versions' => array_keys($this->settings->versions),
 			'version'  => $version,
 			'set'      => $active['set'] ?? $_GET['set'] ?? '',
 			'active'   => $active,
@@ -460,10 +404,10 @@ final class Pages {
 	 * @return list<array{string, string, bool}> message, link, blocking.
 	 */
 	private function pluginProblems(string $version): array {
-		$mame = new MameDirectory($this->settings->versions[$version]);
+		$mame = $this->mame();
 		$dat  = $mame->plugin() . '/credits.dat';
 		if (!is_dir($mame->plugin()))
-			return [["No coinop plugin in {$mame->plugin()}", '/versions', true]];
+			return [["No coinop plugin in {$mame->plugin()}", '/settings', true]];
 		if (!is_file($dat))
 			return [["No credits.dat in the plugin folder", '/publish', true]];
 		$written = "{$this->settings->work}/results/$version/credits.dat";
@@ -478,19 +422,18 @@ final class Pages {
 	 * @return string[]
 	 */
 	private function pluginSets(string $version): array {
-		$mame = new MameDirectory($this->settings->versions[$version]);
-		$dat  = $mame->plugin() . '/credits.dat';
+		$dat  = $this->mame()->plugin() . '/credits.dat';
 		if (!is_file($dat))
 			return [];
 		$titles = $this->titles($version);
 		return array_map(fn(string $set): string => "$set: $titles[$set]", PluginTest::sets($dat));
 	}
 
-	private function launch(PluginTest $test, string $set, string $version): void {
-		$mame = new MameDirectory($this->settings->versions[$version]);
+	private function launch(PluginTest $test, string $set): void {
+		$mame = $this->mame();
 		$test->launch(
 			$set,
-			$version,
+			$this->folder(),
 			(PluginTest::entry($mame->plugin() . '/credits.dat', $set) ?? throw new \InvalidArgumentException("$set is not in the plugin's credits.dat"))['profile'],
 			$mame->path,
 			PluginTest::port($mame->homepath()),
@@ -499,13 +442,33 @@ final class Pages {
 	}
 
 	/**
-	 * Title by set of a configured MAME version; none for a version folder no longer configured.
+	 * The MAME directory, null until Settings names one.
+	 */
+	private function mame(): ?MameDirectory {
+		return $this->settings->mame === '' ? null : $this->mame ??= new MameDirectory($this->settings->mame);
+	}
+
+	/**
+	 * The MAME directory's version folder, e.g. "mame_0289"; null until Settings names one.
+	 */
+	private function folder(): ?string {
+		return $this->mame()?->mame->folder;
+	}
+
+	/**
+	 * The version's results, null before its first.
+	 */
+	private function table(?string $folder): ?ResultsTable {
+		return in_array($folder, ResultsTable::folders($this->settings->work), true) ? ResultsTable::open($this->settings->work, $folder) : null;
+	}
+
+	/**
+	 * Title by set of the MAME version; none without one.
 	 *
 	 * @return array<string, string>
 	 */
 	private function titles(?string $version): array {
-		$path = $this->settings->versions[$version ?? ''] ?? null;
-		return $path === null ? [] : MameDirectory::titles($path, "{$this->settings->work}/cache/$version/titles.tsv");
+		return $version === null ? [] : MameDirectory::titles($this->settings->mame, "{$this->settings->work}/cache/$version/titles.tsv");
 	}
 
 	/**
@@ -525,23 +488,6 @@ final class Pages {
 	}
 
 	/**
-	 * What compare shows of a results row: its result, counter location, profile and coinage; "-" when missing.
-	 *
-	 * @param ?array<string, string> $row
-	 * @return array{result: string, location: string, profile: string, coinage: string}
-	 */
-	private static function summary(?array $row): array {
-		return $row === null
-			? ['result' => '-', 'location' => '', 'profile' => '', 'coinage' => '']
-			: [
-				'result'   => $row['status'] . ($row['reason'] !== '' ? ":$row[reason]" : ''),
-				'location' => implode(' ', array_filter([$row['cpu'], $row['space'], $row['address'], $row['encoding']])),
-				'profile'  => $row['profile'],
-				'coinage'  => $row['coins_per_credit'],
-			];
-	}
-
-	/**
 	 * Lines only in the new dat and only in the old one, comments aside.
 	 *
 	 * @return array{int, int}
@@ -552,28 +498,5 @@ final class Pages {
 			fn(string $line): bool => !str_starts_with($line, ';')
 		);
 		return [count(array_diff($lines($new), $lines($old))), count(array_diff($lines($old), $lines($new)))];
-	}
-
-	/**
-	 * @param array{result: string} $summary
-	 */
-	private static function success(array $summary): bool {
-		return str_starts_with($summary['result'], 'success');
-	}
-
-	private function addVersion(string $path): void {
-		$directory = new MameDirectory(realpath($path) ?: throw new \InvalidArgumentException("No such directory: $path"));
-		$folder    = $directory->mame->folder;
-		if (isset($this->settings->versions[$folder]))
-			throw new \InvalidArgumentException("$folder is already configured: {$this->settings->versions[$folder]}");
-		$directory->prepare();
-		$this->settings->versions[$folder] = $directory->path;
-		ksort($this->settings->versions);
-		$this->settings->save();
-	}
-
-	private function removeVersion(string $folder): void {
-		unset($this->settings->versions[$folder]);
-		$this->settings->save();
 	}
 }

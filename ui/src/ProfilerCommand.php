@@ -7,7 +7,7 @@ namespace LEDSpicerTools\Ui;
 use LEDSpicerTools\MameCredits\Options;
 
 /**
- * The profiler form as a run script: discover.php once per selected MAME version, in that version's directory.
+ * The profiler form as a run script: discover.php in the MAME directory.
  */
 final class ProfilerCommand {
 
@@ -17,8 +17,8 @@ final class ProfilerCommand {
 	/// Form checkboxes, each the discover.php flag of the same name.
 	public const FLAGS = ['present', 'force', 'retry-errors', 'verify'];
 
-	/// Form numbers and words, each the discover.php option of the same name; empty = the tool's default.
-	public const VALUES = ['jobs', 'timeout', 'seconds', 'status'];
+	/// Form values, each the discover.php option of the same name; empty = the tool's default.
+	public const VALUES = ['jobs', 'timeout', 'seconds', 'status', 'hints'];
 
 	/** @var string[] */
 	public readonly array $sets;
@@ -27,12 +27,10 @@ final class ProfilerCommand {
 	public readonly array $arguments;
 
 	/**
-	 * @param array<string, string|string[]> $form the posted form.
-	 * @param array<string, string> $versions MAME directory by version folder, the selected ones.
+	 * @param array<string, string> $form the posted form.
+	 * @param string $folder version folder of the MAME directory, e.g. "mame_0289".
 	 */
-	public function __construct(array $form, public readonly array $versions) {
-		if (!$versions)
-			throw new \InvalidArgumentException('Select at least one MAME version');
+	public function __construct(array $form, public readonly string $folder, public readonly string $directory) {
 		$this->sets = preg_split('/[\s,]+/', $form['sets'], -1, PREG_SPLIT_NO_EMPTY);
 		$arguments  = [];
 		foreach (self::FLAGS as $flag)
@@ -50,7 +48,7 @@ final class ProfilerCommand {
 	}
 
 	public function title(): string {
-		return 'Profiler ' . implode(', ', array_keys($this->versions)) . ' ' . implode(' ', $this->arguments)
+		return "Profiler $this->folder " . implode(' ', $this->arguments)
 			. ($this->sets ? ' (' . count($this->sets) . ' sets)' : '');
 	}
 
@@ -59,15 +57,11 @@ final class ProfilerCommand {
 	 */
 	public function script(string $work): string {
 		$discover = escapeshellarg(dirname(__DIR__, 2) . '/mame-credits/discover.php');
-		$script   = "run=\$PWD\n";
-		foreach ($this->versions as $folder => $directory) {
-			$quoted  = escapeshellarg($directory);
-			$script .= Run::section($folder) . "cd $quoted\n"
-				. "PATH=$quoted:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . " $discover --data " . escapeshellarg($work)
-				. ($this->sets ? ' --sets @"$run/' . self::SETS . '"' : '')
-				. ($this->arguments ? ' ' . implode(' ', array_map('escapeshellarg', $this->arguments)) : '') . "\n";
-		}
-		return $script;
+		$quoted   = escapeshellarg($this->directory);
+		return "run=\$PWD\n" . Run::section($this->folder) . "cd $quoted\n"
+			. "PATH=$quoted:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . " $discover --data " . escapeshellarg($work)
+			. ($this->sets ? ' --sets @"$run/' . self::SETS . '"' : '')
+			. ($this->arguments ? ' ' . implode(' ', array_map('escapeshellarg', $this->arguments)) : '') . "\n";
 	}
 
 	/**

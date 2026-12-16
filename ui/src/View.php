@@ -18,15 +18,11 @@ final class View {
 	public const NAV = [
 		'/'         => ['Dashboard', 'dashboard'],
 		'/profiler' => ['Profiler', 'profiler'],
-		'/runs'     => ['Runs', 'runs'],
 		'/results'  => ['Results', 'results'],
-		'/compare'  => ['Compare', 'compare'],
 		'/lists'    => ['Set lists', 'lists'],
 		'/seeds'    => ['Seeds', 'seeds'],
 		'/plugin'   => ['Plugin test', 'plugin'],
-		'/gamedata' => ['gameData', 'gamedata'],
 		'/publish'  => ['Publish', 'publish'],
-		'/versions' => ['MAME versions', 'versions'],
 		'/settings' => ['Settings', 'settings'],
 	];
 
@@ -34,16 +30,12 @@ final class View {
 	private const PAGES = [
 		'dashboard' => ['Web-interface', 'dashboard'],
 		'settings'  => ['Web-interface', 'settings'],
-		'versions'  => ['MAME-versions', 'versions'],
 		'profiler'  => ['Profiler', 'profiler'],
-		'runs'      => ['Runs', 'runs'],
 		'run'       => ['Runs', 'runs'],
 		'results'   => ['Profiler-results', 'results'],
 		'set'       => ['Profiler-results', 'results'],
-		'compare'   => ['Profiler-results', 'compare'],
 		'lists'     => ['Set-lists', 'lists'],
 		'list'      => ['Set-lists', 'lists'],
-		'gamedata'  => ['gameData', 'gamedata'],
 		'seeds'     => ['Seeding', 'seeds'],
 		'plugin'    => ['Plugin-test', 'plugin'],
 		'publish'   => ['Publish', 'publish'],

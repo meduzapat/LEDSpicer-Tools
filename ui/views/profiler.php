@@ -1,11 +1,11 @@
 <?php use LEDSpicerTools\Ui\View; ?>
 <?php if ($current && $current->state() === \LEDSpicerTools\Ui\RunState::Running): ?>
 	<p>A run is in progress: <a href="/run?name=current"><?= View::e($current->title()) ?></a>.</p>
-<?php elseif (!$versions): ?>
-	<p><a href="/versions">Add a MAME version</a> first.</p>
+<?php elseif ($folder === null): ?>
+	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php else: ?>
 	<?php $presets = [
-		'Profile new sets'     => [['present'], 'Sets in your rompath with no result yet: the first run on a version, or after adding ROMs', ''],
+		'Profile new sets'     => [['present'], 'Sets in your rompath with no result yet: the first run on a MAME version (pick Hints from), or after adding ROMs', ''],
 		'Profile all again'    => [['force'], 'Every set again, replacing its result: after a profiler update', ''],
 		'Verify results'       => [['verify'], 'Checks new successes once more; only verified ones go to credits.dat', ''],
 		'Retry failed sets'    => [['retry-errors'], 'Sets whose last run ended in a timeout or crash', ''],
@@ -17,12 +17,7 @@
 		<?php endforeach ?>
 	</p>
 	<form method="post">
-		<fieldset>
-			<legend>MAME versions, run one after another</legend>
-			<?php foreach ($versions as $folder => $path): ?>
-				<label><input type="checkbox" name="versions[]" value="<?= View::e($folder) ?>"> <?= View::e($folder) ?></label>
-			<?php endforeach ?>
-		</fieldset>
+		<p>Runs on <?= View::e($folder) ?>.</p>
 		<label>Set list
 			<select name="list" id="list">
 				<option value="">None</option>
@@ -52,6 +47,18 @@
 				</select>
 			</label>
 		</div>
+		<?php if ($hints): ?>
+			<label data-tooltip="Another MAME version's results: their counter locations are tried after the set's own, so a first run on a new version is faster">Hints from
+				<select name="hints">
+					<option value="">None</option>
+					<?php foreach ($hints as $other): ?>
+						<option value="<?= View::e("$work/results/$other/results.tsv") ?>"><?= View::e($other) ?> results</option>
+					<?php endforeach ?>
+				</select>
+			</label>
+		<?php else: ?>
+			<input type="hidden" name="hints" value="">
+		<?php endif ?>
 		<label data-tooltip="Added to every MAME command, e.g. -nodrc">Extra MAME arguments <input name="extra"></label>
 		<button>Start</button>
 	</form>

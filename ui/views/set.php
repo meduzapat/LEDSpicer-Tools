@@ -1,5 +1,5 @@
 <?php use LEDSpicerTools\Ui\View; ?>
-<p><a href="/results?version=<?= View::e($folder) ?>"><?= View::e($folder) ?></a> · <a href="/plugin?<?= View::e(http_build_query(['version' => $folder, 'set' => $row['set']])) ?>">Test plugin</a></p>
+<p><a href="/results"><?= View::e($folder) ?> results</a> · <a href="/plugin?<?= View::e(http_build_query(['set' => $row['set']])) ?>">Test plugin</a></p>
 <table>
 	<?php foreach ($row as $column => $value): ?>
 		<tr><th><?= View::e($column) ?></th><td><?= View::e($value) ?></td></tr>

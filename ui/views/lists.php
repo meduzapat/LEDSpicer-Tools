@@ -1,6 +1,6 @@
 <?php use LEDSpicerTools\Ui\View; ?>
-<p>A list is a file of set names in the working directory, usable by every MAME version and by
-	<code>discover.php --sets @file</code>. The results and compare pages save their filtered sets as lists too.</p>
+<p>A list is a file of set names in the working directory, usable by any MAME version and by
+	<code>discover.php --sets @file</code>. The results page saves its filtered sets as lists too.</p>
 <table>
 	<thead><tr><th>List</th><th class="number">Sets</th></tr></thead>
 	<tbody>
@@ -19,15 +19,12 @@
 			<button>Create</button>
 		</form>
 	</article>
-	<?php if ($indexes): ?>
+	<?php if ($family): ?>
 		<article>
 			<header><strong>New list from a family</strong></header>
 			<form method="post">
 				<input type="hidden" name="source" value="family">
 				<input name="name" pattern="[\w.\-]+" placeholder="List name" aria-label="List name" required>
-				<select name="version" aria-label="MAME version">
-					<?php foreach ($indexes as $folder): ?><option><?= View::e($folder) ?></option><?php endforeach ?>
-				</select>
 				<input name="key" placeholder="sf2, capcom/cps1.cpp or neogeo" aria-label="Family" required>
 				<small>Every set whose name, parent, driver source or BIOS is this.</small>
 				<button>Create</button>

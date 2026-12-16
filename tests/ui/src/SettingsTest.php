@@ -13,7 +13,7 @@ final class SettingsTest extends TestCase {
 
 	public function testDefaultsWithoutFile(): void {
 		$settings = new Settings($this->temp);
-		$this->assertSame(['127.0.0.1', 16164, 10, '', []], [$settings->host, $settings->port, $settings->keepRuns, $settings->jobs, $settings->versions]);
+		$this->assertSame(['127.0.0.1', 16164, 10, '', ''], [$settings->host, $settings->port, $settings->keepRuns, $settings->jobs, $settings->mame]);
 	}
 
 	public function testRoundTripKeepsPathsAsWritten(): void {
@@ -22,15 +22,16 @@ final class SettingsTest extends TestCase {
 		$settings->keepRuns = 5;
 		$settings->jobs     = '8';
 		$settings->gameData = '/g/gameData.xml';
-		$settings->versions = ['mame_0264' => '/home/a b/$HOME;mame'];
-		$settings->dats     = ['mame_0264' => '/p/coinop/credits.dat'];
+		$settings->mame     = '/home/a b/$HOME;mame';
 		$settings->save();
 		$read = new Settings($this->temp);
 		$this->assertSame(
-			['0.0.0.0', 16164, 5, '8', '/g/gameData.xml', ['mame_0264' => '/home/a b/$HOME;mame']],
-			[$read->host, $read->port, $read->keepRuns, $read->jobs, $read->gameData, $read->versions]
+			['0.0.0.0', 16164, 5, '8', '/g/gameData.xml', '/home/a b/$HOME;mame'],
+			[$read->host, $read->port, $read->keepRuns, $read->jobs, $read->gameData, $read->mame]
 		);
-		$this->assertSame(['/p/coinop/credits.dat', "$this->temp/output/credits-0289.dat"], [$read->dat('mame_0264'), $read->dat('mame_0289')]);
+		$this->assertSame("$this->temp/output/credits-0289.dat", $read->dat('mame_0289'));
+		$read->dat = '/p/coinop/credits.dat';
+		$this->assertSame('/p/coinop/credits.dat', $read->dat('mame_0289'));
 	}
 
 	public function testLoginOnlyFromOtherComputersWithBothSet(): void {
