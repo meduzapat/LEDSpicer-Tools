@@ -41,7 +41,8 @@ final class MameDirectoryTest extends TestCase {
 				['plugins', true, '1 entries'],
 				['coinop plugin', true, 'present'],
 				['credits.dat', false, "link to $this->temp/output/credits-0264.dat, target missing"],
-				['catver.ini', false, "missing: copy it to $this->temp/folders/catver.ini"],
+				['catver.ini', false, "missing: fetch it below, or copy it to $this->temp/folders/catver.ini"],
+				['nplayers.ini', false, 'missing, optional: without it gameData has no play modes'],
 			],
 			$directory->check()
 		);
@@ -57,5 +58,22 @@ final class MameDirectoryTest extends TestCase {
 		touch("$this->temp/mame", time() + 1);
 		clearstatcache();
 		$this->assertSame($titles, MameDirectory::titles($this->temp, "$this->temp/cache/titles.tsv"));
+	}
+
+	public function testFetchKeepsOnlyTheFileItClaims(): void {
+		file_put_contents("$this->temp/mame", self::MAME);
+		chmod("$this->temp/mame", 0755);
+		$directory = new MameDirectory($this->temp);
+		file_put_contents("$this->temp/n.ini", ";; NPlayers 0.278 / 06-jul-25 / MAME .278 ;;\r\n[NPlayers]\r\n005=2P alt\r\n");
+		$directory->fetch('nplayers.ini', "$this->temp/n.ini");
+		$this->assertSame(['nplayers.ini', true, 'present, MAME 0.278'], $directory->check()[7]);
+		file_put_contents("$this->temp/page.html", "<html>Not found</html>\n");
+		try {
+			$directory->fetch('catver.ini', "$this->temp/page.html");
+			$this->fail('an error page is no catver.ini');
+		}
+		catch (\UnexpectedValueException) {
+		}
+		$this->assertSame(['nplayers.ini'], array_values(array_diff(scandir("$this->temp/folders"), ['.', '..'])));
 	}
 }

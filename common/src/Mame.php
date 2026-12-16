@@ -27,16 +27,20 @@ final class Mame {
 	/// from the first ui.ini on its inipath, and -showconfig never shows it.
 	public readonly string $catver;
 
+	/// nplayers.ini, found like catver.ini.
+	public readonly string $nplayers;
+
 	public function __construct(public readonly string $binary) {
 		$this->build   = trim(self::capture([$binary, '-version']));
 		$this->version = explode(' ', $this->build)[0];
 		$this->folder  = 'mame_' . str_replace('.', '', $this->version);
 		$config        = self::capture([$binary, '-showconfig']);
 		$this->rompath = self::setting($config, 'rompath');
-		$ui            = current(array_filter(self::files($config, 'inipath', 'ui.ini'), 'is_file'));
+		$ui             = current(array_filter(self::files($config, 'inipath', 'ui.ini'), 'is_file'));
 		// Without a ui.ini MAME uses its default.
-		$catvers       = self::files($ui ? file_get_contents($ui) : "categorypath folders\n", 'categorypath', 'catver.ini');
-		$this->catver  = current(array_filter($catvers, 'is_file')) ?: $catvers[0];
+		$ui             = $ui ? file_get_contents($ui) : "categorypath folders\n";
+		$this->catver   = self::found($ui, 'categorypath', 'catver.ini');
+		$this->nplayers = self::found($ui, 'categorypath', 'nplayers.ini');
 	}
 
 	/**
@@ -72,6 +76,14 @@ final class Mame {
 	 */
 	private static function files(string $config, string $key, string $name): array {
 		return array_map(fn(string $directory): string => "$directory/$name", explode(';', self::setting($config, $key)));
+	}
+
+	/**
+	 * The file in the first directory of a path setting that holds it, else where the first expects it.
+	 */
+	private static function found(string $config, string $key, string $name): string {
+		$files = self::files($config, $key, $name);
+		return current(array_filter($files, 'is_file')) ?: $files[0];
 	}
 
 	private static function capture(array $command): string {

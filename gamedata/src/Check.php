@@ -72,6 +72,10 @@ final class Check {
 		}
 		if (isset($record['b']) && !in_array(count(explode(',', $record['b'])), [1, count($slots)], true))
 			$errors[] = "$where: b is neither one value nor as long as c";
+		if (isset($record['pm']) && !in_array($record['pm'], Machine::PLAY_MODES, true))
+			$errors[] = "$where: unknown pm {$record['pm']}";
+		if (isset($record['sm']) && !in_array($record['sm'], Machine::START_MODES, true))
+			$errors[] = "$where: unknown sm {$record['sm']}";
 		return $errors;
 	}
 

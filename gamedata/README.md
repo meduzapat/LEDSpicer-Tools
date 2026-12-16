@@ -13,12 +13,14 @@ clones as differences from their parent. The file is MAME-version agnostic.
 - A MAME binary, or a saved `mame -listxml` for MAME builds that cannot list.
 - catver.ini from [progettosnaps](https://www.progettosnaps.net/catver/) for the same MAME release, in a directory
   of MAME's `categorypath`; with `--listxml`, given by `--catver`.
+- Optional: nplayers.ini from [nplayers.arcadebelgium.be](https://nplayers.arcadebelgium.be), found like catver.ini;
+  with `--listxml`, given by `--nplayers`. It gives each set its play mode (`pm`); without it no set has one.
 
 ## Usage
 
 ```bash
 ./generate.php --mame mame
-./generate.php --listxml mame0264.xml --catver catver.ini --out gameData.xml
+./generate.php --listxml mame0264.xml --catver catver.ini --nplayers nplayers.ini --out gameData.xml
 ```
 
 It writes `gameData.xml` and `gameData-report.tsv` (set, reason, detail): every excluded set with its reason,
@@ -50,6 +52,6 @@ Kept sets to review: `unknown_control` (a control type the tool does not know, w
 |---|---|
 | `config/categories.txt` | Excluded catver categories; each covers its subcategories. |
 | `config/ignore.txt` | `<set or driver.cpp> <cause>`: sets the filter keeps that are not arcade games. |
-| `config/overrides.txt` | `<set or driver.cpp> name=value ...`: reviewed values for MAME data bugs (`ps`, `cs`, `c`, `b`), and `arcade=yes` to keep a set whatever its category. |
+| `config/overrides.txt` | `<set or driver.cpp> name=value ...`: reviewed values for MAME data bugs (`ps`, `cs`, `c`, `b`), play and start modes nplayers.ini cannot give (`pm=shared`, `sm`), and `arcade=yes` to keep a set whatever its category. |
 
-Clones follow their parent, and a key may end in `@<MAME version>`, as in the other tools.
+Clones follow their parent, `=<set>` names that set only, and a key may end in `@<MAME version>`, as in the other tools.

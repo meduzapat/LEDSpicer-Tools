@@ -21,7 +21,7 @@ final class MameTest extends TestCase {
 		$this->assertSame('0.999', $mame->version);
 		$this->assertSame('mame_0999', $mame->folder);
 		$this->assertStringEndsWith('/mocks/roms;', $mame->rompath);
-		$this->assertSame('folders/catver.ini', $mame->catver);
+		$this->assertSame(['folders/catver.ini', 'folders/nplayers.ini'], [$mame->catver, $mame->nplayers]);
 	}
 
 	public function testRompathExpandsVariables(): void {
@@ -34,7 +34,11 @@ final class MameTest extends TestCase {
 		$mocks = realpath(__DIR__ . '/../mocks');
 		file_put_contents("$this->temp/ui.ini", "historypath               history\ncategorypath              /none;$mocks/gamedata\n");
 		putenv("MOCK_INIPATH=/nowhere;$this->temp");
+		file_put_contents("$this->temp/nplayers.ini", '');
 		$this->assertSame("$mocks/gamedata/catver.ini", self::mame()->catver);
+		// Each file from the first directory holding it.
+		file_put_contents("$this->temp/ui.ini", "categorypath              /none;$mocks/gamedata;$this->temp\n");
+		$this->assertSame("$this->temp/nplayers.ini", self::mame()->nplayers);
 		putenv('MOCK_INIPATH');
 	}
 

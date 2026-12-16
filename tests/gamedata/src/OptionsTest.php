@@ -10,8 +10,8 @@ use PHPUnit\Framework\TestCase;
 final class OptionsTest extends TestCase {
 
 	public function testValuesAndReportPath(): void {
-		$options = new Options(['--listxml', 'lx.xml', '--catver', 'c.ini', '--out', 'out/gd.xml']);
-		$this->assertSame(['', 'lx.xml', 'c.ini'], [$options->mame, $options->listXml, $options->catver]);
+		$options = new Options(['--listxml', 'lx.xml', '--catver', 'c.ini', '--nplayers', 'n.ini', '--out', 'out/gd.xml']);
+		$this->assertSame(['', 'lx.xml', 'c.ini', 'n.ini'], [$options->mame, $options->listXml, $options->catver, $options->nplayers]);
 		$this->assertSame('out/gd-report.tsv', $options->report());
 		$this->assertSame('./gameData-report.tsv', (new Options(['--mame', 'mame']))->report());
 	}
@@ -21,6 +21,7 @@ final class OptionsTest extends TestCase {
 			[['--catver', 'c.ini']],
 			[['--mame', 'mame', '--listxml', 'lx.xml', '--catver', 'c.ini']],
 			[['--mame', 'mame', '--catver', 'c.ini']],
+			[['--mame', 'mame', '--nplayers', 'n.ini']],
 			[['--listxml', 'lx.xml']],
 			[['--mame']],
 			[['--nope']],

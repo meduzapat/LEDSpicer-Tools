@@ -6,12 +6,17 @@ namespace LEDSpicerTools\Ui;
 
 use LEDSpicerTools\Common\Mame;
 use LEDSpicerTools\Common\Tsv;
+use LEDSpicerTools\GameData\Catver;
+use LEDSpicerTools\GameData\Nplayers;
 
 /**
  * A MAME version's own directory: the binary, mame.ini and every directory the ini names.
  * MAME reads mame.ini from its working directory, so all MAME calls run from here, as the tools do.
  */
 final class MameDirectory {
+
+	/// Support files kept in MAME's category folder, each with the section that proves a download is that file.
+	public const SUPPORT = ['catver.ini' => '[Category]', 'nplayers.ini' => '[NPlayers]'];
 
 	public readonly Mame $mame;
 
@@ -55,8 +60,29 @@ final class MameDirectory {
 		$checks[] = ['coinop plugin', is_dir($plugin), self::describe($plugin)];
 		$checks[] = ['credits.dat', is_file("$plugin/credits.dat"), self::describe("$plugin/credits.dat")];
 		$catver   = $this->resolve($this->mame->catver);
-		$checks[] = ['catver.ini', is_file($catver), is_link($catver) || is_file($catver) ? self::describe($catver) : "missing: copy it to $catver"];
+		$checks[] = ['catver.ini', is_file($catver), is_file($catver) ? self::describe($catver) . ', MAME ' . ((new Catver($catver))->version ?: 'unknown') : "missing: fetch it below, or copy it to $catver"];
+		$nplayers = $this->resolve($this->mame->nplayers);
+		$checks[] = ['nplayers.ini', is_file($nplayers), is_file($nplayers) ? self::describe($nplayers) . ', MAME ' . ((new Nplayers($nplayers))->version ?: 'unknown') : 'missing, optional: without it gameData has no play modes'];
 		return $checks;
+	}
+
+	/**
+	 * Copies a support file from a URL or a local path to where MAME's category folder keeps it. A download
+	 * without the file's section (an error page, another file) is refused, and the file in place stays.
+	 */
+	public function fetch(string $name, string $source): void {
+		$target = $this->resolve(match ($name) {
+			'catver.ini'   => $this->mame->catver,
+			'nplayers.ini' => $this->mame->nplayers,
+		});
+		if (!is_dir(dirname($target)))
+			mkdir(dirname($target), 0777, true);
+		copy($source, "$target.tmp");
+		if (!preg_match('/^' . preg_quote(self::SUPPORT[$name], '/') . '\r?$/m', file_get_contents("$target.tmp"))) {
+			unlink("$target.tmp");
+			throw new \UnexpectedValueException("$source is not a $name: it has no " . self::SUPPORT[$name] . ' section');
+		}
+		rename("$target.tmp", $target);
 	}
 
 	/**

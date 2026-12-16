@@ -22,6 +22,12 @@ final class Machine {
 	/// The joystick family, written as one `joy` per stick; a stick is an analog joystick.
 	public const JOYSTICKS = ['joy', 'doublejoy', 'triplejoy', 'stick'];
 
+	/// Play modes (pm): together, taking turns on own controls, taking turns on player 1's.
+	public const PLAY_MODES = ['sim', 'alt', 'shared'];
+
+	/// Start modes (sm): STARTn starts player n, STARTn starts an n-player game, no start button.
+	public const START_MODES = ['player', 'count', 'none'];
+
 	public function __construct(
 		public readonly string $name,
 		public readonly string $sourcefile,
@@ -40,7 +46,18 @@ final class Machine {
 		public readonly array $buttons,
 		/** @var string[] review notes as "reason detail" */
 		public readonly array $notes,
+		/// One of PLAY_MODES, empty when unknown.
+		public readonly string $playMode = '',
+		/// One of START_MODES when set by an override, else empty: it follows the play mode, see startMode().
+		public readonly string $startMode = '',
 	) {}
+
+	/**
+	 * The start mode in effect: the override's, else count for turn-taking play, else player.
+	 */
+	public function startMode(): string {
+		return $this->startMode ?: (in_array($this->playMode, ['alt', 'shared'], true) ? 'count' : 'player');
+	}
 
 	/**
 	 * Keys config rules use for this machine, least specific first, see Rules::lookup().
@@ -48,7 +65,7 @@ final class Machine {
 	 * @return string[]
 	 */
 	public function ruleKeys(): array {
-		return [$this->sourcefile, $this->cloneof, $this->name];
+		return [$this->sourcefile, $this->cloneof, $this->name, "=$this->name"];
 	}
 
 	/**
@@ -110,15 +127,18 @@ final class Machine {
 	}
 
 	/**
-	 * This machine with reviewed values over the listxml ones: ps, cs, b as in gameData v2, and c as
+	 * This machine with reviewed values over the listxml ones: ps, cs, b, pm, sm as in gameData v2, and c as
 	 * per-player control lists, players comma separated, controls "+" separated, each "type[:ways...]",
 	 * e.g. c=joy:8,joy:8+dial.
 	 *
 	 * @param array<string, string> $values
 	 */
 	public function withOverrides(array $values): self {
-		if ($unknown = array_diff(array_keys($values), ['ps', 'cs', 'c', 'b']))
+		if ($unknown = array_diff(array_keys($values), ['ps', 'cs', 'c', 'b', 'pm', 'sm']))
 			throw new \UnexpectedValueException("$this->name: unknown override " . implode(', ', $unknown));
+		if (isset($values['pm']) && !in_array($values['pm'], self::PLAY_MODES, true)
+			|| isset($values['sm']) && !in_array($values['sm'], self::START_MODES, true))
+			throw new \UnexpectedValueException("$this->name: unknown pm or sm value");
 		$layouts = $this->layouts;
 		$buttons = $this->buttons;
 		$notes   = $this->notes;
@@ -144,6 +164,8 @@ final class Machine {
 			(int) ($values['ps'] ?? $this->players),
 			(int) ($values['cs'] ?? $this->coins),
 			$this->types, $layouts, $buttons, $notes,
+			$values['pm'] ?? $this->playMode,
+			$values['sm'] ?? $this->startMode,
 		);
 	}
 

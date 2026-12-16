@@ -37,6 +37,14 @@ try {
 	if ($catver->version !== $listXml->version)
 		fwrite(STDERR, "Warning: catver.ini is for MAME " . ($catver->version ?: 'unknown') . ", -listxml is $listXml->version; sets it does not know are excluded as no_category.\n");
 
+	// Without nplayers.ini no set gets a play mode; the emitter then treats every player's controls as live.
+	$path     = $mame ? $mame->nplayers : $options->nplayers;
+	$nplayers = $path !== '' && is_file($path) ? new Nplayers($path) : null;
+	if (!$nplayers)
+		fwrite(STDERR, "Warning: no nplayers.ini" . ($mame ? " at $path" : '') . "; no set gets a play mode.\n");
+	elseif ($nplayers->version !== $listXml->version)
+		fwrite(STDERR, "Warning: nplayers.ini is for MAME " . ($nplayers->version ?: 'unknown') . ", -listxml is $listXml->version; sets it does not know take their parent's play mode or none.\n");
+
 	$config     = __DIR__ . '/config';
 	$categories = array_filter(
 		array_map('trim', file("$config/categories.txt")),
@@ -45,7 +53,8 @@ try {
 	$builder = new Builder(
 		$listXml,
 		new Filter($catver, new Rules(["$config/ignore.txt"], false, $listXml->version), $categories),
-		new Rules(["$config/overrides.txt"], true, $listXml->version)
+		new Rules(["$config/overrides.txt"], true, $listXml->version),
+		$nplayers
 	);
 }
 finally {

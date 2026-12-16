@@ -66,6 +66,7 @@ final class Pages {
 				'add'     => $this->addVersion(rtrim($_POST['path'], '/')),
 				'remove'  => $this->removeVersion($_POST['folder']),
 				'prepare' => (new MameDirectory($this->settings->versions[$_POST['folder']]))->prepare(),
+				'fetch'   => (new MameDirectory($this->settings->versions[$_POST['folder']]))->fetch($_POST['file'], $_POST['source']),
 			};
 			View::redirect('/versions');
 			return;
