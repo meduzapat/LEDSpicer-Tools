@@ -52,6 +52,6 @@ Kept sets to review: `unknown_control` (a control type the tool does not know, w
 |---|---|
 | `config/categories.txt` | Excluded catver categories; each covers its subcategories. |
 | `config/ignore.txt` | `<set or driver.cpp> <cause>`: sets the filter keeps that are not arcade games. |
-| `config/overrides.txt` | `<set or driver.cpp> name=value ...`: reviewed values for MAME data bugs (`ps`, `cs`, `c`, `b`), play and start modes nplayers.ini cannot give (`pm=shared`, `sm`), and `arcade=yes` to keep a set whatever its category. |
+| `config/overrides.txt` | `<set or driver.cpp> name=value ...`: reviewed values for MAME data bugs (`ps`, `cs`, `c`, `b`), the play mode nplayers.ini cannot give (`pm=shared`), and `arcade=yes` to keep a set whatever its category. |
 
 Clones follow their parent, `=<set>` names that set only, and a key may end in `@<MAME version>`, as in the other tools.

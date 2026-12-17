@@ -5,7 +5,6 @@
 #              e.g. c=joy:8,joy:8+dial.
 #   pm         play mode over nplayers.ini's: sim, alt, or shared (players take turns on player 1's controls on
 #              an upright cabinet; neither nplayers.ini nor MAME's cocktail input flags tell it from alt).
-#   sm         start mode when it does not follow pm: player, count or none.
 #   arcade=yes keep the set whatever its catver category.
 # A key may end in @<MAME version>: @0.264, @>0.264, @>=0.264, @<0.270, @<=0.270, @0.250-0.264;
 # a versioned line's values go over the key's general ones.

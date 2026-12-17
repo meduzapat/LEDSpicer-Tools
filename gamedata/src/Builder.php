@@ -21,7 +21,7 @@ final class Builder {
 	public readonly array $report;
 
 	/**
-	 * @param Rules $overrides config/overrides.txt: ps, cs, c, b, pm, sm (see Machine::withOverrides()) and
+	 * @param Rules $overrides config/overrides.txt: ps, cs, c, b, pm (see Machine::withOverrides()) and
 	 *                         arcade=yes, which skips the catver category check.
 	 * @param ?Nplayers $nplayers play mode of a set, else of its parent; overrides go over it.
 	 */

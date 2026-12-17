@@ -41,4 +41,9 @@ final class OptionsTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		new Options($args);
 	}
+
+	public function testVerifyWithForceFails(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		new Options(['--verify', '--force']);
+	}
 }

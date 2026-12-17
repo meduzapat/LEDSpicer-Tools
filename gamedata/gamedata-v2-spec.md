@@ -68,25 +68,22 @@ Control type mapping (`t`):
 
 Do not put `b` or `p` on a `C` inside an `L`. `p` is ignored, and `b` would override the set's `b` for that player.
 
-## Play and start modes (not read by the emitter yet)
+## Play mode (not read by the emitter yet)
 
-Two optional `M`/`K` attributes describe how the game is played, so the emitter and the input class know which controls are live before MAME runs.
+An optional `M`/`K` attribute describes how the game is played, so the emitter knows which controls are live before MAME runs.
 
 | Attribute | Values | Meaning |
 | --- | --- | --- |
 | `pm` (play mode) | `sim` | Players play at the same time, each on their own controls. |
 | | `alt` | Players take turns, each on their own controls (P2 plays on P2's controls). |
-| | `shared` | Players take turns on player 1's controls on an upright cabinet (Pac-Man); on a cocktail table it plays as `alt`, so the input class applies it only while the plugin reports an upright cabinet. |
-| `sm` (start mode) | `player` | One start button per player: STARTn starts or joins player n. |
-| | `count` | STARTn starts an n-player game (Pac-Man, Mario Bros.). |
-| | `none` | No start button: the coin starts the game. |
+| | `shared` | Players take turns on player 1's controls on an upright cabinet (Pac-Man); on a cocktail table it plays as `alt`. |
 
-Missing `pm` means unknown: today's behaviour, every player's controls are live. Missing `sm` follows `pm`: `count` for `alt` and `shared`, `player` otherwise. A `K` overrides both like any other attribute.
+Missing `pm` means unknown: today's behaviour, every player's controls are live. A `K` overrides it like any other attribute.
+Start behaviour (which start button begins which game) is not game data: the input class gets it from the MAME Coin-Op plugin.
 
 ```xml
 <M n="puckman" ps="2" cs="2" c="2,2" pm="shared"/>
-<M n="mario" ps="2" cs="2" c="3,3" b="1" pm="sim" sm="count"/>
-<M n="gunfight" ps="2" cs="1" c="15,15" b="1" pm="sim" sm="none"/>
+<M n="robotron" ps="2" cs="3" c="5,5" pm="sim"/>
 ```
 
 Sources, in order (later wins):
@@ -94,7 +91,7 @@ Sources, in order (later wins):
 | Fact | Source |
 | --- | --- |
 | `sim` / `alt` | nplayers.ini (`2P sim`, `2P alt`), read from MAME's category folder next to catver.ini. A set without an entry takes its parent's. Mixed entries (`4P alt / 2P sim`) give none. |
-| `shared`, `sm` | Overrides (`pm=`, `sm=`), by driver, parent or `=<set>`. Nothing else tells `shared` from `alt`: MAME flags Pac-Man's and Wonder Boy in Monster Land's player 2 controls alike as cocktail-only, yet Wonder Boy reads them on an upright cabinet too. |
+| `shared` | Overrides (`pm=`), by driver, parent or `=<set>`. Nothing else tells `shared` from `alt`: MAME flags Pac-Man's and Wonder Boy in Monster Land's player 2 controls alike as cocktail-only, yet Wonder Boy reads them on an upright cabinet too. |
 
 ## How the emitter builds a game
 

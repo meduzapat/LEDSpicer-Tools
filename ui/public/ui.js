@@ -77,6 +77,29 @@ if (live) {
 		quit();
 }
 
+// Profiler: --verify runs on its own, so it and force / retry-errors disable each other.
+const flags = document.getElementById('flags');
+if (flags) {
+	const box     = (name) => flags.querySelector(`[name="${name}"]`);
+	const reruns  = [box('force'), box('retry-errors')];
+	const exclude = () => {
+		box('verify').disabled = reruns.some((rerun) => rerun.checked);
+		for (const rerun of reruns)
+			rerun.disabled = box('verify').checked;
+	};
+	flags.onchange = exclude;
+	// Presets: tick their flags, untick the others; the user reviews and starts.
+	for (const preset of document.querySelectorAll('[data-preset]'))
+		preset.onclick = () => {
+			const names = preset.dataset.preset.split(' ');
+			for (const input of flags.querySelectorAll('input'))
+				input.checked = names.includes(input.name);
+			exclude();
+			if (preset.dataset.focus)
+				document.getElementById(preset.dataset.focus).focus();
+		};
+}
+
 // Selects that reload their form's page on change (the plugin test's version: its set list follows).
 for (const select of document.querySelectorAll('select[data-submit]'))
 	select.onchange = () => select.form.submit();

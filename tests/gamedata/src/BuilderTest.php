@@ -86,26 +86,19 @@ final class BuilderTest extends TestCase {
 
 	public function testPlayModeFromNplayersParentAndOverrides(): void {
 		$lines = $this->build(
-			"puckman pm=shared\n=puckmanb pm=sim sm=count\nsfx sm=none\n",
+			"puckman pm=shared\n=puckmanb pm=sim\n",
 			"puckman=2P alt\n1942=2P alt\nsfx=3P sim\nsfxc=4P alt / 2P sim\nrobotron=2P sim\npacland=???\n"
 		)->lines;
 		$this->assertContains('<M n="1942" ps="2" cs="2" c="2,2" b="2" pm="alt"/>', $lines);
 		$this->assertContains('<M n="puckman" ps="2" cs="2" c="1,1" pm="shared"/>', $lines);
 		$this->assertContains('<K n="pacman"/>', $lines);
-		$this->assertContains('<K n="puckmanb" cs="1" pm="sim" sm="count"/>', $lines);
+		$this->assertContains('<K n="puckmanb" cs="1" pm="sim"/>', $lines);
 		$this->assertContains('<M n="robotron" ps="2" cs="3" c="5,5" pm="sim"/>', $lines);
 		$this->assertContains('<M n="pacland" ps="2" cs="2" c="3,3" b="3"/>', $lines);
-		// A mixed entry takes the parent's mode; the parent's start mode reaches the clone through the rule keys.
-		$this->assertContains('<M n="sfx" ps="3" cs="1" c="2,3,4" b="6,0,2" pm="sim" sm="none"/>', $lines);
+		// A mixed entry takes the parent's mode.
+		$this->assertContains('<M n="sfx" ps="3" cs="1" c="2,3,4" b="6,0,2" pm="sim"/>', $lines);
 		$this->assertContains('<K n="sfxc" cs="0" b="0"/>', $lines);
 		$this->assertSame([], Check::errors($lines));
-	}
-
-	public function testCloneStartModeFollowsItsOwnPlayMode(): void {
-		$lines = $this->build("=puckman sm=none\n", "puckman=2P alt\npuckmanb=2P sim\n")->lines;
-		$this->assertContains('<M n="puckman" ps="2" cs="2" c="1,1" pm="alt" sm="none"/>', $lines);
-		$this->assertContains('<K n="pacman" sm="count"/>', $lines);
-		$this->assertContains('<K n="puckmanb" cs="1" pm="sim" sm="player"/>', $lines);
 	}
 
 	public function testUnknownCloneModeUnderAKnownParentFails(): void {

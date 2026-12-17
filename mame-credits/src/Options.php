@@ -78,6 +78,8 @@ TXT;
 				default          => throw new \InvalidArgumentException("Unknown option: $arg"),
 			};
 		}
+		if ($this->verify && ($this->force || $this->retryErrors))
+			throw new \InvalidArgumentException('--verify runs on its own: not with --force or --retry-errors');
 	}
 
 	private static function value(string $option, array &$args): string {

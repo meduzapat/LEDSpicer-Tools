@@ -10,7 +10,7 @@ namespace LEDSpicerTools\GameData;
 final class Writer {
 
 	/// M and K attributes after n, in writing order.
-	private const ATTRIBUTES = ['ps', 'cs', 'c', 'b', 'pm', 'sm'];
+	private const ATTRIBUTES = ['ps', 'cs', 'c', 'b', 'pm'];
 
 	/**
 	 * The header, the L lines by use (most used first, then by content), then each parent M in name
@@ -53,12 +53,9 @@ final class Writer {
 					if (($own[$key] ?? '0') !== ($attributes[$key] ?? '0'))
 						$diff[$key] = $own[$key] ?? '0';
 				}
-				// A K inherits what it leaves out: an unknown play mode cannot be written, a start mode that follows
-				// its play mode is written when the parent's is set.
+				// A K inherits what it leaves out: an unknown play mode cannot be written.
 				if (($diff['pm'] ?? '') === '0')
 					throw new \LogicException("$clone: unknown play mode under $parent's {$attributes['pm']}");
-				if (($diff['sm'] ?? '') === '0')
-					$diff['sm'] = $machines[$clone]->startMode();
 				$lines[] = self::element('K', $clone, $diff);
 			}
 		}
@@ -66,7 +63,7 @@ final class Writer {
 	}
 
 	/**
-	 * ps, cs, c, b, pm and sm of a set; cs and b are left out when 0, pm when unknown, sm unless set.
+	 * ps, cs, c, b and pm of a set; cs and b are left out when 0, pm when unknown.
 	 *
 	 * @param array<string, int> $ids L id by content.
 	 * @return array<string, string>
@@ -84,7 +81,6 @@ final class Writer {
 			)),
 			'b'  => count($used) === 1 ? (string) reset($used) : implode(',', $buttons),
 			'pm' => $machine->playMode,
-			'sm' => $machine->startMode,
 		], fn(string $value): bool => $value !== '0' && $value !== '');
 	}
 
