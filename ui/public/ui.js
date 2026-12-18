@@ -86,17 +86,18 @@ if (live) {
 		quit();
 }
 
-// Profiler: --verify runs on its own, so it and force / retry-errors disable each other.
+// Profiler: --verify runs on its own, so it and force / retry-errors / Hints from disable each other; the hints
+// list is a hidden input when there are no other results.
 const flags = document.getElementById('flags');
 if (flags) {
-	const box     = (name) => flags.querySelector(`[name="${name}"]`);
-	const reruns  = [box('force'), box('retry-errors')];
+	const box     = (name) => flags.form.querySelector(`[name="${name}"]`);
+	const others  = [box('force'), box('retry-errors'), box('hints')].filter((input) => input.type !== 'hidden');
 	const exclude = () => {
-		box('verify').disabled = reruns.some((rerun) => rerun.checked);
-		for (const rerun of reruns)
-			rerun.disabled = box('verify').checked;
+		box('verify').disabled = others.some((other) => other.type === 'checkbox' ? other.checked : other.value !== '');
+		for (const other of others)
+			other.disabled = box('verify').checked;
 	};
-	flags.onchange = exclude;
+	flags.form.onchange = exclude;
 	// Presets: tick their flags, untick the others; the user reviews and starts.
 	for (const preset of document.querySelectorAll('[data-preset]'))
 		preset.onclick = () => {

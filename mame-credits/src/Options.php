@@ -82,8 +82,8 @@ TXT;
 				default          => throw new \InvalidArgumentException("Unknown option: $arg"),
 			};
 		}
-		if ($this->verify && ($this->force || $this->retryErrors || $this->playing))
-			throw new \InvalidArgumentException('--verify runs on its own: not with --force, --retry-errors or --playing');
+		if ($this->verify && ($this->force || $this->retryErrors || $this->playing || $this->hints !== null))
+			throw new \InvalidArgumentException('--verify runs on its own: not with --force, --retry-errors, --playing or --hints');
 		if ($this->playing && $this->dat)
 			throw new \InvalidArgumentException('--playing runs games, --dat runs nothing: not together');
 		// Two full games take longer than a credit search.

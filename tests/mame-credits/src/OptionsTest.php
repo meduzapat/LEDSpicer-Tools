@@ -57,4 +57,9 @@ final class OptionsTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		new Options(['--playing', '--verify']);
 	}
+
+	public function testVerifyWithHintsFails(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		new Options(['--verify', '--hints', 'results.tsv']);
+	}
 }
