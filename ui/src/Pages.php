@@ -382,7 +382,7 @@ final class Pages {
 				'launch' => $this->launch($test, explode(':', $_POST['set'])[0]),
 				'stop'   => $test->stop(),
 				'save'   => $test->save($_POST['outcomes'] ?? [], $_POST['others'] ?? [], $_POST['notes']),
-				'skip'   => $test->discard(),
+				'skip'   => $test->skip(),
 			};
 			View::redirect('/plugin');
 			return;

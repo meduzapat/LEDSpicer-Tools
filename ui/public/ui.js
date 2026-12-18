@@ -46,7 +46,6 @@ if (live) {
 	const quit = () => {
 		document.getElementById('running').hidden = true;
 		document.getElementById('quit').hidden    = false;
-		document.getElementById('skip').disabled  = false;
 		rows.onchange = check;
 		check();
 	};

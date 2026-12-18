@@ -65,7 +65,7 @@
 				<label>Notes, issues or special cases <textarea name="notes" rows="2"></textarea></label>
 				<div class="inline">
 					<button name="action" value="save" id="save" <?= $active['open'] ? 'disabled' : '' ?>>Save</button>
-					<button name="action" value="skip" id="skip" class="secondary" formnovalidate <?= $active['open'] ? 'disabled' : '' ?>>Skip</button>
+					<button name="action" value="skip" class="secondary" formnovalidate data-tooltip="Ends the test without saving, stopping MAME if it runs; the set's last test stays">Skip</button>
 					<span id="open-rows" class="problem"></span>
 				</div>
 				<small>Quit MAME to save. Save replaces the set's last test: pass when every row passes, fail otherwise. Skip keeps the last test.</small>

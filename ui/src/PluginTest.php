@@ -271,6 +271,21 @@ final class PluginTest {
 		return "$this->work/results/$version/plugin-tests.tsv";
 	}
 
+	/**
+	 * Ends the session without a result, killing MAME first when it still runs; the set's last test stays.
+	 */
+	public function skip(): void {
+		if ($this->active()['open']) {
+			$this->stop();
+			for ($wait = 0; $this->active()['open']; $wait++) {
+				if ($wait === 100)
+					throw new \RuntimeException('MAME did not quit');
+				usleep(50000);
+			}
+		}
+		$this->discard();
+	}
+
 	public function discard(): void {
 		$this->idle($this->active());
 		exec('rm -rf ' . escapeshellarg($this->session));
