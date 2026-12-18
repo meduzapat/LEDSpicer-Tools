@@ -7,28 +7,58 @@ namespace LEDSpicerTools\Ui;
 use LEDSpicerTools\Common\Tsv;
 
 /**
- * Plugin tests by hand at the MAME window, in <work>/tests: session/ while one runs (MAME with the coinop plugin and
- * tap.php writing the plugin's lines to "events"), <version>.tsv with the outcome of every tested set.
+ * Plugin tests by hand at the MAME window: <work>/plugin-test/ while one runs (MAME with the coinop plugin and tap.php
+ * writing the plugin's lines to "events"), <work>/results/<version>/plugin-tests.tsv with the last test of every set.
  */
 final class PluginTest {
 
 	/// Port the plugin listens on unless its settings say otherwise (coinop/init.lua).
 	public const PORT = 16163;
 
-	/// Row marks: open until seen or set by hand; the set passes with none failed or open.
-	public const MARKS = ['', 'pass', 'fail', 'n/a'];
+	/// Outcomes besides pass by row kind (the row key without its number), code => label; any row can also be
+	/// "other:<text>". A set passes with every row pass.
+	public const OUTCOMES = [
+		'header' => ['wrong_players' => 'Wrong players', 'wrong_slots' => 'Wrong coin slots', 'wrong_price' => 'Wrong price'],
+		'boot'   => ['garbage' => 'Garbage before settling', 'wrong_value' => 'Wrong start value'],
+		'coin'   => ['no_coin' => 'No coin detected', 'no_rise' => "Credits don't rise", 'wrong_amount' => 'Wrong amount', 'no_player' => "Slot doesn't exist"],
+		'start'  => ['no_started' => 'Start not detected', 'no_press' => 'Started without a press', 'not_taken' => 'Credits not taken', 'wrong_player' => 'Wrong player', 'no_player' => "Player doesn't exist"],
+		'timer'  => ['never' => 'Never starts the game'],
+		'pool'   => ['no_repeat' => 'No repeat start'],
+	];
 
-	private const RESULTS = ['set', 'result', 'failed', 'notes', 'date'];
-
-	private readonly string $directory;
+	/// by: hand here, auto for the automated tester; outcomes: JSON, outcome by row key.
+	private const RESULTS = ['set', 'by', 'date', 'result', 'outcomes', 'notes'];
 
 	private readonly string $session;
 
-	public function __construct(string $work) {
-		$this->directory = "$work/tests";
-		$this->session   = "$this->directory/session";
-		if (!is_dir($this->directory))
-			mkdir($this->directory);
+	public function __construct(private readonly string $work) {
+		$this->session = "$work/plugin-test";
+	}
+
+	/**
+	 * A row's label from its key alone, for tests whose header is gone.
+	 */
+	public static function label(string $key): string {
+		$number = ltrim($key, 'a..z');
+		return match (rtrim($key, '0123456789')) {
+			'header' => 'Header',
+			'boot'   => 'Boot',
+			'coin'   => "Coin slot $number",
+			'start'  => "Start P$number",
+			'timer'  => 'Timer',
+			'pool'   => 'Coin during play',
+		};
+	}
+
+	/**
+	 * The label of an outcome code of a row key: Pass, the kind's label, or Other's text.
+	 */
+	public static function outcome(string $key, string $code): string {
+		return match (true) {
+			$code === 'pass'                  => 'Pass',
+			str_starts_with($code, 'other:') => 'Other: ' . substr($code, 6),
+			default                           => self::OUTCOMES[rtrim($key, '0123456789')][$code],
+		};
 	}
 
 	/**
@@ -204,23 +234,41 @@ final class PluginTest {
 	}
 
 	/**
-	 * Records the session's outcome in <version>.tsv, replacing the set's earlier one, and ends it: pass with every row passed or n/a, fail with any failed.
+	 * Records the session's outcomes as the set's test, replacing its last one, and ends it: pass with every row
+	 * pass, fail with any other outcome; rows may stay open only beside a failed one.
 	 *
-	 * @param array<string, string> $marks mark by row key, over the seen rows' pass.
+	 * @param array<string, string> $outcomes outcome code by row key, over the seen rows' pass; saved in row order.
+	 * @param array<string, string> $others Other's text by row key.
 	 */
-	public function save(array $marks, string $notes): void {
+	public function save(array $outcomes, array $others, string $notes): void {
 		$active = $this->active();
 		$this->idle($active);
-		$marks += array_map(fn(array $row): string => $row[2] ? 'pass' : '', $this->state()['rows']);
-		$failed = array_keys($marks, 'fail', true);
-		if (!$failed && in_array('', $marks, true))
-			throw new \LogicException('Mark every open row first: ' . implode(', ', array_keys($marks, '', true)));
-		$path = "$this->directory/$active[version].tsv";
-		// One row per set: a retest replaces the older outcome.
-		$rows   = is_file($path) ? array_filter(Tsv::read($path, self::RESULTS), fn(array $row): bool => $row[0] !== $active['set']) : [];
-		$rows[] = [$active['set'], $failed ? 'fail' : 'pass', implode(',', $failed), preg_replace('/\s+/', ' ', trim($notes)), date('Y-m-d H:i')];
+		$outcomes = array_merge(array_map(fn(array $row): string => $row[2] ? 'pass' : '', $this->state()['rows']), $outcomes);
+		foreach ($outcomes as $key => $code) {
+			if ($code === 'other')
+				$outcomes[$key] = 'other:' . (self::line($others[$key] ?? '') ?: throw new \InvalidArgumentException("$key: Other needs a text"));
+			elseif ($code !== '' && $code !== 'pass' && !isset(self::OUTCOMES[rtrim($key, '0123456789')][$code]))
+				throw new \InvalidArgumentException("$key: unknown outcome $code");
+		}
+		$failed = array_diff($outcomes, ['', 'pass']);
+		if (!$failed && in_array('', $outcomes, true))
+			throw new \LogicException('Mark every open row first: ' . implode(', ', array_keys($outcomes, '', true)));
+		$path = $this->path($active['version']);
+		$rows = is_file($path) ? array_filter(Tsv::read($path, self::RESULTS), fn(array $row): bool => $row[0] !== $active['set']) : [];
+		$rows[] = [$active['set'], 'hand', date('Y-m-d H:i'), $failed ? 'fail' : 'pass', json_encode(array_diff($outcomes, ['']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), self::line($notes)];
 		Tsv::write($path, self::RESULTS, $rows);
 		$this->discard();
+	}
+
+	/**
+	 * Text on one line, as a TSV field holds it.
+	 */
+	private static function line(string $text): string {
+		return preg_replace('/\s+/', ' ', trim($text));
+	}
+
+	public function path(string $version): string {
+		return "$this->work/results/$version/plugin-tests.tsv";
 	}
 
 	public function discard(): void {
@@ -239,11 +287,19 @@ final class PluginTest {
 	}
 
 	/**
-	 * @return list<array<string, string>> the version's tested sets, newest first.
+	 * The version's tested sets, newest first, outcomes decoded.
+	 *
+	 * @return array<string, array{set: string, by: string, date: string, result: string, outcomes: array<string, string>, notes: string}>
 	 */
 	public function results(string $version): array {
-		$path = "$this->directory/$version.tsv";
-		return is_file($path) ? array_reverse(array_map(fn(array $row): array => array_combine(self::RESULTS, $row), Tsv::read($path, self::RESULTS))) : [];
+		$path = $this->path($version);
+		$rows = [];
+		foreach (is_file($path) ? array_reverse(Tsv::read($path, self::RESULTS)) : [] as $row) {
+			$row = array_combine(self::RESULTS, $row);
+			$row['outcomes'] = json_decode($row['outcomes'], true, flags: JSON_THROW_ON_ERROR);
+			$rows[$row['set']] = $row;
+		}
+		return $rows;
 	}
 
 	/**

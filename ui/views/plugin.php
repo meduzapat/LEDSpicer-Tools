@@ -18,15 +18,24 @@
 	<?php endif ?>
 	<?php $results = $test->results($version) ?>
 	<?php if ($results): ?>
-		<h2>Tested on <?= View::e($version) ?></h2>
+		<h2>Tested on <?= View::e($version) ?> <a href="/pack?what=plugin" role="button" class="secondary">Pack</a></h2>
 		<table>
-			<thead><tr><th>Set</th><th>Result</th><th>Failed</th><th>Notes</th><th>Date</th><?php if ($launchable): ?><th></th><?php endif ?></tr></thead>
+			<thead><tr><th>Set</th><th>Result</th><th>Date</th><th></th></tr></thead>
 			<tbody>
 				<?php foreach ($results as $row): ?>
-					<tr><td><?= View::e($row['set']) ?><?php if (isset($titles[$row['set']])): ?><br><small><?= View::e($titles[$row['set']]) ?></small><?php endif ?></td><td><?= $row['result'] ?></td><td><?= View::e($row['failed']) ?></td><td><?= View::e($row['notes']) ?></td><td><?= $row['date'] ?></td>
-						<?php if ($launchable): ?>
-							<td><form method="post"><input type="hidden" name="set" value="<?= View::e($row['set']) ?>"><button name="action" value="launch" class="secondary">Retest</button></form></td>
-						<?php endif ?>
+					<tr><td><?= View::e($row['set']) ?><?php if (isset($titles[$row['set']])): ?><br><small><?= View::e($titles[$row['set']]) ?></small><?php endif ?></td>
+						<td class="<?= $row['result'] === 'pass' ? 'pass' : 'problem' ?>"><?= $row['result'] ?></td><td><?= $row['date'] ?><?= $row['by'] === 'auto' ? ' <small>(auto)</small>' : '' ?></td>
+						<td><details><summary role="button" class="secondary outline">Details</summary>
+							<ul>
+								<?php foreach ($row['outcomes'] as $key => $code): ?>
+									<li class="<?= $code === 'pass' ? 'pass' : 'problem' ?>"><?= View::e(PluginTest::label($key)) ?>: <?= View::e(PluginTest::outcome($key, $code)) ?></li>
+								<?php endforeach ?>
+							</ul>
+							<?php if ($row['notes'] !== ''): ?><p><?= View::e($row['notes']) ?></p><?php endif ?>
+							<?php if ($launchable): ?>
+								<form method="post"><input type="hidden" name="set" value="<?= View::e($row['set']) ?>"><button name="action" value="launch">Retest</button></form>
+							<?php endif ?>
+						</details></td>
 					</tr>
 				<?php endforeach ?>
 			</tbody>
@@ -56,10 +65,10 @@
 				<label>Notes, issues or special cases <textarea name="notes" rows="2"></textarea></label>
 				<div class="inline">
 					<button name="action" value="save" id="save" <?= $active['open'] ? 'disabled' : '' ?>>Save</button>
-					<button name="action" value="skip" id="skip" class="secondary" <?= $active['open'] ? 'disabled' : '' ?>>Skip</button>
+					<button name="action" value="skip" id="skip" class="secondary" formnovalidate <?= $active['open'] ? 'disabled' : '' ?>>Skip</button>
 					<span id="open-rows" class="problem"></span>
 				</div>
-				<small>Quit MAME to save. Saved as pass when every row is pass or n/a, as fail when any row failed; to tests/<?= View::e($version) ?>.tsv.</small>
+				<small>Quit MAME to save. Save replaces the set's last test: pass when every row passes, fail otherwise. Skip keeps the last test.</small>
 			</form>
 		</article>
 	</div>

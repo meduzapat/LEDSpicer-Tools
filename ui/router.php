@@ -61,6 +61,7 @@ try {
 		'/run/log'     => $pages->runLog(),
 		'/run/full'    => $pages->fullLog(),
 		'/run/pack'    => $pages->pack(),
+		'/pack'        => $pages->packResults(),
 		'/browse'      => $pages->browse(),
 		'/results'     => $pages->results(),
 		'/set'         => $pages->set(),

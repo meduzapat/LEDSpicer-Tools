@@ -96,25 +96,47 @@ final class PluginTestTest extends TestCase {
 
 	public function testSaveNeedsEveryRowMarked(): void {
 		[$test, $mame] = $this->mame(self::HEADER . "\ncredits 0\ncoin 1\ncoin 2\n");
+		mkdir("$this->temp/results/mame_0999", 0777, true);
 		$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds");
 		$this->closed($test);
 		try {
-			$test->save(['header' => 'pass', 'start1' => 'pass'], '');
+			$test->save(['header' => 'pass', 'start1' => 'pass'], [], '');
 			$this->fail('start2 open');
 		}
 		catch (\LogicException) {
 		}
-		$test->save(['header' => 'pass', 'start1' => 'n/a', 'start2' => 'fail'], "P2\tdead");
+		$test->save(['header' => 'pass', 'start1' => 'other', 'start2' => 'no_player'], ['start1' => " needs\ttwo  presses "], "P2\tdead");
 		$this->assertNull($test->active());
-		$this->assertSame([['set' => 'robby', 'result' => 'fail', 'failed' => 'start2', 'notes' => 'P2 dead', 'date' => date('Y-m-d H:i')]], $test->results('mame_0999'));
+		$this->assertSame([
+			'robby' => ['set' => 'robby', 'by' => 'hand', 'date' => date('Y-m-d H:i'), 'result' => 'fail',
+				'outcomes' => ['header' => 'pass', 'boot' => 'pass', 'coin1' => 'pass', 'coin2' => 'pass', 'start1' => 'other:needs two presses', 'start2' => 'no_player'],
+				'notes' => 'P2 dead'],
+		], $test->results('mame_0999'));
+		$this->assertSame("Player doesn't exist", PluginTest::outcome('start2', 'no_player'));
+		$this->assertSame('Coin slot 2', PluginTest::label('coin2'));
+	}
+
+	public function testUnknownOutcomeOrEmptyOtherFails(): void {
+		[$test, $mame] = $this->mame(self::HEADER . "\n");
+		$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds");
+		$this->closed($test);
+		foreach ([['header' => 'no_coin'], ['header' => 'other']] as $outcomes) {
+			try {
+				$test->save($outcomes, ['header' => ' '], '');
+				$this->fail('saved ' . json_encode($outcomes));
+			}
+			catch (\InvalidArgumentException) {
+			}
+		}
 	}
 
 	public function testRetestReplacesTheSetsRow(): void {
 		[$test, $mame] = $this->mame(self::HEADER . "\ncredits 0\ncoin 1\ncoin 2\n");
-		foreach (['fail', 'pass'] as $mark) {
+		mkdir("$this->temp/results/mame_0999", 0777, true);
+		foreach (['wrong_price', 'pass'] as $outcome) {
 			$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds");
 			$this->closed($test);
-			$test->save(['header' => $mark, 'start1' => 'n/a', 'start2' => 'n/a'], '');
+			$test->save(['header' => $outcome, 'start1' => 'pass', 'start2' => 'pass'], [], '');
 		}
 		$this->assertSame(['pass'], array_column($test->results('mame_0999'), 'result'));
 	}

@@ -23,7 +23,8 @@
 			<button>Save these <?= $total ?> sets as a list</button>
 		</fieldset>
 	</form>
-	<p><?= $total ?> sets<?= $total > count($rows) ? ', first ' . count($rows) . ' shown' : '' ?>.</p>
+	<p class="inline"><?= $total ?> sets<?= $total > count($rows) ? ', first ' . count($rows) . ' shown' : '' ?>.
+		<a href="/pack?what=results" role="button" class="secondary" data-tooltip="results.tsv and credits.dat of <?= View::e($folder) ?>">Pack</a></p>
 	<div class="overflow-auto">
 		<table class="striped">
 			<thead><tr><?php foreach ($table->columns as $column): ?><th><?= View::e($column) ?></th><?php endforeach ?></tr></thead>

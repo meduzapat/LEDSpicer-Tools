@@ -151,11 +151,35 @@ final class Pages {
 				if (is_file("$work/$results/$name"))
 					$files[] = "$results/$name";
 		}
+		$this->download('run-' . date('Ymd-His', $run->started()), $files);
+	}
+
+	/**
+	 * Downloads a page's result files of the current MAME version as .tar.xz: results (results.tsv, credits.dat),
+	 * plugin (plugin-tests.tsv) or seeds (review.tsv and the ignore list it adds to).
+	 */
+	public function packResults(): void {
+		$folder = $this->folder();
+		$what   = $_GET['what'];
+		$files  = match ($what) {
+			'results' => ["results/$folder/results.tsv", "results/$folder/credits.dat"],
+			'plugin'  => ["results/$folder/plugin-tests.tsv"],
+			'seeds'   => ['seeds/review.tsv', 'config/ignore.txt'],
+		};
+		$this->download("$what-$folder-" . date('Ymd-His'), array_values(array_filter($files, fn(string $file): bool => is_file("{$this->settings->work}/$file"))));
+	}
+
+	/**
+	 * Sends these files, relative to the work directory, as <name>.tar.xz.
+	 *
+	 * @param string[] $files
+	 */
+	private function download(string $name, array $files): void {
 		$list = tempnam(sys_get_temp_dir(), 'ledspicer-pack-');
 		file_put_contents($list, implode("\n", $files) . "\n");
 		header('Content-Type: application/x-xz');
-		header('Content-Disposition: attachment; filename="run-' . date('Ymd-His', $run->started()) . '.tar.xz"');
-		passthru('tar cJf - -C ' . escapeshellarg($work) . ' -T ' . escapeshellarg($list));
+		header("Content-Disposition: attachment; filename=\"$name.tar.xz\"");
+		passthru('tar cJf - -C ' . escapeshellarg($this->settings->work) . ' -T ' . escapeshellarg($list));
 		unlink($list);
 	}
 
@@ -357,7 +381,7 @@ final class Pages {
 				// The search offers "<set>: <title>".
 				'launch' => $this->launch($test, explode(':', $_POST['set'])[0]),
 				'stop'   => $test->stop(),
-				'save'   => $test->save(array_filter($_POST['marks'] ?? [], fn(string $mark): bool => $mark !== ''), $_POST['notes']),
+				'save'   => $test->save($_POST['outcomes'] ?? [], $_POST['others'] ?? [], $_POST['notes']),
 				'skip'   => $test->discard(),
 			};
 			View::redirect('/plugin');

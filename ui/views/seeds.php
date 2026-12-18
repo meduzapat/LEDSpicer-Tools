@@ -69,7 +69,7 @@
 			<?php endif ?>
 		</article>
 	<?php endif ?>
-	<h2>Seeds</h2>
+	<h2>Seeds <a href="/pack?what=seeds" role="button" class="secondary" data-tooltip="The review outcomes and the ignore list">Pack</a></h2>
 	<table>
 		<thead><tr><th>Set</th><th class="number">NVRAM bytes</th><th>CFG</th><th>Saved</th><th></th></tr></thead>
 		<tbody>

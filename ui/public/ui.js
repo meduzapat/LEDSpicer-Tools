@@ -23,15 +23,24 @@ if (document.getElementById('reload'))
 	setTimeout(() => location.reload(), 3000);
 
 // Plugin test: refreshes what the plugin reports and ticks the rows it proves, keeping the marks made; once MAME
-// quits, Save and Skip open. Save waits until every row is marked, unless one failed, as the server requires.
+// quits, Save and Skip open. Save waits until every row is marked, unless one failed, as the server requires;
+// Other opens its text.
 const live = document.getElementById('live');
 if (live) {
 	const rows  = document.getElementById('rows');
 	const save  = document.getElementById('save');
 	const marks = () => [...rows.querySelectorAll('select')];
+	const others = () => {
+		for (const mark of marks()) {
+			const other = mark.nextElementSibling;
+			other.hidden = other.disabled = other.required = mark.value !== 'other';
+		}
+	};
+	rows.onchange = others;
 	const check = () => {
+		others();
 		const open = marks().filter((mark) => mark.value === '').map((mark) => mark.closest('tr').querySelector('td:nth-child(2)').firstChild.textContent);
-		save.disabled = open.length > 0 && !marks().some((mark) => mark.value === 'fail');
+		save.disabled = open.length > 0 && !marks().some((mark) => mark.value !== '' && mark.value !== 'pass');
 		document.getElementById('open-rows').textContent = save.disabled ? 'Mark first: ' + open.join(', ') : '';
 	};
 	const quit = () => {
@@ -51,6 +60,7 @@ if (live) {
 			for (const mark of marks())
 				if (mark.name in kept)
 					mark.value = kept[mark.name];
+			others();
 		}
 		for (const key of data.seen) {
 			const row = rows.querySelector(`tr[data-row="${key}"]`);
