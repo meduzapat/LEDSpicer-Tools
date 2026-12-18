@@ -46,4 +46,15 @@ final class OptionsTest extends TestCase {
 		$this->expectException(\InvalidArgumentException::class);
 		new Options(['--verify', '--force']);
 	}
+
+	public function testPlayingHasLongerLimits(): void {
+		$this->assertSame([600, 300], [(new Options([]))->timeout, (new Options([]))->seconds]);
+		$options = new Options(['--playing', '--seconds', '900']);
+		$this->assertSame([3600, 900], [$options->timeout, $options->seconds]);
+	}
+
+	public function testPlayingWithVerifyFails(): void {
+		$this->expectException(\InvalidArgumentException::class);
+		new Options(['--playing', '--verify']);
+	}
 }

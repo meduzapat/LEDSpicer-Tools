@@ -17,11 +17,13 @@ Usage: discover.php [options] [-- extra MAME arguments]
   --force         run sets that already have a result
   --retry-errors  run sets whose result is an error
   --verify        re-run successes not verified yet, checking only their own result
+  --playing       find the play/attract byte of verified successes into playing.tsv (with --force and
+                  --retry-errors as above); plays two games each
   --hints FILE    another MAME version's results.tsv, its locations tried after the set's own and its parent's
   --dat           write credits.dat from the verified successes, run nothing
   --jobs N        parallel MAME processes (default: CPU count)
-  --timeout S     wall clock seconds per set (default: 600)
-  --seconds S     emulated seconds per set (default: 300)
+  --timeout S     wall clock seconds per set (default: 600, --playing 3600)
+  --seconds S     emulated seconds per set (default: 300, --playing 2100)
   --status S      lowest MAME driver status run: good, imperfect or preliminary (default: imperfect);
                   results of sets below it are removed, like those of ignored sets
   --data DIR      directory for results/ and cache/ (default: current directory)
@@ -39,13 +41,14 @@ TXT;
 		$force       = false,
 		$retryErrors = false,
 		$verify      = false,
+		$playing     = false,
 		$dat         = false,
 		$help        = false;
 
 	public int
 		$jobs,
-		$timeout = 600,
-		$seconds = 300;
+		$timeout,
+		$seconds;
 
 	public string
 		$data   = '.',
@@ -67,6 +70,7 @@ TXT;
 				'--force'        => $this->force = true,
 				'--retry-errors' => $this->retryErrors = true,
 				'--verify'       => $this->verify = true,
+				'--playing'      => $this->playing = true,
 				'--dat'          => $this->dat = true,
 				'--hints'        => $this->hints = self::value($arg, $args),
 				'--jobs'         => $this->jobs = self::number($arg, $args),
@@ -78,8 +82,13 @@ TXT;
 				default          => throw new \InvalidArgumentException("Unknown option: $arg"),
 			};
 		}
-		if ($this->verify && ($this->force || $this->retryErrors))
-			throw new \InvalidArgumentException('--verify runs on its own: not with --force or --retry-errors');
+		if ($this->verify && ($this->force || $this->retryErrors || $this->playing))
+			throw new \InvalidArgumentException('--verify runs on its own: not with --force, --retry-errors or --playing');
+		if ($this->playing && $this->dat)
+			throw new \InvalidArgumentException('--playing runs games, --dat runs nothing: not together');
+		// Two full games take longer than a credit search.
+		$this->timeout ??= $this->playing ? 3600 : 600;
+		$this->seconds ??= $this->playing ? 2100 : 300;
 	}
 
 	private static function value(string $option, array &$args): string {

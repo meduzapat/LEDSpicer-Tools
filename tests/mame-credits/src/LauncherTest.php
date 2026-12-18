@@ -179,4 +179,16 @@ final class LauncherTest extends TestCase {
 		$this->discover('--sets', 'ok', '--force', '--hints', "$this->temp/other.tsv");
 		$this->assertSame('search', $this->column('ok', 'method'));
 	}
+
+	public function testPlayingRunsVerifiedSuccessesWithTheirOwnGame(): void {
+		$this->discover('--sets', 'ok,okclone,deaf');
+		$this->discover('--sets', 'ok', '--verify');
+		$this->edit('ok', ['coins_per_credit' => '2/1|1/1', 'start_cost' => '1|2', 'start_field' => 'START1/P1_BUTTON1|START2']);
+		$results = file_get_contents($this->path());
+		$this->discover('--playing');
+		$this->assertSame($results, file_get_contents($this->path()));
+		$rows = Results::read("$this->temp/results/mame_0999/playing.tsv", Results::PLAYING);
+		$this->assertSame(['ok'], array_keys($rows));
+		$this->assertSame('2 START1', $rows['ok']['ended']);
+	}
 }

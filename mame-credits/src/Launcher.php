@@ -8,7 +8,8 @@ use LEDSpicerTools\Common\Mame;
 use LEDSpicerTools\Common\Rules;
 
 /**
- * Selects sets, runs them in parallel through MAME and records every outcome.
+ * Selects sets, runs them in parallel through MAME and records every outcome: the credit search into results.tsv, or
+ * with --playing the play/attract byte of its verified successes into playing.tsv.
  */
 final class Launcher {
 
@@ -55,11 +56,12 @@ final class Launcher {
 
 		$machines = Index::load($this->mame, $cache);
 		$results  = new Results("$this->resultsDir/results.tsv");
+		$written  = $this->options->playing ? new Results("$this->resultsDir/playing.tsv", Results::PLAYING) : $results;
 		// Skipped sets are counted, not stored: their reason comes from the index on every run.
 		// Keys of numeric set names ("1942") are integers: names come from the rows.
-		foreach ($results->rows() as $row) {
+		foreach ($written->rows() as $row) {
 			if ($this->skipReason($machines[$row['set']]) !== null)
-				$results->remove($row['set']);
+				$written->remove($row['set']);
 		}
 		if ($this->options->dat) {
 			// Overrides edited after a set's last run apply without running it again.
@@ -69,18 +71,18 @@ final class Launcher {
 			return 0;
 		}
 		$this->hints = new Hints($machines, $this->options->hints, $results);
-		[$queue, $skipped] = $this->queue($machines, $results);
+		[$queue, $skipped] = $this->queue($machines, $results, $written);
 
 		mkdir($this->tempRoot, 0755, true);
 		pcntl_async_signals(true);
 		foreach ([SIGINT, SIGTERM] as $signal)
 			pcntl_signal($signal, fn() => $this->interrupted = true);
 
-		$this->runQueue($queue, $results);
-		$results->save();
+		$this->runQueue($queue, $results, $written);
+		$written->save();
 		rmdir($this->tempRoot);
 
-		$summary = [...$results->summary(), ...$skipped];
+		$summary = [...$written->summary(), ...$skipped];
 		ksort($summary);
 		foreach ($summary as $key => $count)
 			printf("%8d  %s\n", $count, $key);
@@ -93,9 +95,10 @@ final class Launcher {
 	 * skipped ones per "skipped:reason".
 	 *
 	 * @param array<string, Machine> $machines
+	 * @param Results $written the file the run writes: $results, or the playing pass's.
 	 * @return array{Machine[], array<string, int>}
 	 */
-	private function queue(array $machines, Results $results): array {
+	private function queue(array $machines, Results $results, Results $written): array {
 		$queue   = [];
 		$skipped = [];
 		foreach ($this->select($machines) as $machine) {
@@ -104,7 +107,7 @@ final class Launcher {
 				$key           = Status::Skipped->value . ":$reason";
 				$skipped[$key] = ($skipped[$key] ?? 0) + 1;
 			}
-			elseif ($this->isQueued($results->row($machine->name))) {
+			elseif ($this->isQueued($results->row($machine->name), $written->row($machine->name))) {
 				$queue[] = $machine;
 			}
 		}
@@ -117,16 +120,21 @@ final class Launcher {
 	}
 
 	/**
-	 * Whether a set with this previous result (null: never run) runs; --verify runs unverified successes only.
+	 * Whether a set runs, by its credit result and the run's own previous one (null: never run); --verify runs
+	 * unverified successes only, --playing verified ones only.
 	 *
-	 * @param array<string, string>|null $row
+	 * @param array<string, string>|null $credits
+	 * @param array<string, string>|null $previous
 	 */
-	private function isQueued(?array $row): bool {
+	private function isQueued(?array $credits, ?array $previous): bool {
+		$success = $credits !== null && $credits['status'] === Status::Success->value;
 		if ($this->options->verify)
-			return $row !== null && $row['status'] === Status::Success->value && $row['verified'] !== 'yes';
-		return $row === null
+			return $success && $credits['verified'] !== 'yes';
+		if ($this->options->playing && !($success && $credits['verified'] === 'yes'))
+			return false;
+		return $previous === null
 			|| $this->options->force
-			|| ($this->options->retryErrors && $row['status'] === Status::Error->value);
+			|| ($this->options->retryErrors && $previous['status'] === Status::Error->value);
 	}
 
 	/**
@@ -174,7 +182,7 @@ final class Launcher {
 	/**
 	 * @param Machine[] $queue
 	 */
-	private function runQueue(array $queue, Results $results): void {
+	private function runQueue(array $queue, Results $results, Results $written): void {
 		$total   = count($queue);
 		$done    = 0;
 		$running = [];
@@ -208,7 +216,7 @@ final class Launcher {
 					$row['reason'] = 'needs_setup';
 				// interrupted runs are incomplete, they are run again next time
 				if (!$this->interrupted) {
-					$this->finish($job, $row, $results);
+					$this->finish($job, $row, $results, $written);
 					printf("[%d/%d] %s %s:%s %ss\n", ++$done, $total, $row['set'], $row['status'], $row['reason'], $row['elapsed']);
 				}
 				self::remove($job->tempDir);
@@ -239,17 +247,39 @@ final class Launcher {
 		$tempDir = "$this->tempRoot/{$machine->name}";
 		mkdir($tempDir, 0700, true);
 		$this->seed($machine, $tempDir);
-		$env     = $this->options->verify
-			? ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name))]
-			: ['MAMECREDITS_HINTS' => $hinted ? $this->hints->for($machine, $results) : ''];
+		$env   = match (true) {
+			$this->options->playing => self::playing($results->row($machine->name)),
+			$this->options->verify  => ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name))],
+			default                 => ['MAMECREDITS_HINTS' => $hinted ? $this->hints->for($machine, $results) : ''],
+		};
+		$blank = $this->options->playing
+			? [...array_fill_keys(Results::PLAYING, ''), 'set' => $machine->name]
+			: [...array_fill_keys(Results::COLUMNS, ''), 'set' => $machine->name, 'driver_status' => $machine->driverStatus, 'bios' => $machine->bios];
 		[$seconds, $timeout] = $this->tuning->limits($machine, $this->options->seconds, $this->options->timeout);
 		return new Job(
 			$machine,
 			$tempDir,
 			Job::command($this->mame, $machine, $tempDir, $this->script, $seconds, [...$this->tuning->arguments($machine), ...$this->options->extra]),
 			[...$env, 'MAMECREDITS_TUNING' => $this->tuning->lua($machine)],
+			$blank,
 			$timeout
 		);
+	}
+
+	/**
+	 * playing.lua's game for player 1 from its credit result: the coins its start costs on COIN1, and the first of its
+	 * start inputs (none for profile=coin, where the coin starts the game; extend has no cost, one coin).
+	 *
+	 * @param array<string, string> $row
+	 * @return array<string, string>
+	 */
+	private static function playing(array $row): array {
+		[$coins, $credits] = explode('/', explode('|', $row['coins_per_credit'])[0]);
+		$cost              = (int) (explode('|', $row['start_cost'])[0] ?: 1);
+		return [
+			'MAMECREDITS_COINS' => (string) intdiv($cost * (int) $coins + (int) $credits - 1, (int) $credits),
+			'MAMECREDITS_START' => $row['profile'] === 'coin' ? '' : explode('/', explode('|', $row['start_field'])[0])[0],
+		];
 	}
 
 	/**
@@ -257,7 +287,12 @@ final class Launcher {
 	 *
 	 * @param array<string, string> $row
 	 */
-	private function finish(Job $job, array $row, Results $results): void {
+	private function finish(Job $job, array $row, Results $results, Results $written): void {
+		if ($this->options->playing) {
+			$written->add($row);
+			$this->log($job, "{$row['set']}.playing", $row['status'] === Status::Error->value ? '' : null);
+			return;
+		}
 		if ($this->options->verify) {
 			// The stored result stands; the run only confirms it, at the same location. The run may settle a
 			// stored "any" encoding, a hinted one stays.
@@ -281,10 +316,10 @@ final class Launcher {
 	}
 
 	/**
-	 * Keeps MAME's log under `$note`, or removes a stale one when null.
+	 * Keeps MAME's log as logs/<name>.log under `$note`, or removes a stale one when null.
 	 */
-	private function log(Job $job, string $set, ?string $note): void {
-		$log = "$this->resultsDir/logs/$set.log";
+	private function log(Job $job, string $name, ?string $note): void {
+		$log = "$this->resultsDir/logs/$name.log";
 		if ($note !== null)
 			file_put_contents($log, $note . file_get_contents($job->logFile()));
 		elseif (is_file($log))

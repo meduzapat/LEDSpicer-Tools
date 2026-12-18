@@ -7,7 +7,7 @@ namespace LEDSpicerTools\MameCredits;
 use LEDSpicerTools\Common\Tsv;
 
 /**
- * The results file of one MAME version: one row per set, resumable, sorted by set on save.
+ * A results file of one MAME version: one row per set, resumable, sorted by set on save.
  */
 final class Results {
 
@@ -16,9 +16,13 @@ final class Results {
 		'set', 'status', 'reason', 'family', 'method', 'driver_status', 'bios',
 		'cpu', 'space', 'address', 'size', 'encoding', 'max_credits', 'coins_per_credit', 'credit_scope',
 		'profile', 'start_field', 'start_cost',
-		'freeplay', 'freeplay_default', 'dips', 'lockout_suspected', 'power_cycle', 'candidates', 'verified',
+		'freeplay', 'freeplay_default', 'dips', 'requires', 'lockout_suspected', 'power_cycle', 'candidates', 'verified',
 		'elapsed',
 	];
+
+	/// Columns of the playing pass (playing.tsv): the byte that tells play from attract, its value in each, and the
+	/// seconds from the coin to each of the two games' end.
+	public const PLAYING = ['set', 'status', 'reason', 'cpu', 'space', 'address', 'idle', 'playing', 'ended', 'candidates', 'elapsed'];
 
 	/** @var array<string, array<string, string>> rows keyed by set, then column. */
 	private array $rows = [];
@@ -26,23 +30,27 @@ final class Results {
 	/** @var resource append handle, every finished row is on disk immediately. */
 	private $journal;
 
-	public function __construct(private readonly string $path) {
+	/**
+	 * @param string[] $columns
+	 */
+	public function __construct(private readonly string $path, private readonly array $columns = self::COLUMNS) {
 		if (is_file($path))
-			$this->rows = self::read($path);
+			$this->rows = self::read($path, $columns);
 		else
-			file_put_contents($path, Tsv::line(self::COLUMNS));
+			file_put_contents($path, Tsv::line($columns));
 		$this->journal = fopen($path, 'a');
 	}
 
 	/**
 	 * Rows of a results file without opening it for writing, e.g. another MAME version's.
 	 *
+	 * @param string[] $columns
 	 * @return array<string, array<string, string>>
 	 */
-	public static function read(string $path): array {
+	public static function read(string $path, array $columns = self::COLUMNS): array {
 		$rows = [];
-		foreach (Tsv::read($path, self::COLUMNS) as $row)
-			$rows[$row[0]] = array_combine(self::COLUMNS, $row);
+		foreach (Tsv::read($path, $columns) as $row)
+			$rows[$row[0]] = array_combine($columns, $row);
 		return $rows;
 	}
 
@@ -66,10 +74,10 @@ final class Results {
 	 * @param array<string, string> $values known columns only, the rest are left empty.
 	 */
 	public function add(array $values): void {
-		$unknown = array_diff_key($values, array_flip(self::COLUMNS));
+		$unknown = array_diff_key($values, array_flip($this->columns));
 		if ($unknown)
 			throw new \UnexpectedValueException('Unknown result columns: ' . implode(', ', array_keys($unknown)));
-		$row = array_merge(array_fill_keys(self::COLUMNS, ''), $values);
+		$row = array_merge(array_fill_keys($this->columns, ''), $values);
 		$this->rows[$row['set']] = $row;
 		fwrite($this->journal, Tsv::line($row));
 	}
@@ -87,19 +95,19 @@ final class Results {
 	public function save(): void {
 		fclose($this->journal);
 		ksort($this->rows, SORT_STRING);
-		Tsv::write($this->path, self::COLUMNS, $this->rows);
+		Tsv::write($this->path, $this->columns, $this->rows);
 		$this->journal = fopen($this->path, 'a');
 	}
 
 	/**
 	 * @return array<string, int> row count per "status:reason", and per "verified:value" of successes
-	 *                            ("verified:" not verified yet).
+	 *                            ("verified:" not verified yet) in a file with that column.
 	 */
 	public function summary(): array {
 		$counts = [];
 		foreach ($this->rows as $row) {
 			$keys = ["{$row['status']}:{$row['reason']}"];
-			if ($row['status'] === Status::Success->value)
+			if ($row['status'] === Status::Success->value && isset($row['verified']))
 				$keys[] = "verified:{$row['verified']}";
 			foreach ($keys as $key)
 				$counts[$key] = ($counts[$key] ?? 0) + 1;

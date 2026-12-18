@@ -28,14 +28,15 @@ final class DatTest extends TestCase {
 		$machines['solo']  = new Machine('solo', '', '', '', '', 'good', 2, 2, false, false, false, true, []);
 		$rows['solo']      = [...self::row('solo', '', '4e6e|4e6f'), 'cpu' => ':maincpu|:sub', 'space' => 'program|program',
 			'size' => '1|1', 'encoding' => 'bcd|bin', 'profile' => 'extend', 'start_field' => 'START1|START2', 'start_cost' => '1|4'];
-		$rows['four']      = [...self::row('four', '', '20ac81'), 'start_field' => 'START1||P3_BUTTON2|START4', 'start_cost' => '2||1|2'];
+		$rows['four']      = [...self::row('four', '', '20ac81'), 'start_field' => 'START1||P3_BUTTON2|START4', 'start_cost' => '2||1|2',
+			'requires' => ':DSW/80=Dipswitch'];
 		$rows['unchecked'] = self::row('unchecked', '', '1234', 'no');
 		Dat::write("$this->temp/credits.dat", $rows, $machines, 'test');
 		$dat = file_get_contents("$this->temp/credits.dat");
 		$this->assertStringContainsString("@bios:\ncredits=:maincpu,program,d00034,1,bcd\n\n", $dat);
 		$this->assertStringContainsString("p1:\np2:\np3:\nfamily=bios\nprofile=press\nstart1=START1,1\n", $dat);
 		$this->assertStringContainsString("solo:\nprofile=extend\nstart1=START1\nstart2=START2\n", $dat);
-		$this->assertStringContainsString("four:\ncredits=:maincpu,program,20ac81,1,bcd\nprofile=press\nstart1=START1,2\nstart3=P3_BUTTON2,1\nstart4=START4,2\n", $dat);
+		$this->assertStringContainsString("four:\ncredits=:maincpu,program,20ac81,1,bcd\nprofile=press\nstart1=START1,2\nstart3=P3_BUTTON2,1\nstart4=START4,2\ncoinage=1/1\nrequires=:DSW/80=Dipswitch\n\n", $dat);
 		$this->assertStringNotContainsString('unchecked', $dat);
 	}
 

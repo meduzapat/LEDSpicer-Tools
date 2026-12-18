@@ -8,13 +8,14 @@ use LEDSpicerTools\Common\Rules;
 
 /**
  * Run settings for sets that need other than the defaults, see config/tuning.txt.
- * seconds and timeout replace the --seconds and --timeout limits, drc=0 runs MAME with -nodrc;
- * the rest reach discover.lua.
+ * seconds and timeout raise the --seconds and --timeout limits, drc=0 runs MAME with -nodrc;
+ * the rest reach the Lua probes: boot and quiet_boot in seconds, dip=<switch>:<setting> ("_" for spaces) a DIP
+ * setting to profile with.
  */
 final class Tuning {
 
-	/// Settings discover.lua reads from MAMECREDITS_TUNING.
-	private const LUA = ['boot', 'quiet_boot'];
+	/// Settings the Lua probes read from MAMECREDITS_TUNING.
+	private const LUA = ['boot', 'quiet_boot', 'dip'];
 
 	private Rules $rules;
 
@@ -25,21 +26,23 @@ final class Tuning {
 		$this->rules = new Rules($paths, true, $version);
 		foreach ($this->rules->entries() as $key => $values) {
 			foreach ($values as $name => $value) {
-				if (!in_array($name, ['seconds', 'timeout', 'drc', ...self::LUA], true) || !ctype_digit($value))
-					throw new \UnexpectedValueException(implode(', ', $paths) . ": $key: unknown setting or not a number: $name=$value");
+				$valid = $name === 'dip' ? preg_match('/^[^:,]+:[^:,]+$/', $value) : in_array($name, ['seconds', 'timeout', 'drc', ...self::LUA], true) && ctype_digit($value);
+				if (!$valid)
+					throw new \UnexpectedValueException(implode(', ', $paths) . ": $key: unknown setting or bad value: $name=$value");
 			}
 		}
 	}
 
 	/**
-	 * Defaults grow with the players past two: each one is started from a reset of its own.
+	 * Defaults grow with the players past two: each one is started from a reset of its own. A tuned value is the least
+	 * a set gets: the playing pass's defaults are longer.
 	 *
 	 * @return array{int, int} emulated seconds and wall clock timeout for the machine.
 	 */
 	public function limits(Machine $machine, int $seconds, int $timeout): array {
 		$values = $this->rules->lookup(...$machine->ruleKeys());
 		$scale  = max(2, $machine->players) / 2;
-		return [(int) ($values['seconds'] ?? $seconds * $scale), (int) ($values['timeout'] ?? $timeout * $scale)];
+		return [(int) max($values['seconds'] ?? 0, $seconds * $scale), (int) max($values['timeout'] ?? 0, $timeout * $scale)];
 	}
 
 	/**

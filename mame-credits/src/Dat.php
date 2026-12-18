@@ -35,6 +35,7 @@ final class Dat {
 		; startN=input,cost  input that starts player N and the credits it takes; inputs/inputs: any of them starts
 		; coinage=           coins/credits per coin slot, at the default settings
 		; dips=kind=port/mask,...  switches to report at launch: freeplay, coinage, coin_<slot>, cabinet, coin_slots, players
+		; requires=port/mask=setting;...  settings the entry was found with; other live settings make it wrong
 
 		TXT;
 
@@ -123,6 +124,8 @@ final class Dat {
 		$lines[] = "coinage={$row['coins_per_credit']}";
 		if ($row['dips'] !== '')
 			$lines[] = "dips={$row['dips']}";
+		if ($row['requires'] !== '')
+			$lines[] = "requires={$row['requires']}";
 		return $lines;
 	}
 }

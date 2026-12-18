@@ -31,7 +31,7 @@ $mame     = new Mame('mame');
 $launcher = new Launcher(
 	$options,
 	$mame,
-	__DIR__ . '/lua/discover.lua',
+	__DIR__ . ($options->playing ? '/lua/playing.lua' : '/lua/discover.lua'),
 	new Overrides($config('overrides.txt'), $mame->version),
 	new Rules($config('ignore.txt'), false, $mame->version),
 	new Tuning($config('tuning.txt'), $mame->version)

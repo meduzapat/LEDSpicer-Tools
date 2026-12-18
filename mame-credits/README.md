@@ -41,6 +41,7 @@ flash). Each run starts from a copy of them.
 | Rerun | `discover.php --force --sets ...` | Sets that already have a result |
 | Verify | `discover.php --verify` | A second run on fresh directories confirms each success at its location |
 | Data file | `discover.php --dat` | Writes `credits.dat` from the verified successes |
+| Playing | `discover.php --playing` | Finds the play/attract byte of verified successes into `playing.tsv`; `--force` and `--retry-errors` as above |
 
 Arguments after `--` are passed to MAME.
 
@@ -48,13 +49,16 @@ Arguments after `--` are passed to MAME.
 
 One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search.lua`):
 
-1. Free play switches are turned off; a game with no paid setting ends as `freeplay_only`.
+1. Preferred settings first (`prefer` in `lua/patterns.lua`, and a set's `dip=` tuning): Midway's Coinage Source
+   goes to Dipswitch, as its CMOS mode stops at boot for a key press and keeps no readable counter (mk: only the
+   on-screen text counted). The settings are stored as `requires`, and the plugin warns when the live ones differ.
+   Then free play switches are turned off; a game with no paid setting ends as `freeplay_only`.
 2. **Hints** first: the set's own previous result, the parent, the BIOS family once 3 parents agree, then
    the set and its parent in the `--hints` file. A hint is confirmed by coins the way the search confirms a
    counter; a confirmed hint replaces the search.
 3. **Search**: coins go in while every readable byte is compared; a byte that steps with the coins
    (1 or more credits per pattern of coins, steps differing by 1 at most) and holds through idle windows
-   is a counter. Regions, most plausible first: the main CPU's RAM (`:maincpu`, else the first CPU with a
+   is a counter, unless it reads as an ASCII digit (on-screen credit text). Regions, most plausible first: the main CPU's RAM (`:maincpu`, else the first CPU with a
    program space), RAM devices, other CPUs, memory shares no CPU maps.
 4. **Second search**, only when the first finds nothing: coin lockout off, and byte arrays of devices
    without an address space too (chip RAM such as Konami tilemap chips, `space=item:<name>`, up to 64 KB).
@@ -68,6 +72,29 @@ One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search
    first run saved, booting without coins first); still deaf, it is `needs_setup`.
 
 Verify runs check a success's own location only, on fresh directories.
+
+## How the playing pass works
+
+One MAME run per verified success (`lua/playing.lua`), two games long, finds the byte that tells a game being
+played from attract mode:
+
+1. Boot (60 s, or the set's `boot` tuning), then 2 minutes of attract samples: bytes that move there are out.
+2. Player 1's game: the coins its start costs on COIN1, then the first of its start inputs (profile `coin`: the
+   coin alone). Bytes holding another still value from 12 to 26 s after the coin are candidates.
+3. The game is left alone until it ends: a candidate back at its attract value stays a candidate; the game is over
+   90 s after the last one came back, or after 12 minutes.
+4. A second game confirms: the returned candidates leave attract again and come back, within 30 s of the
+   first game's end.
+5. The pick: main CPU first, then outside display memory (`videoram`, `gfxram` ...), then values up to `0x0f`,
+   then the lowest address.
+
+| Status:reason | Meaning |
+|---|---|
+| `success` | `idle` and `playing` values at the location; `ended`: seconds from the coin to each game's end. |
+| `found:no_candidates` | No byte held still in attract and changed for play. |
+| `found:no_end` | No candidate came back within 12 minutes: the game did not end by itself. |
+| `found:unconfirmed` | The second game did not repeat the first. |
+| `found:unsteady` | The candidates came back, but the two games ended more than 30 s apart. |
 
 ## Results
 
@@ -118,8 +145,9 @@ cannot remove one.
 | File | Content |
 |---|---|
 | `results/mame_<version>/results.tsv` | One line per set: status, reason and discovered data; `needs_setup` sets wait for a first-boot setup (calibration, settings) or do not work. |
+| `results/mame_<version>/playing.tsv` | One line per set from `--playing`: the play/attract byte. |
 | `results/mame_<version>/credits.dat` | Verified entries only, consumed by the MAME plugin. |
-| `results/mame_<version>/logs/<set>.log` | MAME output of sets that ended in error. |
+| `results/mame_<version>/logs/<set>.log` | MAME output of sets that ended in error (`<set>.playing.log` for `--playing`). |
 | `cache/mame_<version>/index.tsv` | Systems from `mame -listxml`, built once per version. |
 
 ## Known issues

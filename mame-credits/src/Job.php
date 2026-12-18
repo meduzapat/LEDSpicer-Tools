@@ -50,13 +50,15 @@ final class Job {
 
 	/**
 	 * @param string[] $command full MAME command line.
-	 * @param array<string, string> $env variables for discover.lua.
+	 * @param array<string, string> $env variables for the script.
+	 * @param array<string, string> $blank every column of the result row, the script's values go over it.
 	 */
 	public function __construct(
 		public readonly Machine $machine,
 		public readonly string $tempDir,
 		private readonly array $command,
 		private readonly array $env,
+		private readonly array $blank,
 		private readonly int $timeout,
 		public readonly bool $powerCycled = false,
 	) {
@@ -115,7 +117,7 @@ final class Job {
 	public function powerCycle(bool $keepHints): self {
 		unlink($this->resultFile());
 		$env = [...($keepHints ? $this->env : array_diff_key($this->env, ['MAMECREDITS_HINTS' => true])), 'MAMECREDITS_POWER_CYCLED' => '1'];
-		return new self($this->machine, $this->tempDir, $this->command, $env, $this->timeout, true);
+		return new self($this->machine, $this->tempDir, $this->command, $env, $this->blank, $this->timeout, true);
 	}
 
 	/**
@@ -144,23 +146,18 @@ final class Job {
 	 * @return array<string, string> every results column, empty when the run did not report it.
 	 */
 	private function row(int $exitCode): array {
-		$row = [
-			...array_fill_keys(Results::COLUMNS, ''),
-			'set'           => $this->machine->name,
-			'driver_status' => $this->machine->driverStatus,
-			'bios'          => $this->machine->bios,
-		];
+		$row = $this->blank;
 		if (!$this->killed && $exitCode !== 0)
 			return [...$row, 'status' => Status::Error->value, 'reason' => self::EXIT_REASONS[$exitCode] ?? "exit_$exitCode"];
-		// discover.lua reports its own errors and saves each proven player (success:partial); no result means a time
-		// cap (-str, or the kill) ended the run before player 1 was proven.
+		// The scripts report their own errors; discover.lua saves each proven player (success:partial). No result means
+		// a time cap (-str, or the kill) ended the run first.
 		if (!is_file($this->resultFile()))
 			return [...$row, 'status' => Status::Error->value, 'reason' => 'timeout'];
 		return [...$row, ...self::parse($this->resultFile())];
 	}
 
 	/**
-	 * Reads discover.lua's key=value lines.
+	 * Reads the script's key=value lines.
 	 *
 	 * @return array<string, string>
 	 */

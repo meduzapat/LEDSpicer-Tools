@@ -7,6 +7,11 @@ return {
 		exclude = {"freeze", "free game", "for free"},
 	},
 	off   = {"^off$", "^no$"},
+	-- Settings profiled with, {switch, setting}: Midway's CMOS coinage stops at boot for a key press and keeps its
+	-- credits where no counter is readable (mk: only the on-screen text counts them).
+	prefer = {
+		{"^coinage source$", "^dipswitch$"},
+	},
 	coin1 = {"^1 coins?/1 credits?$"},
 	-- Switches reported at launch, by kind; a capture in a pattern names the coin slot ("%1" in the kind).
 	dips = {
