@@ -28,32 +28,7 @@ final class PluginTestTest extends TestCase {
 			fgets($client); fwrite($client, file_get_contents("plugin.txt"));' "$(cat port)"
 		SH;
 
-	private const DAT = <<<'DAT'
-		; credits.dat
-		; set: comments are not entries
-
-		@neogeo:
-		credits=:maincpu,program,10fdb6,1,bcd
-
-		robby:
-		robbya:
-		credits=:maincpu,program,e1fa,1,any
-		profile=press
-		start1=START1,1
-
-		DAT;
-
 	private const HEADER = 'rom robby begin=START1:1,START2:2 coin=COIN1:0,COIN2:0 cabinet=upright price=1,2';
-
-	public function testEntryOfASetSharingIt(): void {
-		file_put_contents("$this->temp/credits.dat", self::DAT);
-		$this->assertSame(
-			['credits' => ':maincpu,program,e1fa,1,any', 'profile' => 'press', 'start1' => 'START1,1'],
-			PluginTest::entry("$this->temp/credits.dat", 'robbya')
-		);
-		$this->assertNull(PluginTest::entry("$this->temp/credits.dat", 'set'));
-		$this->assertSame(['robby', 'robbya'], PluginTest::sets("$this->temp/credits.dat"));
-	}
 
 	public function testPortFromThePluginSettings(): void {
 		$this->assertSame(16163, PluginTest::port($this->temp));

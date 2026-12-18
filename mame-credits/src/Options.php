@@ -19,6 +19,8 @@ Usage: discover.php [options] [-- extra MAME arguments]
   --verify        re-run successes not verified yet, checking only their own result
   --playing       find the play/attract byte of verified successes into playing.tsv (with --force and
                   --retry-errors as above); plays two games each
+  --plugin-test   test the coinop plugin on the sets in its credits.dat, like the Tools UI's Plugin test, into
+                  plugin-tests.tsv; sets tested by hand are kept unless --force
   --hints FILE    another MAME version's results.tsv, its locations tried after the set's own and its parent's
   --dat           write credits.dat from the verified successes, run nothing
   --jobs N        parallel MAME processes (default: CPU count)
@@ -42,6 +44,7 @@ TXT;
 		$retryErrors = false,
 		$verify      = false,
 		$playing     = false,
+		$pluginTest  = false,
 		$dat         = false,
 		$help        = false;
 
@@ -71,6 +74,7 @@ TXT;
 				'--retry-errors' => $this->retryErrors = true,
 				'--verify'       => $this->verify = true,
 				'--playing'      => $this->playing = true,
+				'--plugin-test'  => $this->pluginTest = true,
 				'--dat'          => $this->dat = true,
 				'--hints'        => $this->hints = self::value($arg, $args),
 				'--jobs'         => $this->jobs = self::number($arg, $args),
@@ -84,6 +88,8 @@ TXT;
 		}
 		if ($this->verify && ($this->force || $this->retryErrors || $this->playing || $this->hints !== null))
 			throw new \InvalidArgumentException('--verify runs on its own: not with --force, --retry-errors, --playing or --hints');
+		if ($this->pluginTest && ($this->verify || $this->retryErrors || $this->playing || $this->dat || $this->hints !== null))
+			throw new \InvalidArgumentException('--plugin-test runs on its own: not with --verify, --retry-errors, --playing, --dat or --hints');
 		if ($this->playing && $this->dat)
 			throw new \InvalidArgumentException('--playing runs games, --dat runs nothing: not together');
 		// Two full games take longer than a credit search.

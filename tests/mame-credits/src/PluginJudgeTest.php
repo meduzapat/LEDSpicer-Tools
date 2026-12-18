@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LEDSpicerTools\MameCredits;
+
+use PHPUnit\Framework\TestCase;
+
+final class PluginJudgeTest extends TestCase {
+
+	private const ROBBY = ['credits' => ':maincpu,program,e1fa,1,any', 'profile' => 'press', 'start1' => 'START1,1', 'start2' => 'START2,2', 'coinage' => '1/1||'];
+
+	/// tester.lua on robby (MAME 0.264): the run for player 1, then the one for player 2.
+	private const ROBBY_EVENTS = <<<'EVENTS'
+		0.05 rom robby begin=START1:1,START2:2 coin=COIN1:0 price=1,2
+		1.03 credits 0
+		23.08 @boot
+		23.08 @coin1
+		23.10 coin 1
+		23.25 credits 1
+		27.23 @start1
+		27.23 @press
+		27.28 credits 0
+		27.28 started 1
+		32.75 @end
+		0.05 rom robby begin=START1:1,START2:2 coin=COIN1:0 price=1,2
+		1.03 credits 0
+		23.08 @boot
+		23.08 @start2
+		23.10 coin 1
+		23.25 credits 1
+		24.23 coin 1
+		24.38 credits 2
+		28.36 @press
+		28.41 credits 0
+		28.41 started 2
+		33.89 @end
+		EVENTS;
+
+	private static function machine(int $players, int $coins): Machine {
+		return new Machine('set', 'driver.cpp', '', '', '', 'good', $players, $coins, false, false, false, true, ['joy']);
+	}
+
+	public function testEveryRowPasses(): void {
+		$this->assertSame(
+			[['header' => 'pass', 'boot' => 'pass', 'coin1' => 'pass', 'start1' => 'pass', 'start2' => 'pass'], ''],
+			PluginJudge::judge(self::ROBBY_EVENTS, self::ROBBY, self::machine(2, 3))
+		);
+	}
+
+	public function testHeaderWithFewerPlayersThanTheGame(): void {
+		[$outcomes, $notes] = PluginJudge::judge(self::ROBBY_EVENTS, self::ROBBY, self::machine(4, 4));
+		$this->assertSame('wrong_players', $outcomes['header']);
+		$this->assertSame('header: 2 players, MAME says 4', $notes);
+	}
+
+	public function testPriceDifferentFromTheDat(): void {
+		[$outcomes] = PluginJudge::judge(self::ROBBY_EVENTS, ['start2' => 'START2,1'] + self::ROBBY, self::machine(2, 3));
+		$this->assertSame('wrong_price', $outcomes['header']);
+	}
+
+	public function testBootGarbage(): void {
+		$events = str_replace("1.03 credits 0\n23.08 @boot\n23.08 @coin1", "1.03 credits 9\n2.00 credits 0\n23.08 @boot\n23.08 @coin1", self::ROBBY_EVENTS);
+		[$outcomes, $notes] = PluginJudge::judge($events, self::ROBBY, self::machine(2, 3));
+		$this->assertSame('garbage', $outcomes['boot']);
+		$this->assertSame('boot: credits 9 -> 0', $notes);
+	}
+
+	public function testTextLabelCountsTooMuch(): void {
+		// mk's credits label: the coin moved the byte from blank to '1'.
+		$events = str_replace('23.25 credits 1', '23.25 credits 49', self::ROBBY_EVENTS);
+		[$outcomes, $notes] = PluginJudge::judge($events, self::ROBBY, self::machine(2, 3));
+		$this->assertSame('wrong_amount', $outcomes['coin1']);
+		$this->assertStringStartsWith('coin1: 1 coins +49 credits, coinage 1/1', $notes);
+	}
+
+	public function testCoinWithoutFact(): void {
+		$events = str_replace("23.10 coin 1\n23.25 credits 1\n27.23 @start1", "23.25 credits 1\n27.23 @start1", self::ROBBY_EVENTS);
+		[$outcomes] = PluginJudge::judge($events, self::ROBBY, self::machine(2, 3));
+		$this->assertSame('no_coin', $outcomes['coin1']);
+	}
+
+	public function testDropWithoutStarted(): void {
+		$events = str_replace("28.41 started 2\n", '', self::ROBBY_EVENTS);
+		[$outcomes, $notes] = PluginJudge::judge($events, self::ROBBY, self::machine(2, 3));
+		$this->assertSame('no_started', $outcomes['start2']);
+		$this->assertSame('start2: credits -2', $notes);
+	}
+
+	public function testStartTheGameIgnored(): void {
+		$events = str_replace("28.41 credits 0\n28.41 started 2\n", '', self::ROBBY_EVENTS);
+		[$outcomes] = PluginJudge::judge($events, self::ROBBY, self::machine(2, 3));
+		$this->assertSame('not_taken', $outcomes['start2']);
+	}
+
+	public function testStartedBeforeThePress(): void {
+		$events = str_replace("27.23 @press\n27.28 credits 0\n27.28 started 1", "27.20 credits 0\n27.20 started 1\n27.23 @press", self::ROBBY_EVENTS);
+		[$outcomes] = PluginJudge::judge($events, self::ROBBY, self::machine(2, 3));
+		$this->assertSame('no_press', $outcomes['start1']);
+	}
+
+	public function testUntestedProfileRowsAreNamed(): void {
+		[$outcomes, $notes] = PluginJudge::judge(self::ROBBY_EVENTS, ['profile' => 'press_timer'] + self::ROBBY, self::machine(2, 3));
+		$this->assertArrayNotHasKey('timer', $outcomes);
+		$this->assertSame('timer not tested yet', $notes);
+	}
+}

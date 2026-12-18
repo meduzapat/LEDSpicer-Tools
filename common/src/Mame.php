@@ -22,6 +22,9 @@ final class Mame {
 	/// MAME expands them when reading its ini files, never on the command line.
 	public readonly string $rompath;
 
+	/// Effective pluginspath, expanded like the rompath; relative paths are MAME's: from the working directory.
+	public readonly string $pluginspath;
+
 	/// catver.ini in the first categorypath directory holding one, else where the first expects it;
 	/// relative paths are MAME's: from the working directory. categorypath is a UI option: MAME reads it
 	/// from the first ui.ini on its inipath, and -showconfig never shows it.
@@ -35,7 +38,8 @@ final class Mame {
 		$this->version = explode(' ', $this->build)[0];
 		$this->folder  = 'mame_' . str_replace('.', '', $this->version);
 		$config        = self::capture([$binary, '-showconfig']);
-		$this->rompath = self::setting($config, 'rompath');
+		$this->rompath     = self::setting($config, 'rompath');
+		$this->pluginspath = self::setting($config, 'pluginspath');
 		$ui             = current(array_filter(self::files($config, 'inipath', 'ui.ini'), 'is_file'));
 		// Without a ui.ini MAME uses its default.
 		$ui             = $ui ? file_get_contents($ui) : "categorypath folders\n";

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\Ui;
 
-use LEDSpicerTools\Common\Tsv;
+use LEDSpicerTools\Common\PluginTests;
 
 /**
  * Plugin tests by hand at the MAME window: <work>/plugin-test/ while one runs (MAME with the coinop plugin and tap.php
@@ -17,18 +17,6 @@ final class PluginTest {
 
 	/// Outcomes besides pass by row kind (the row key without its number), code => label; any row can also be
 	/// "other:<text>". A set passes with every row pass.
-	public const OUTCOMES = [
-		'header' => ['wrong_players' => 'Wrong players', 'wrong_slots' => 'Wrong coin slots', 'wrong_price' => 'Wrong price'],
-		'boot'   => ['garbage' => 'Garbage before settling', 'wrong_value' => 'Wrong start value'],
-		'coin'   => ['no_coin' => 'No coin detected', 'no_rise' => "Credits don't rise", 'wrong_amount' => 'Wrong amount', 'no_player' => "Slot doesn't exist"],
-		'start'  => ['no_started' => 'Start not detected', 'no_press' => 'Started without a press', 'not_taken' => 'Credits not taken', 'wrong_player' => 'Wrong player', 'no_player' => "Player doesn't exist"],
-		'timer'  => ['never' => 'Never starts the game'],
-		'pool'   => ['no_repeat' => 'No repeat start'],
-	];
-
-	/// by: hand here, auto for the automated tester; outcomes: JSON, outcome by row key.
-	private const RESULTS = ['set', 'by', 'date', 'result', 'outcomes', 'notes'];
-
 	private readonly string $session;
 
 	public function __construct(private readonly string $work) {
@@ -57,35 +45,8 @@ final class PluginTest {
 		return match (true) {
 			$code === 'pass'                  => 'Pass',
 			str_starts_with($code, 'other:') => 'Other: ' . substr($code, 6),
-			default                           => self::OUTCOMES[rtrim($key, '0123456789')][$code],
+			default                           => PluginTests::OUTCOMES[rtrim($key, '0123456789')][$code],
 		};
-	}
-
-	/**
-	 * The set's credits.dat entry as key => value: every set and family line before it, its lines after; null when
-	 * the dat has no entry for the set.
-	 *
-	 * @return ?array<string, string>
-	 */
-	public static function entry(string $dat, string $set): ?array {
-		foreach (preg_split('/\n\n+/', preg_replace('/^;.*\n/m', '', file_get_contents($dat))) as $block) {
-			preg_match_all('/^([^=\s]+):$/m', $block, $names);
-			if (in_array($set, $names[1], true)) {
-				preg_match_all('/^(\w+)=(.*)$/m', $block, $lines);
-				return array_combine($lines[1], $lines[2]);
-			}
-		}
-		return null;
-	}
-
-	/**
-	 * The sets a credits.dat has an entry for, in file order; family entries ("@name:") are not sets.
-	 *
-	 * @return string[]
-	 */
-	public static function sets(string $dat): array {
-		preg_match_all('/^(\w+):$/m', file_get_contents($dat), $names);
-		return $names[1];
 	}
 
 	/**
@@ -246,29 +207,17 @@ final class PluginTest {
 		$outcomes = array_merge(array_map(fn(array $row): string => $row[2] ? 'pass' : '', $this->state()['rows']), $outcomes);
 		foreach ($outcomes as $key => $code) {
 			if ($code === 'other')
-				$outcomes[$key] = 'other:' . (self::line($others[$key] ?? '') ?: throw new \InvalidArgumentException("$key: Other needs a text"));
-			elseif ($code !== '' && $code !== 'pass' && !isset(self::OUTCOMES[rtrim($key, '0123456789')][$code]))
-				throw new \InvalidArgumentException("$key: unknown outcome $code");
+				$outcomes[$key] = 'other:' . (PluginTests::line($others[$key] ?? '') ?: throw new \InvalidArgumentException("$key: Other needs a text"));
 		}
 		$failed = array_diff($outcomes, ['', 'pass']);
 		if (!$failed && in_array('', $outcomes, true))
 			throw new \LogicException('Mark every open row first: ' . implode(', ', array_keys($outcomes, '', true)));
-		$path = $this->path($active['version']);
-		$rows = is_file($path) ? array_filter(Tsv::read($path, self::RESULTS), fn(array $row): bool => $row[0] !== $active['set']) : [];
-		$rows[] = [$active['set'], 'hand', date('Y-m-d H:i'), $failed ? 'fail' : 'pass', json_encode(array_diff($outcomes, ['']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), self::line($notes)];
-		Tsv::write($path, self::RESULTS, $rows);
+		$this->tests($active['version'])->put($active['set'], 'hand', array_diff($outcomes, ['']), $notes);
 		$this->discard();
 	}
 
-	/**
-	 * Text on one line, as a TSV field holds it.
-	 */
-	private static function line(string $text): string {
-		return preg_replace('/\s+/', ' ', trim($text));
-	}
-
-	public function path(string $version): string {
-		return "$this->work/results/$version/plugin-tests.tsv";
+	public function tests(string $version): PluginTests {
+		return new PluginTests("$this->work/results/$version/plugin-tests.tsv");
 	}
 
 	/**
@@ -307,14 +256,7 @@ final class PluginTest {
 	 * @return array<string, array{set: string, by: string, date: string, result: string, outcomes: array<string, string>, notes: string}>
 	 */
 	public function results(string $version): array {
-		$path = $this->path($version);
-		$rows = [];
-		foreach (is_file($path) ? array_reverse(Tsv::read($path, self::RESULTS)) : [] as $row) {
-			$row = array_combine(self::RESULTS, $row);
-			$row['outcomes'] = json_decode($row['outcomes'], true, flags: JSON_THROW_ON_ERROR);
-			$rows[$row['set']] = $row;
-		}
-		return $rows;
+		return $this->tests($version)->rows();
 	}
 
 	/**

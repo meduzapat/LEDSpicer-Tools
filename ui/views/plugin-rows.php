@@ -1,4 +1,4 @@
-<?php use LEDSpicerTools\Ui\PluginTest, LEDSpicerTools\Ui\View; ?>
+<?php use LEDSpicerTools\Common\PluginTests, LEDSpicerTools\Ui\PluginTest, LEDSpicerTools\Ui\View; ?>
 <?php $active = $test->active() ?>
 <?php $last = $test->results($active['version'])[$active['set']]['outcomes'] ?? [] ?>
 <?php foreach ($state['rows'] as $key => [$label, $hint, $seen]): ?>
@@ -11,7 +11,7 @@
 			<select name="outcomes[<?= $key ?>]">
 				<option value="" disabled <?= $seen ? '' : 'selected' ?>>Select</option>
 				<option value="pass" <?= $seen ? 'selected' : '' ?>>Pass</option>
-				<?php foreach (PluginTest::OUTCOMES[rtrim($key, '0123456789')] as $code => $outcome): ?>
+				<?php foreach (PluginTests::OUTCOMES[rtrim($key, '0123456789')] as $code => $outcome): ?>
 					<option value="<?= $code ?>"><?= View::e($outcome) ?></option>
 				<?php endforeach ?>
 				<option value="other">Other</option>

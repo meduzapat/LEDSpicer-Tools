@@ -24,7 +24,7 @@ All data comes from the tool's own discovery; behaviour it cannot measure is add
 ./discover.php --help
 ```
 
-The tool runs the first `mame` on `PATH` and takes only the rompath from MAME's configuration
+The tool runs the first `mame` on `PATH` and takes only the rompath (and for `--plugin-test` the pluginspath) from MAME's configuration
 (`mame.ini` in the current directory or MAME's ini path); each run uses fresh temporary NVRAM/CFG
 directories and ignores the user's other settings and plugins. Results go to the current directory,
 or to `--data DIR`.
@@ -42,6 +42,7 @@ flash). Each run starts from a copy of them.
 | Verify | `discover.php --verify` | A second run on fresh directories confirms each success at its location |
 | Data file | `discover.php --dat` | Writes `credits.dat` from the verified successes |
 | Playing | `discover.php --playing` | Finds the play/attract byte of verified successes into `playing.tsv`; `--force` and `--retry-errors` as above |
+| Plugin test | `discover.php --plugin-test` | Tests the coinop plugin on the sets of its `credits.dat` into `plugin-tests.tsv`; sets tested by hand are kept unless `--force` |
 
 Arguments after `--` are passed to MAME.
 
@@ -96,6 +97,25 @@ played from attract mode:
 | `found:unconfirmed` | The second game did not repeat the first. |
 | `found:unsteady` | The candidates came back, but the two games ended more than 30 s apart. |
 
+## How the plugin test works
+
+`--plugin-test` does what the Tools UI's Plugin test asks a person to do, with MAME's own coinop plugin (the first
+plugins path holding `coinop`, its `credits.dat` is the data under test). `lua/tester.lua` connects to the plugin
+as its client on a port of the run's own and logs every line it sends:
+
+1. Boot (20 s, or the set's `boot` tuning), then until no `credits` line came for 3 s.
+2. Each coin slot of the header in turn, coined until the credits change (12 coins at most).
+3. Player 1's price bought on its slot (its own, else the shared slot in its position, else the first), then its
+   start input, pressed again once when nothing started.
+4. Every other player of the header from a power up of its own: a game in play takes no other start in many games,
+   and a soft reset does not always end it (robby). Each run starts from a fresh copy of the seed.
+
+`PluginJudge` turns the lines into the Plugin test page's rows and outcome codes, checked against the dat entry
+and `-listxml` (players, coin slots); a test replaces the set's last one as `by=auto`. Rows the tester does not
+run yet (`timer`, `pool`) are left out and named in the notes. A failed set keeps its evidence in
+`plugin-tests/<set>/`: the events, MAME's output and a screen per step. A run that ends in error (`no_plugin`,
+`no_header`, MAME errors, `timeout`) records no test and keeps its evidence.
+
 ## Results
 
 | Status:reason | Meaning |
@@ -146,6 +166,8 @@ cannot remove one.
 |---|---|
 | `results/mame_<version>/results.tsv` | One line per set: status, reason and discovered data; `needs_setup` sets wait for a first-boot setup (calibration, settings) or do not work. |
 | `results/mame_<version>/playing.tsv` | One line per set from `--playing`: the play/attract byte. |
+| `results/mame_<version>/plugin-tests.tsv` | One line per set: its last plugin test, by hand (Tools UI) or auto (`--plugin-test`). |
+| `results/mame_<version>/plugin-tests/<set>/` | Events, MAME output and screens of a failed or errored `--plugin-test` set. |
 | `results/mame_<version>/credits.dat` | Verified entries only, consumed by the MAME plugin. |
 | `results/mame_<version>/logs/<set>.log` | MAME output of sets that ended in error (`<set>.playing.log` for `--playing`). |
 | `cache/mame_<version>/index.tsv` | Systems from `mame -listxml`, built once per version. |

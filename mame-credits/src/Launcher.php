@@ -27,6 +27,8 @@ final class Launcher {
 
 	private Hints $hints;
 
+	private readonly Seeds $seeds;
+
 	private string
 		$resultsDir,
 		$tempRoot;
@@ -41,6 +43,7 @@ final class Launcher {
 	) {
 		$this->resultsDir = "{$options->data}/results/{$mame->folder}";
 		$this->tempRoot   = sys_get_temp_dir() . '/mame-credits-' . getmypid();
+		$this->seeds      = new Seeds($options->data);
 	}
 
 	/**
@@ -101,7 +104,7 @@ final class Launcher {
 	private function queue(array $machines, Results $results, Results $written): array {
 		$queue   = [];
 		$skipped = [];
-		foreach ($this->select($machines) as $machine) {
+		foreach (self::select($this->options, $this->mame, $machines) as $machine) {
 			$reason = $this->skipReason($machine);
 			if ($reason !== null) {
 				$key           = Status::Skipped->value . ":$reason";
@@ -144,17 +147,17 @@ final class Launcher {
 	 * @param array<string, Machine> $machines
 	 * @return Machine[]
 	 */
-	private function select(array $machines): array {
-		if ($this->options->sets) {
-			$unknown  = array_diff($this->options->sets, array_keys($machines));
-			$machines = array_intersect_key($machines, array_flip($this->options->sets));
+	public static function select(Options $options, Mame $mame, array $machines): array {
+		if ($options->sets) {
+			$unknown  = array_diff($options->sets, array_keys($machines));
+			$machines = array_intersect_key($machines, array_flip($options->sets));
 			if (!$machines)
 				throw new \InvalidArgumentException('Unknown sets: ' . implode(', ', $unknown));
 			if ($unknown)
-				printf("Not in MAME %s, skipped: %s\n", $this->mame->version, implode(', ', $unknown));
+				printf("Not in MAME %s, skipped: %s\n", $mame->version, implode(', ', $unknown));
 		}
-		if ($this->options->present) {
-			$present  = $this->presentSets();
+		if ($options->present) {
+			$present  = self::presentSets($mame);
 			$machines = array_filter(
 				$machines,
 				fn(Machine $m): bool => isset($present[$m->name]) || isset($present[$m->cloneof])
@@ -168,9 +171,9 @@ final class Launcher {
 	 *
 	 * @return array<string, true>
 	 */
-	private function presentSets(): array {
+	private static function presentSets(Mame $mame): array {
 		$present = [];
-		foreach ($this->mame->rompathDirectories() as $directory) {
+		foreach ($mame->rompathDirectories() as $directory) {
 			if (!is_dir($directory))
 				continue;
 			foreach (array_diff(scandir($directory), ['.', '..']) as $entry)
@@ -200,14 +203,14 @@ final class Launcher {
 				// A failed hint's coins stay as credits, the search after it sees nothing rise (lastduel): a clean
 				// boot without hints, as a set that never had any.
 				if (!$this->interrupted && $row['reason'] === 'hint_failed') {
-					self::remove($job->tempDir);
+					Seeds::remove($job->tempDir);
 					$running[] = $this->start($job->machine, $results, false);
 					continue;
 				}
 				if (!$this->interrupted && !$job->powerCycled && in_array($row['reason'], self::POWER_CYCLE, true)) {
 					// A seeded set powers up on its seed again: the first run's coins stay in its NVRAM (term2: a
 					// wrong hint's coins left it at its credit limit).
-					$this->seed($job->machine, $job->tempDir);
+					$this->seeds->place($job->machine, $job->tempDir);
 					$running[] = $job->powerCycle($this->options->verify);
 					continue;
 				}
@@ -219,7 +222,7 @@ final class Launcher {
 					$this->finish($job, $row, $results, $written);
 					printf("[%d/%d] %s %s:%s %ss\n", ++$done, $total, $row['set'], $row['status'], $row['reason'], $row['elapsed']);
 				}
-				self::remove($job->tempDir);
+				Seeds::remove($job->tempDir);
 			}
 		}
 	}
@@ -246,7 +249,7 @@ final class Launcher {
 	private function start(Machine $machine, Results $results, bool $hinted = true): Job {
 		$tempDir = "$this->tempRoot/{$machine->name}";
 		mkdir($tempDir, 0700, true);
-		$this->seed($machine, $tempDir);
+		$this->seeds->place($machine, $tempDir);
 		$env   = match (true) {
 			$this->options->playing => self::playing($results->row($machine->name)),
 			$this->options->verify  => ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name))],
@@ -324,46 +327,5 @@ final class Launcher {
 			file_put_contents($log, $note . file_get_contents($job->logFile()));
 		elseif (is_file($log))
 			unlink($log);
-	}
-
-	/**
-	 * Puts the set's seed in place: its NVRAM and CFG saved right after its first-boot setup by hand (calibration,
-	 * settings, jumpers: G-NET rewrites its flash on every boot until JP1 is off).
-	 */
-	private function seed(Machine $machine, string $tempDir): void {
-		$seed  = "{$this->options->data}/seeds/nvram/{$machine->name}";
-		$cfg   = "{$this->options->data}/seeds/cfg/{$machine->name}.cfg";
-		$nvram = "$tempDir/nvram/{$machine->name}";
-		if (is_dir($seed)) {
-			if (is_dir($nvram))
-				self::remove($nvram);
-			self::copy($seed, $nvram);
-		}
-		if (is_file($cfg)) {
-			if (!is_dir("$tempDir/cfg"))
-				mkdir("$tempDir/cfg");
-			copy($cfg, "$tempDir/cfg/{$machine->name}.cfg");
-		}
-	}
-
-	private static function copy(string $from, string $to): void {
-		mkdir($to, 0700, true);
-		foreach (array_diff(scandir($from), ['.', '..']) as $entry) {
-			if (is_dir("$from/$entry"))
-				self::copy("$from/$entry", "$to/$entry");
-			else
-				copy("$from/$entry", "$to/$entry");
-		}
-	}
-
-	private static function remove(string $path): void {
-		if (is_dir($path) && !is_link($path)) {
-			foreach (array_diff(scandir($path), ['.', '..']) as $entry)
-				self::remove("$path/$entry");
-			rmdir($path);
-		}
-		else {
-			unlink($path);
-		}
 	}
 }

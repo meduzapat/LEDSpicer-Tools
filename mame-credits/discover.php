@@ -28,12 +28,16 @@ if ($options->help) {
 // The repository's config, then the user's own lines in <data>/config, which win on the same key.
 $config   = fn(string $name): array => [__DIR__ . "/config/$name", ...array_filter(["$options->data/config/$name"], 'is_file')];
 $mame     = new Mame('mame');
-$launcher = new Launcher(
-	$options,
-	$mame,
-	__DIR__ . ($options->playing ? '/lua/playing.lua' : '/lua/discover.lua'),
-	new Overrides($config('overrides.txt'), $mame->version),
-	new Rules($config('ignore.txt'), false, $mame->version),
-	new Tuning($config('tuning.txt'), $mame->version)
-);
-exit($launcher->run());
+$ignore   = new Rules($config('ignore.txt'), false, $mame->version);
+$tuning   = new Tuning($config('tuning.txt'), $mame->version);
+$runner   = $options->pluginTest
+	? new PluginTester($options, $mame, __DIR__ . '/lua/tester.lua', $ignore, $tuning)
+	: new Launcher(
+		$options,
+		$mame,
+		__DIR__ . ($options->playing ? '/lua/playing.lua' : '/lua/discover.lua'),
+		new Overrides($config('overrides.txt'), $mame->version),
+		$ignore,
+		$tuning
+	);
+exit($runner->run());

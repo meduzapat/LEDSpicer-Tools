@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\Ui;
 
+use LEDSpicerTools\Common\CreditsDat;
 use LEDSpicerTools\Common\Tsv;
 use LEDSpicerTools\GameData\Builder;
 
@@ -450,7 +451,7 @@ final class Pages {
 		if (!is_file($dat))
 			return [];
 		$titles = $this->titles($version);
-		return array_map(fn(string $set): string => "$set: $titles[$set]", PluginTest::sets($dat));
+		return array_map(fn(string $set): string => "$set: $titles[$set]", CreditsDat::sets($dat));
 	}
 
 	private function launch(PluginTest $test, string $set): void {
@@ -458,7 +459,7 @@ final class Pages {
 		$test->launch(
 			$set,
 			$this->folder(),
-			(PluginTest::entry($mame->plugin() . '/credits.dat', $set) ?? throw new \InvalidArgumentException("$set is not in the plugin's credits.dat"))['profile'],
+			(CreditsDat::entry($mame->plugin() . '/credits.dat', $set) ?? throw new \InvalidArgumentException("$set is not in the plugin's credits.dat"))['profile'],
 			$mame->path,
 			PluginTest::port($mame->homepath()),
 			"{$this->settings->work}/seeds"
