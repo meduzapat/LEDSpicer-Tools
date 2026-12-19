@@ -45,7 +45,7 @@
 				<?php endif ?>
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
-					<label><input type="checkbox" name="cfg" <?= $session['cfg'] ? '' : 'disabled' ?>> Keep CFG (DIP switches or jumpers changed)</label>
+					<label data-tooltip="MAME writes a CFG on every exit: DIP switches, jumpers, but also any key you remapped"><input type="checkbox" name="cfg" <?= $session['cfg'] ? 'checked' : 'disabled' ?>> Keep CFG</label>
 					<button name="action" value="good" <?= $session['nvram'] || $session['cfg'] ? '' : 'disabled' ?> data-tooltip="Save this recording as the set's seed">Good</button>
 					<button name="action" value="test" class="secondary" <?= $session['nvram'] ? '' : 'disabled' ?> data-tooltip="Play the recording in a throwaway copy">Test</button>
 					<button name="action" value="open" class="secondary" data-tooltip="Discard this recording and set the game up again">Rerun</button>
