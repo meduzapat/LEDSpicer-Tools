@@ -184,7 +184,10 @@ local function slotOf(player, slots)
 end
 
 local function test()
-	settings(tuning.dip)
+	-- A seed in another mode booted in it: start over in the preferred one (mk's Coinage Source in CMOS).
+	if select(2, settings(tuning.dip)) then
+		machine:soft_reset()
+	end
 	local deadline = emu.time() + HEADER_MAX
 	repeat
 		local file = emu.file("", 3)
