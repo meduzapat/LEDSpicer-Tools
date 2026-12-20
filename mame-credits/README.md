@@ -51,16 +51,18 @@ Arguments after `--` are passed to MAME.
 One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search.lua`):
 
 1. Preferred settings first (`prefer` in `lua/patterns.lua`, and a set's `dip=` tuning): Midway's Coinage Source
-   goes to Dipswitch, as its CMOS mode stops at boot for a key press and keeps no readable counter (mk: only the
-   on-screen text counted). The settings are stored as `requires`, and the plugin warns when the live ones differ.
+   goes to Dipswitch, as its CMOS mode complains at boot (mk, mk2). A set's `dip=` replaces a preferred setting on
+   the same switch. The settings are stored as `requires`, and the plugin warns when the live ones differ.
    Then free play switches are turned off; a game with no paid setting ends as `freeplay_only`.
 2. **Hints** first: the set's own previous result, the parent, the BIOS family once 3 parents agree, then
    the set and its parent in the `--hints` file. A hint is confirmed by coins the way the search confirms a
    counter; a confirmed hint replaces the search.
 3. **Search**: coins go in while every readable byte is compared; a byte that steps with the coins
    (1 or more credits per pattern of coins, steps differing by 1 at most) and holds through idle windows
-   is a counter, unless it reads as an ASCII digit (on-screen credit text). Regions, most plausible first: the main CPU's RAM (`:maincpu`, else the first CPU with a
-   program space), RAM devices, other CPUs, memory shares no CPU maps.
+   is a counter. Regions, most plausible first: the main CPU's RAM (`:maincpu`, else the first CPU with a
+   program space), RAM devices, other CPUs, memory shares no CPU maps. Williams/Midway sound boards (`:cvsd`,
+   `:adpcm`, `:narcsnd`, `:dcs`) are not searched: their CPUs latch sound commands that step with the coin sound.
+   A byte reading as an ASCII digit is on-screen credit text, left out here.
 4. **Second search**, only when the first finds nothing: coin lockout off, and byte arrays of devices
    without an address space too (chip RAM such as Konami tilemap chips, `space=item:<name>`, up to 64 KB).
    Searched earlier, their timers and sound registers stepped like credits and took over sets the first
@@ -71,6 +73,11 @@ One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search
 6. **Second player**: shared credits, or its own counter fed by its own coin slot, then its start input.
 7. A set with no reaction, no credit spent or no start runs once more after a **power cycle** (the NVRAM the
    first run saved, booting without coins first); still deaf, it is `needs_setup`.
+8. **Text**, the last resort, on the power cycled run when no counter took a start (not after a start that spent
+   nothing): from a reset, the search once more with on-screen credit text, sorted after every other counter. Once
+   the game started, more coins find the label's next cell, the nearest two-cell reading that gains what each coin
+   adds, past 9 credits (`text/<step>`, 2 cells `step` bytes apart, negative right to left; `text` when it never
+   passes 9). It costs a search on top of the power cycle: a text-only set may need a longer `seconds=` tuning.
 
 Verify runs check a success's own location only, on fresh directories.
 

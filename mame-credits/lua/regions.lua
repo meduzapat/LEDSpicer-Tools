@@ -47,6 +47,19 @@ local ITEM_MAX = 0x10000
 -- with hundreds of megabytes reached 9 GB. Counters live in small work RAM, not in PC-class main memory.
 local REGION_MAX = 0x4000000
 
+-- Williams/Midway sound boards: their CPUs latch sound commands that step with the coin sound, never credits
+-- (trog, nbajamr1, shimpactl1); the main CPU counts them.
+local SOUND_BOARDS = {"^:cvsd:", "^:adpcm:", "^:narcsnd:", "^:dcs:"}
+
+local function isSoundBoard(tag)
+	for _, pattern in ipairs(SOUND_BOARDS) do
+		if tag:find(pattern) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Space name prefix of a device byte array: "item:<item name>".
 local ITEM = "item:"
 
@@ -104,7 +117,7 @@ local function spaceRegions(list, used, main)
 		banks[tag:match("[^:]+$")] = bank
 	end
 	for tag, device in pairs(machine.devices) do
-		local spaces = device.spaces
+		local spaces = isSoundBoard(tag) and {} or device.spaces
 		for _, name in ipairs(spaceNames(spaces)) do
 			local space = spaces[name]
 			for _, entry in ipairs(space.map.entries) do
@@ -176,7 +189,7 @@ local function deviceRegions(list, main, items, runtime)
 					peek = function(offset) return block:read(offset - 1) end,
 				}
 			end
-		elseif (items and not hasSpaces(device)) or runtime then
+		elseif ((items and not hasSpaces(device)) or runtime) and not isSoundBoard(tag) then
 			for name, index in pairs(device.items) do
 				local item  = emu.item(index)
 				local bytes = item.count * item.size
@@ -201,7 +214,7 @@ local function regions(items)
 	spaceRegions(list, used, main)
 	deviceRegions(list, main, items, #list == 0)
 	for tag, share in pairs(machine.memory.shares) do
-		if not used[tag] and share.size <= SHARE_MAX then
+		if not used[tag] and share.size <= SHARE_MAX and not isSoundBoard(tag) then
 			list[#list + 1] = {
 				cpu = tag, space = "share", first = 0, last = share.size - 1, rank = 4, shareTag = tag,
 				read = function() return shareBytes(share, 0, share.size - 1) end,

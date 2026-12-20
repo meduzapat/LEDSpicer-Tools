@@ -38,6 +38,7 @@ local LONG_IDLE = 10
 
 local CONFIRM_CHANGES = 3  -- credit steps a candidate needs to count as found
 local ENCODE_CREDITS  = 10 -- credit count that separates BCD (0x10) from binary (0x0a)
+local TEXT_STEP       = 16 -- farthest a text label's next cell is, in either direction
 local MAX_BUTTONS     = 8  -- player buttons tried as start when there is no start input
 local START_CREDITS   = 4  -- credits needed before another player's start
 -- Rounds through the start inputs: a press may only leave an info screen (toki) or land where the
@@ -218,20 +219,35 @@ local function isDigit(byte)
 	return byte >= 1 and byte <= 9
 end
 
--- An ASCII digit: on-screen credit text ("CREDITS: 1", mk), not a counter. A counter read after a few coins holds a
--- few credits, never 0x30 or more.
+-- An ASCII digit: on-screen credit text ("CREDITS: 1", mk). A counter read after a few coins holds a few credits,
+-- never 0x30 or more.
 local function isText(byte)
 	return byte >= 0x30 and byte <= 0x39
 end
 
+-- Credits on a text label, as the plugin reads them: the digits of its cells, `step` bytes apart (negative: right to
+-- left), other characters blank; a hidden label (no digits) holds none.
+local function label(found)
+	local digits = ""
+	for cell = 0, found.size - 1 do
+		local byte = found.region.peek(found.offset + cell * found.step)
+		if isText(byte) then
+			digits = digits .. byte - 0x30
+		end
+	end
+	return tonumber(digits) or 0
+end
+
 -- A found counter: where it is and how it counts, nil for a digit without tens (a display digit
--- cycling 0-9), text, or a scaled counter off the main CPU (sound CPUs count coin sounds in parts: ninjakd2a).
+-- cycling 0-9) or a scaled counter off the main CPU (sound CPUs count coin sounds in parts: ninjakd2a).
 -- A "digits" counter has wrapped past 9, so its tens digit is the neighbour holding 1-9:
 -- before it (address = tens, "digits") or after it ("digits_le").
-local function newCounter(list, candidate, state)
+-- Text is the ones cell of a label ("text", its `step` to the next cell unknown until widen()), nil unless `text`
+-- is searched; it has no credit limit: past 9 its digit moves or wraps.
+local function newCounter(list, candidate, state, text)
 	local index, offset = Search.split(candidate)
 	local region        = list[index]
-	if (state.unit and region.rank > 1) or isText(region.peek(offset)) then
+	if state.unit and region.rank > 1 then
 		return nil
 	end
 	local found = {
@@ -240,7 +256,12 @@ local function newCounter(list, candidate, state)
 		credits = state.credits, spacing = state.spacing,
 		autoStart = state.autoStart, limit = state.limit,
 	}
-	if found.encoding == "digits" then
+	if isText(region.peek(offset)) then
+		if state.unit or not text then
+			return nil
+		end
+		found.encoding, found.step, found.limit = "text", 1, nil
+	elseif found.encoding == "digits" then
 		local size = region.last - region.first + 1
 		found.tens = offset > 1 and isDigit(region.peek(offset - 1)) and offset - 1
 			or offset < size and isDigit(region.peek(offset + 1)) and offset + 1
@@ -258,14 +279,21 @@ local function newCounter(list, candidate, state)
 end
 
 local function value(found)
+	if found.step then
+		return label(found)
+	end
 	local ones = Search.decode(found.region.peek(found.offset), found.encoding)
 	return found.tens and found.region.peek(found.tens) * 10 + ones or ones
 end
 
--- Most plausible first: plain before scaled, fewest credits per coin pattern (coinage defaults to 1 coin,
--- 1 credit), then the region rank, then the lowest address.
+-- Most plausible first: counters before text (a last resort: a label shows the credits only while on screen),
+-- plain before scaled, fewest credits per coin pattern (coinage defaults to 1 coin, 1 credit), then the region rank,
+-- then the lowest address.
 local function sort(counters)
 	table.sort(counters, function(a, b)
+		if (a.step == nil) ~= (b.step == nil) then
+			return a.step == nil
+		end
 		if (a.unit == nil) ~= (b.unit == nil) then
 			return a.unit == nil
 		end
@@ -291,9 +319,9 @@ local function kept(counters, excluded)
 	return list
 end
 
--- Coins until bytes step like a credit counter, leaving out the `excluded` locations; returns them sorted
--- and the seconds the game took to count credits (its boot time, at most).
-local function findCounters(list, coin, excluded)
+-- Coins until bytes step like a credit counter, leaving out the `excluded` locations, text too with `text`; returns
+-- them sorted and the seconds the game took to count credits (its boot time, at most).
+local function findCounters(list, coin, excluded, text)
 	local search   = Search.new()
 	local before   = snapshot(list)
 	local began    = emu.time()
@@ -319,7 +347,7 @@ local function findCounters(list, coin, excluded)
 	local function found()
 		local counters = {}
 		for _, entry in ipairs(search:confirmed(CONFIRM_CHANGES)) do
-			counters[#counters + 1] = newCounter(list, entry.candidate, entry.state)
+			counters[#counters + 1] = newCounter(list, entry.candidate, entry.state, text)
 		end
 		return sort(kept(counters, excluded))
 	end
@@ -343,7 +371,7 @@ local function findCounters(list, coin, excluded)
 	local saturated, limit = false, emu.time() + BOOT_MAX
 	while not saturated do
 		local leader = found()[1]
-		if not leader or value(leader) >= ENCODE_CREDITS or emu.time() > limit then
+		if not leader or leader.step or value(leader) >= ENCODE_CREDITS or emu.time() > limit then
 			break
 		end
 		local saved = search:save()
@@ -403,6 +431,9 @@ local function located(list, hint)
 				found.tens, found.offset, found.size = offset, offset + 1, 2
 			elseif hint.encoding == "digits_le" then
 				found.tens, found.size = offset + 1, 2
+			elseif hint.encoding:find("^text") then
+				local step = hint.encoding:match("^text/(%-?%d+)$")
+				found.step, found.size = step and tonumber(step) or 1, step and 2 or 1
 			end
 			return found
 		end
@@ -410,11 +441,12 @@ local function located(list, hint)
 end
 
 -- Coins until a hinted counter confirms the way the search confirms one, searching its byte alone (the ones
--- digit of a digits pair); sets its coinage. Losing credits in the long idle is a start timer (auto start).
+-- digit of a digits pair, a label's credits); sets its coinage. Losing credits in the long idle is a start timer
+-- (auto start). Text confirms only as text.
 local function confirms(found, coin)
 	local search, deadline = Search.new(), emu.time() + BOOT_MAX
 	local function byte()
-		return {string.char(found.region.peek(found.offset))}
+		return {string.char(found.step and value(found) or found.region.peek(found.offset))}
 	end
 	local before, state = byte(), nil
 	repeat
@@ -427,7 +459,7 @@ local function confirms(found, coin)
 		search:coin(quiet, before)
 		state = (search:confirmed(CONFIRM_CHANGES)[1] or {}).state
 	until state or emu.time() > deadline
-	if not state or isText(found.region.peek(found.offset)) then
+	if not state or not found.step and isText(found.region.peek(found.offset)) then
 		return false
 	end
 	wait(LONG_IDLE)
@@ -484,7 +516,7 @@ local function saturate(found, coin)
 	local deadline = emu.time() + BOOT_MAX
 	while not found.unit and value(found) < ENCODE_CREDITS and emu.time() < deadline do
 		local added = adds(found, coin)
-		if added == 0 then
+		if added == 0 and not found.step then
 			found.limit = found.region.peek(found.offset)
 		end
 		if added <= 0 then
@@ -605,6 +637,47 @@ local function start(counters, player, excluded)
 	return nil, changed
 end
 
+-- A text label's second cell: every two-cell reading of the label, its next cell up to TEXT_STEP bytes either way
+-- and the found cell its ones (it grows right: mk "9" to "10", the tens where the ones were) or its tens (it grows
+-- left, the ones stay). From a reset, coins drop each reading that does not gain the credits they add; the nearest of
+-- those left wins once it reads 10 or more. The credits a game keeps over resets may be past 9 already (mk's CMOS).
+-- Stays one cell when the credits never pass 9 or no reading is left.
+local function widen(found, coin, boot, excluded)
+	softReset()
+	if not ready({found}, coin, 1, boot, excluded) then
+		return
+	end
+	local readings = {}
+	for distance = 1, TEXT_STEP do
+		for _, step in ipairs({distance, -distance}) do
+			for _, offset in ipairs({found.offset, found.offset - step}) do
+				local wide = {region = found.region, offset = offset, step = step, size = 2}
+				wide.credits, readings[#readings + 1] = label(wide), wide
+			end
+		end
+	end
+	local deadline = emu.time() + BOOT_MAX
+	while #readings > 0 and emu.time() < deadline do
+		for _ = 1, found.spacing do
+			press(coin, HOLD)
+			wait(SETTLE + IDLE)
+		end
+		local kept = {}
+		for _, wide in ipairs(readings) do
+			local credits = label(wide)
+			if credits == wide.credits + found.credits then
+				if credits >= ENCODE_CREDITS then
+					found.offset, found.address, found.step, found.size = wide.offset, found.region.first + wide.offset - 1, wide.step, 2
+					found.encoding = "text/" .. wide.step
+					return
+				end
+				wide.credits, kept[#kept + 1] = credits, wide
+			end
+		end
+		readings = kept
+	end
+end
+
 -- Reports the free play switches and turns free play off; false when the game has no paid setting.
 local function disableFreePlay(result)
 	local switches = freePlaySwitches()
@@ -684,7 +757,7 @@ local function startFirst(run)
 		run.counters     = kept(run.counters, run.excluded)
 		if #run.counters == 0 and again then
 			softReset()
-			run.counters, run.boot = findCounters(run.list, run.coin, run.excluded)
+			run.counters, run.boot = findCounters(run.list, run.coin, run.excluded, run.text)
 			again, reset           = false, false
 		elseif run.counters[1] == leader and (reset or leader.autoStart) then
 			break
@@ -761,7 +834,7 @@ local function startOthers(run, result, chosen, coins, first)
 				-- Every counter the slot credits starts together, the one Start spends wins: the first may be a coin
 				-- tally (kod P3). Player 1's counter again: the slot credits it too, slower than adds() waits (800fath).
 				counters = {}
-				for _, found in ipairs(findCounters(run.list, coins[player], run.excluded)) do
+				for _, found in ipairs(findCounters(run.list, coins[player], run.excluded, run.text)) do
 					if where(found) ~= where(chosen) then
 						counters[#counters + 1] = found
 					end
@@ -836,12 +909,29 @@ local function discover()
 		return result
 	end
 	local started, changed = startFirst(run)
+	-- Last resort when no counter took a start, on the power cycled run: on-screen credit text, from a reset, with the
+	-- counters left. Not after a start that spent nothing: coins buying health or time spend no text either (gauntlet).
+	-- Searched with the counters from the start, a label confirms in fewer coins than a counter needing several per
+	-- credit and ends the search before it (trivialp: 3 coins a credit); on the first run it takes the time cap a set
+	-- deaf until its power cycle needs (term2). Saved as it stands first: the time cap may end the run in it (galpanis).
+	if not started and (#run.counters == 0 or changed) and os.getenv("MAMECREDITS_POWER_CYCLED")
+		and os.getenv("MAMECREDITS_MODE") ~= "verify" then
+		result.reason = #run.counters == 0 and not next(run.excluded) and "no_reaction" or "no_start"
+		save(result)
+		softReset()
+		run.text               = true
+		run.counters, run.boot = findCounters(run.list, run.coin, run.excluded, true)
+		started, changed       = startFirst(run)
+	end
 	if #run.counters == 0 then
 		result.reason = next(run.excluded) and "no_start" or "no_reaction"
 		return result
 	end
 	local candidates            = started and started.paid or run.counters
 	local chosen                = candidates[1]
+	if started and chosen.encoding == "text" and os.getenv("MAMECREDITS_MODE") ~= "verify" then
+		widen(chosen, run.coin, run.boot, run.excluded)
+	end
 	local cpu, space, address   = location(chosen)
 	result.cpu, result.space    = cpu, space
 	result.address, result.size = string.format("%x", address), chosen.size

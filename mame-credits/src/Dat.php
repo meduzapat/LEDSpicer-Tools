@@ -23,7 +23,8 @@ final class Dat {
 		;   space "item:<name>": cpu is a device tag and address a byte offset in its save state item <name> (chip RAM,
 		;     RAM installed at runtime); items of 2, 4 or 8 byte words count bytes in host order (little endian)
 		;   encoding: bin, bcd, any (bin or bcd, never seen above 9), digits / digits_le (one decimal digit per byte),
-		;             bin/N (binary, N per credit)
+		;             bin/N (binary, N per credit), text/N (on-screen label: size cells N bytes apart, negative right to
+		;             left; the digits are the credits, no digits is hidden), text (a one cell label)
 		; family=name        the credits of the @name: entry
 		; profile=           how the game spends credits, and what counts as started:
 		;   press            a start input spends the credit: a drop after a press of that player's startN
