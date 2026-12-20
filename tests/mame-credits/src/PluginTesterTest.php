@@ -19,6 +19,12 @@ final class PluginTesterTest extends TestCase {
 
 	private const DAT = <<<'DAT'
 		ok:
+		credits=:maincpu,program,10,1,bin
+		profile=press_timer
+		start1=START1,1
+		start2=START2,1
+		coinage=1/1|1/1
+
 		okclone:
 		credits=:maincpu,program,10,1,bin
 		profile=press
@@ -64,9 +70,9 @@ final class PluginTesterTest extends TestCase {
 
 	public function testRecordsEverySetOfTheDat(): void {
 		$rows = $this->test();
-		$this->assertSame(['okclone', 'ok'], array_keys($rows));
+		$this->assertEqualsCanonicalizing(['ok', 'okclone'], array_keys($rows));
 		$this->assertSame(
-			['by' => 'auto', 'result' => 'pass', 'outcomes' => ['header' => 'pass', 'boot' => 'pass', 'coin1' => 'pass', 'coin2' => 'pass', 'start1' => 'pass', 'start2' => 'pass'], 'notes' => ''],
+			['by' => 'auto', 'result' => 'pass', 'outcomes' => ['header' => 'pass', 'boot' => 'pass', 'coin1' => 'pass', 'coin2' => 'pass', 'start1' => 'pass', 'start2' => 'pass', 'timer' => 'pass'], 'notes' => ''],
 			$rows['ok']
 		);
 		$this->assertSame('fail', $rows['okclone']['result']);

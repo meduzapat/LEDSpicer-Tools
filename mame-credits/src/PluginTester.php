@@ -12,7 +12,8 @@ use LEDSpicerTools\Common\Rules;
 /**
  * --plugin-test: tests the coinop plugin on the sets of its credits.dat, in parallel through MAME with tester.lua,
  * and records each set's outcomes in plugin-tests.tsv as an auto test. A set runs once per player: tester.lua's
- * first run tests the coins and player 1, each other player starts from its own power up. A failed set keeps its
+ * first run tests the coins and player 1, each other player starts from its own power up; a press_timer game has one
+ * more run for its timer. A failed set keeps its
  * evidence (events, MAME's log, the screens) in plugin-tests/<set>/.
  */
 final class PluginTester {
@@ -44,7 +45,7 @@ final class PluginTester {
 		$this->tests      = new PluginTests("$this->resultsDir/plugin-tests.tsv");
 		// The plugin's own data: MAME loads the plugin from the first plugins path holding it.
 		$plugin           = current(array_filter(explode(';', $mame->pluginspath), fn(string $path): bool => is_dir("$path/coinop")))
-			?: throw new \RuntimeException("No coinop plugin in the plugins path: $mame->pluginspath");
+			?: throw new \RuntimeException("No coinop plugin in the plugins path: $mame->pluginspath (relative paths are from the current directory: run from the MAME directory)");
 		$this->dat        = "$plugin/coinop/credits.dat";
 	}
 
@@ -110,9 +111,9 @@ final class PluginTester {
 		$running = [];
 		while (($queue && !$this->interrupted) || $running) {
 			while (!$this->interrupted && count($running) < $this->options->jobs && $queue)
-				$running[] = [...$this->start(array_shift($queue), 1, []), microtime(true)];
+				$running[] = [...$this->start(array_shift($queue), '1', []), microtime(true)];
 			usleep((int) (self::POLL_INTERVAL * 1e6));
-			foreach ($running as $index => [$job, $players, $began]) {
+			foreach ($running as $index => [$job, $runs, $began]) {
 				if ($this->interrupted)
 					$job->kill();
 				$row = $job->poll();
@@ -125,10 +126,10 @@ final class PluginTester {
 					continue;
 				}
 				if ($row['status'] === 'done') {
-					$players = $players ?: array_map('intval', explode(',', $row['players']));
-					$next    = $players[array_search((int) $row['player'], $players, true) + 1] ?? null;
+					$runs = $runs ?: $this->runs($job->machine, $row['players']);
+					$next = $runs[array_search($row['run'], $runs, true) + 1] ?? null;
 					if ($next !== null) {
-						$running[] = [...$this->start($job->machine, $next, $players), $began];
+						$running[] = [...$this->start($job->machine, $next, $runs), $began];
 						continue;
 					}
 				}
@@ -141,14 +142,27 @@ final class PluginTester {
 	}
 
 	/**
-	 * Runs `$player`'s test of the set from a fresh copy of its seed, on a port of its own.
+	 * The set's runs: one per player of the header ("1,2"), then "timer" for a press_timer game.
 	 *
-	 * @param int[] $players the header's, known after the first run.
-	 * @return array{Job, int[]}
+	 * @return string[]
 	 */
-	private function start(Machine $machine, int $player, array $players): array {
+	private function runs(Machine $machine, string $players): array {
+		return [...explode(',', $players), ...($this->profile($machine) === 'press_timer' ? ['timer'] : [])];
+	}
+
+	private function profile(Machine $machine): string {
+		return CreditsDat::entry($this->dat, $machine->name)['profile'];
+	}
+
+	/**
+	 * Runs one of the set's tests (a player's number, or "timer") from a fresh copy of its seed, on a port of its own.
+	 *
+	 * @param string[] $runs all of the set's, known after the first.
+	 * @return array{Job, string[]}
+	 */
+	private function start(Machine $machine, string $run, array $runs): array {
 		$tempDir = "$this->tempRoot/{$machine->name}";
-		if ($player === 1) {
+		if ($run === '1') {
 			mkdir("$tempDir/home/coinop", 0700, true);
 		}
 		else {
@@ -166,14 +180,15 @@ final class PluginTester {
 			$tempDir,
 			Job::command($this->mame, $machine, $tempDir, $this->script, $seconds, [...$plugin, ...$this->tuning->arguments($machine), ...$this->options->extra]),
 			[
-				'MAMECREDITS_PORT'   => (string) $port,
-				'MAMECREDITS_PLAYER' => (string) $player,
-				'MAMECREDITS_EVENTS' => "$tempDir/events",
-				'MAMECREDITS_TUNING' => $this->tuning->lua($machine),
+				'MAMECREDITS_PORT'    => (string) $port,
+				'MAMECREDITS_RUN'     => $run,
+				'MAMECREDITS_PROFILE' => $this->profile($machine),
+				'MAMECREDITS_EVENTS'  => "$tempDir/events",
+				'MAMECREDITS_TUNING'  => $this->tuning->lua($machine),
 			],
-			['set' => $machine->name, 'status' => '', 'reason' => '', 'players' => '', 'player' => (string) $player],
+			['set' => $machine->name, 'status' => '', 'reason' => '', 'players' => '', 'run' => $run],
 			$timeout
-		), $players];
+		), $runs];
 	}
 
 	/**

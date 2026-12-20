@@ -11,8 +11,8 @@ namespace LEDSpicerTools\MameCredits;
 final class PluginJudge {
 
 	/**
-	 * Outcome code by row key, in row order, and a note per row that did not pass; rows tester.lua does not test yet
-	 * (timer, pool) are left out and named in the notes.
+	 * Outcome code by row key, in row order, and a note per row that did not pass; a pool game whose player 1 never
+	 * started has no pool row.
 	 *
 	 * @param string $events tester.lua's lines, "<emulated seconds> <plugin line or @step>", every run of the set.
 	 * @param array<string, string> $entry
@@ -84,17 +84,18 @@ final class PluginJudge {
 			};
 		}
 
-		$untested = match ($profile) {
-			'press_timer' => ['timer not tested yet'],
-			'pool'        => ['pool not tested yet'],
-			default       => [],
-		};
+		if ($profile === 'press_timer')
+			[$outcomes['timer'], $notes['timer']] = self::started($steps['timer'], 1) ? ['pass', ''] : ['never', ''];
+		// Only a game that started can take a coin during play.
+		if ($profile === 'pool' && isset($steps['pool']))
+			[$outcomes['pool'], $notes['pool']] = self::started($steps['pool'], 1) ? ['pass', ''] : ['no_repeat', ''];
+
 		$failed = array_filter(array_map(
 			fn(string $key, string $note): string => $outcomes[$key] === 'pass' ? '' : trim("$key: $note", ': '),
 			array_keys($notes),
 			$notes
 		));
-		return [$outcomes, implode('; ', [...$failed, ...$untested])];
+		return [$outcomes, implode('; ', $failed)];
 	}
 
 	/**

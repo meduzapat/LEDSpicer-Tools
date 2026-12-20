@@ -9,13 +9,13 @@ use LEDSpicerTools\Common\Rules;
 /**
  * Run settings for sets that need other than the defaults, see config/tuning.txt.
  * seconds and timeout raise the --seconds and --timeout limits, drc=0 runs MAME with -nodrc;
- * the rest reach the Lua probes: boot and quiet_boot in seconds, dip=<switch>:<setting> ("_" for spaces) a DIP
+ * the rest reach the Lua probes: boot, quiet_boot and timer in seconds, dip=<switch>:<setting> ("_" for spaces) a DIP
  * setting to profile with.
  */
 final class Tuning {
 
 	/// Settings the Lua probes read from MAMECREDITS_TUNING.
-	private const LUA = ['boot', 'quiet_boot', 'dip'];
+	private const LUA = ['boot', 'quiet_boot', 'dip', 'timer'];
 
 	private Rules $rules;
 

@@ -6,6 +6,7 @@
 #   timeout     wall clock seconds per run (default --timeout)
 #   boot        emulated seconds coins go in while looking for the counter (default 90)
 #   quiet_boot  emulated seconds booting without coins before the search (default only on a power cycle, 30)
+#   timer       emulated seconds --plugin-test waits for a press_timer game to start by itself (default 60)
 #   drc         0 runs MAME with -nodrc, the CPU interpreters instead of the recompilers (default 1)
 #   dip         <switch>:<setting>, "_" for spaces: a DIP setting to profile with, on top of lua/patterns.lua's
 #               prefer list (Coinage_Source:Dipswitch); the dat's requires= tells the plugin

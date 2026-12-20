@@ -99,9 +99,18 @@ final class PluginJudgeTest extends TestCase {
 		$this->assertSame('no_press', $outcomes['start1']);
 	}
 
-	public function testUntestedProfileRowsAreNamed(): void {
-		[$outcomes, $notes] = PluginJudge::judge(self::ROBBY_EVENTS, ['profile' => 'press_timer'] + self::ROBBY, self::machine(2, 3));
-		$this->assertArrayNotHasKey('timer', $outcomes);
-		$this->assertSame('timer not tested yet', $notes);
+	public function testTimerStartsTheGameAlone(): void {
+		$timer  = "0.05 rom robby begin=START1:1,START2:2 coin=COIN1:0 price=1,2\n1.03 credits 0\n23.08 @boot\n23.08 @timer\n23.10 coin 1\n23.25 credits 1\n";
+		$entry  = ['profile' => 'press_timer'] + self::ROBBY;
+		$this->assertSame('never', PluginJudge::judge(self::ROBBY_EVENTS . "\n{$timer}83.25 @end", $entry, self::machine(2, 3))[0]['timer']);
+		$this->assertSame('pass', PluginJudge::judge(self::ROBBY_EVENTS . "\n{$timer}40.00 credits 0\n40.00 started 1\n41.00 @end", $entry, self::machine(2, 3))[0]['timer']);
+	}
+
+	public function testPoolCoinDuringPlayStartsAgain(): void {
+		$entry = ['profile' => 'pool'] + self::ROBBY;
+		$pool  = "32.00 @pool\n32.10 coin 1\n";
+		$this->assertSame('no_repeat', PluginJudge::judge(str_replace('32.75 @end', "{$pool}36.00 @end", self::ROBBY_EVENTS), $entry, self::machine(2, 3))[0]['pool']);
+		$this->assertSame('pass', PluginJudge::judge(str_replace('32.75 @end', "{$pool}32.20 started 1\n36.00 @end", self::ROBBY_EVENTS), $entry, self::machine(2, 3))[0]['pool']);
+		$this->assertArrayNotHasKey('pool', PluginJudge::judge(self::ROBBY_EVENTS, $entry, self::machine(2, 3))[0]);
 	}
 }

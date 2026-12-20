@@ -1,8 +1,9 @@
 -- Plugin test for one set, run by MAME through -autoboot_script next to the coinop plugin.
 -- Connects to the plugin as its client and does what a tester does at the cabinet. The run for player 1 boots, puts
--- a coin in one slot after the other, then buys and starts player 1; a run for another player only buys and starts
--- that player, from its own power up: a game in play takes no other start in many games, and a soft reset does not
--- always end it (robby). Appends every plugin line and every step to $MAMECREDITS_EVENTS as
+-- a coin in one slot after the other, then buys and starts player 1 (profile pool: and puts a coin in during play);
+-- a run for another player only buys and starts that player, from its own power up: a game in play takes no other
+-- start in many games, and a soft reset does not always end it (robby). The timer run (profile press_timer) buys
+-- player 1's start and waits for the game to start by itself. Appends every plugin line and every step to $MAMECREDITS_EVENTS as
 -- "<emulated seconds> <line>" (steps as "@<step>"); the launcher judges them. Writes key=value lines to
 -- $MAMECREDITS_OUT (players: the header's, for the launcher to run the others) and exits MAME. "@press" marks a
 -- start press inside a step.
@@ -22,8 +23,11 @@ for name, value in (os.getenv("MAMECREDITS_TUNING") or ""):gmatch("([%w_]+)=([^,
 	tuning[name] = tonumber(value) or value
 end
 
-local PORT   = assert(tonumber(os.getenv("MAMECREDITS_PORT")), "MAMECREDITS_PORT")
-local PLAYER = tonumber(os.getenv("MAMECREDITS_PLAYER") or "1")
+local PORT    = assert(tonumber(os.getenv("MAMECREDITS_PORT")), "MAMECREDITS_PORT")
+-- A player's number, or "timer".
+local RUN     = os.getenv("MAMECREDITS_RUN") or "1"
+local PLAYER  = tonumber(RUN) or 1
+local PROFILE = os.getenv("MAMECREDITS_PROFILE") or ""
 
 -- Emulated seconds.
 local HEADER_MAX   = 30  -- the plugin's header after connecting
@@ -37,6 +41,8 @@ local START_HOLD   = 0.5 -- shorter presses are missed (tmnt)
 local START_SETTLE = 5.0
 local START_ROUNDS = 2   -- a press may only leave an info screen (toki)
 local COINS_MAX    = 12  -- coins into one slot before giving up on a credit or a paid price
+local TIMER_MAX    = tuning.timer or 60 -- a paid start left alone until the game starts by itself
+local IN_PLAY      = 5   -- after the start, before a coin during play
 
 local machine = manager.machine
 local ioport  = machine.ioport
@@ -213,31 +219,49 @@ local function test()
 			players[#players + 1] = begin.player
 		end
 	end
-	if PLAYER == 1 then
+	if RUN == "1" then
 		for index, slot in ipairs(slots) do
 			step("coin" .. index)
 			local before, starts = creditsText(), started[1]
 			coin(slot, function() return not credits or creditsText() ~= before or started[1] ~= starts end)
 		end
 	end
-	step("start" .. PLAYER)
 	local starts, slot = started[PLAYER], slotOf(PLAYER, slots)
-	if coinStarts then
-		coin(slot, function() return started[PLAYER] ~= starts end)
-	else
-		-- Without a counter (extend) one coin buys the join; a price the coin tests already paid needs none.
-		local price = math.max(prices[PLAYER] or 0, 1)
+	-- Without a counter (extend) one coin buys the join; a price the coin tests already paid needs none.
+	local price = math.max(prices[PLAYER] or 0, 1)
+	local function buy()
 		if not credits or creditsOf(PLAYER) < price then
 			coin(slot, function() return not credits or creditsOf(PLAYER) >= price end)
 		end
-		local start = field(inputs[PLAYER])
-		for _ = 1, START_ROUNDS do
-			log("@press")
-			press(start, START_HOLD)
-			wait(START_SETTLE)
-			if started[PLAYER] ~= starts then
-				break
+	end
+	if RUN == "timer" then
+		step("timer")
+		buy()
+		local deadline = emu.time() + TIMER_MAX
+		while started[PLAYER] == starts and emu.time() < deadline do
+			coroutine.yield()
+		end
+	else
+		step("start" .. PLAYER)
+		if coinStarts then
+			coin(slot, function() return started[PLAYER] ~= starts end)
+		else
+			buy()
+			local start = field(inputs[PLAYER])
+			for _ = 1, START_ROUNDS do
+				log("@press")
+				press(start, START_HOLD)
+				wait(START_SETTLE)
+				if started[PLAYER] ~= starts then
+					break
+				end
 			end
+		end
+		-- A pool game turns a coin during play into lives at once: started again.
+		if PROFILE == "pool" and RUN == "1" and started[PLAYER] ~= starts then
+			wait(IN_PLAY)
+			step("pool")
+			coin(slot, function() return true end)
 		end
 	end
 	step("end")

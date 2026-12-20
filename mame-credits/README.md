@@ -107,12 +107,15 @@ as its client on a port of the run's own and logs every line it sends:
 2. Each coin slot of the header in turn, coined until the credits change (12 coins at most).
 3. Player 1's price bought on its slot (its own, else the shared slot in its position, else the first), then its
    start input, pressed again once when nothing started.
-4. Every other player of the header from a power up of its own: a game in play takes no other start in many games,
+4. Profile `pool`: one coin on player 1's slot during play (5 s after the start).
+5. Every other player of the header from a power up of its own: a game in play takes no other start in many games,
    and a soft reset does not always end it (robby). Each run starts from a fresh copy of the seed.
+6. Profile `press_timer`: one more run buys player 1's start and waits for the game to start by itself (60 s, or the
+   set's `timer` tuning).
 
 `PluginJudge` turns the lines into the Plugin test page's rows and outcome codes, checked against the dat entry
-and `-listxml` (players, coin slots); a test replaces the set's last one as `by=auto`. Rows the tester does not
-run yet (`timer`, `pool`) are left out and named in the notes. A failed set keeps its evidence in
+and `-listxml` (players, coin slots); a test replaces the set's last one as `by=auto`. A pool game whose player 1
+never started has no `pool` row. A failed set keeps its evidence in
 `plugin-tests/<set>/`: the events, MAME's output and a screen per step. A run that ends in error (`no_plugin`,
 `no_header`, MAME errors, `timeout`) records no test and keeps its evidence.
 
