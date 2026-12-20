@@ -2,7 +2,7 @@
 # Stand-in MAME binary: identity, configuration, -listxml and one behaviour per set name.
 case "$1" in
 	-version)    echo "0.999 (mock)"; exit 0 ;;
-	-showconfig) printf 'rompath                   %s\ninipath                   %s\n' "$MOCK_ROMPATH" "${MOCK_INIPATH:-/nowhere}"; exit 0 ;;
+	-showconfig) printf 'rompath                   %s\ninipath                   %s\npluginspath               %s\n' "$MOCK_ROMPATH" "${MOCK_INIPATH:-/nowhere}" "${MOCK_PLUGINSPATH:-/nowhere}"; exit 0 ;;
 	-listxml)    cat "$(dirname "$0")/listxml.xml"; exit 0 ;;
 esac
 echo "$@" > "$(dirname "$MAMECREDITS_OUT")/args"
@@ -11,6 +11,27 @@ cfg=$(echo "$@" | sed -n 's/.*-cfg_directory \([^ ]*\).*/\1/p')
 if [ -n "$MAMECREDITS_COINS" ]; then # playing.lua: every set has a state byte; ended shows the game it was given
 	printf 'status=success\nreason=\ncpu=:maincpu\nspace=program\naddress=20\nidle=1\nplaying=2\nended=%s %s\ncandidates=1\n' "$MAMECREDITS_COINS" "$MAMECREDITS_START" > "$MAMECREDITS_OUT"
 	exit 0
+fi
+if [ -n "$MAMECREDITS_EVENTS" ]; then # tester.lua: ok passes every row, okclone's coins credit nothing
+	case "$1" in ok|okclone)
+		credit=1; [ "$1" = okclone ] && credit=0
+		{
+			echo "0.05 rom $1 begin=START1:1,START2:2 coin=COIN1:0,COIN2:0 price=1,1"
+			echo "1.00 credits 0"
+			echo "20.00 @boot"
+			if [ "$MAMECREDITS_PLAYER" = 1 ]; then
+				echo "20.00 @coin1"; echo "20.10 coin 1"; echo "20.20 credits $credit"
+				echo "24.00 @coin2"; echo "24.10 coin 2"; echo "24.20 credits $((credit * 2))"
+			fi
+			echo "28.00 @start$MAMECREDITS_PLAYER"
+			[ "$MAMECREDITS_PLAYER" = 2 ] && { echo "28.10 coin 2"; echo "28.20 credits $credit"; }
+			left=0; [ "$MAMECREDITS_PLAYER" = 1 ] && left=$credit
+			echo "30.00 @press"; echo "30.10 credits $left"; echo "30.10 started $MAMECREDITS_PLAYER"
+			echo "35.00 @end"
+		} >> "$MAMECREDITS_EVENTS"
+		printf 'status=done\nreason=\nplayers=1,2\n' > "$MAMECREDITS_OUT"
+		exit 0 ;;
+	esac
 fi
 case "$1" in
 	nvinit)     # reacts only once its NVRAM exists, like a game initializing it on first boot
