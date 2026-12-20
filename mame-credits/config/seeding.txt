@@ -1,0 +1,12 @@
+# Seeding guide, shown on the Tools UI's Seeds page for the set being seeded; the user's <work>/config/seeding.txt
+# adds to it. One note per line: <set or driver source file> <kind> <text to the end of the line>.
+# A set covers its clones, =<set> that set only, a driver every set of the driver; every matching note shows.
+#   must  do it, or the set fails to profile
+#   hint  helps
+#   find  what was seen
+#   note  anything else
+
+# Coinage in CMOS mode stops the boot for a key press.
+mk   must Coinage Source: Dipswitch (CMOS mode stops at boot for a key press)
+mk2  must Coinage Source: Dipswitch (CMOS mode stops at boot for a key press)
+mk   find After switching CMOS to Dipswitch, COIN3 and COIN4 stop crediting

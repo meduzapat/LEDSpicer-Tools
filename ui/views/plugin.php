@@ -57,6 +57,7 @@
 		</article>
 		<article>
 			<header><strong>Checklist</strong></header>
+			<p><small>Test every row, even slots or players you did not expect: a row that does not work is a finding, pick what happened. Keys are MAME's defaults.</small></p>
 			<form method="post">
 				<?= $hidden ?>
 				<table>

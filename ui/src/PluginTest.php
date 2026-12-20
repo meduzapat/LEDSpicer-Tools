@@ -15,6 +15,23 @@ final class PluginTest {
 	/// Port the plugin listens on unless its settings say otherwise (coinop/init.lua).
 	public const PORT = 16163;
 
+	/// MAME's default keys for the inputs a header names; a remapped key is the user's to know.
+	private const KEYS = [
+		'COIN1'      => '5',         'COIN2'      => '6',        'COIN3'      => '7',     'COIN4'      => '8',
+		'START1'     => '1',         'START2'     => '2',        'START3'     => '3',     'START4'     => '4',
+		'P1_BUTTON1' => 'Left Ctrl', 'P1_BUTTON2' => 'Left Alt', 'P1_BUTTON3' => 'Space', 'P1_BUTTON4' => 'Left Shift',
+		'P2_BUTTON1' => 'A',         'P2_BUTTON2' => 'S',        'P2_BUTTON3' => 'Q',     'P2_BUTTON4' => 'W',
+	];
+
+	/// What a profile means for the tester.
+	private const PROFILES = [
+		'press'       => 'A start button spends the credits and starts the player.',
+		'press_timer' => 'A start button starts the player; left alone, a timer starts the game by itself.',
+		'coin'        => 'The coin itself starts the game: there is no start button.',
+		'extend'      => 'Coins buy health or time; a start button joins a player after a coin.',
+		'pool'        => 'Coins during play turn into lives for the player at once.',
+	];
+
 	/// Outcomes besides pass by row kind (the row key without its number), code => label; any row can also be
 	/// "other:<text>". A set passes with every row pass.
 	private readonly string $session;
@@ -120,6 +137,7 @@ final class PluginTest {
 			'header'  => $header,
 			'players' => $header === null ? [] : self::players(self::entries($header), $credits, $coins, $started),
 			'rows'    => $header === null ? [] : self::rows(self::entries($header), $active['profile'], $boot, $coins, $started),
+			'explain' => $header === null ? [] : self::explain(self::entries($header), $active['profile']),
 			'events'  => $events,
 			'log'     => is_file("$this->session/log") ? file_get_contents("$this->session/log") : '',
 		];
@@ -164,7 +182,52 @@ final class PluginTest {
 	}
 
 	/**
-	 * Checklist by key: label, what to look for, seen.
+	 * The header in plain sentences, for a tester who does not read the protocol.
+	 *
+	 * @param array<string, string> $entries
+	 * @return string[]
+	 */
+	public static function explain(array $entries, string $profile): array {
+		$slots    = explode(',', $entries['coin']);
+		$shared   = str_ends_with($slots[0], ':0');
+		$lines    = [count($slots) . ' coin ' . (count($slots) === 1 ? 'slot' : 'slots') . ' ('
+			. implode(', ', array_map(fn(string $slot): string => self::key(strtok($slot, ':')), $slots)) . ')'
+			. ($shared ? ', all adding to one credit count.' : ', each crediting its own player.') . ' Test every slot.'];
+		if ($entries['begin'] !== 'coin') {
+			$starts = [];
+			foreach (explode(',', $entries['begin']) as $begin) {
+				[$input, $player] = explode(':', $begin);
+				$starts[$player][] = self::key($input);
+			}
+			foreach ($starts as $player => $inputs)
+				$lines[] = "Player $player starts with " . implode(' or ', $inputs) . '.';
+		}
+		if (isset($entries['price'])) {
+			$prices  = array_map('intval', explode(',', $entries['price']));
+			// A start taking twice the first player's price starts both players (PROTOCOL.md).
+			$both    = $shared && count($prices) > 1 && $prices[1] === 2 * $prices[0];
+			$lines[] = match (true) {
+				!array_filter($prices)             => 'Free play: no credits needed.',
+				$both                              => "Player 2's start begins a 2-player game for $prices[1] credits.",
+				count(array_unique($prices)) === 1 => "Each player's start costs $prices[0] " . ($prices[0] === 1 ? 'credit.' : 'credits.'),
+				default                            => 'Start prices by player: ' . implode(', ', $prices) . ' credits.',
+			};
+		}
+		if (isset($entries['max']))
+			$lines[] = "Credits stop at $entries[max]: coins past that are lost.";
+		$lines[] = self::PROFILES[$profile];
+		return $lines;
+	}
+
+	/**
+	 * An input with its default key, "key 7 (COIN3)", or its name alone when MAME has no default key for it.
+	 */
+	private static function key(string $input): string {
+		return isset(self::KEYS[$input]) ? 'key ' . self::KEYS[$input] . " ($input)" : $input;
+	}
+
+	/**
+	 * Checklist by key: label, what to do and see, seen.
 	 *
 	 * @param array<string, string> $entries
 	 * @param array<int, int> $coins
@@ -172,23 +235,30 @@ final class PluginTest {
 	 * @return array<string, array{string, string, bool}>
 	 */
 	public static function rows(array $entries, string $profile, ?string $boot, array $coins, array $started): array {
-		$rows    = ['header' => ['Header matches the game', 'players, coin slots, price', false]];
+		$rows    = ['header' => ['Header matches the game', 'the sentences under Plugin are true for this game', false]];
 		if ($profile !== 'extend')
-			$rows['boot'] = ['Boot shows credits 0', 'no garbage before the game settles', $boot !== null && !array_filter(explode(',', $boot))];
+			$rows['boot'] = ['Boot shows credits 0', 'before any coin, the plugin reports 0 credits once the game settles', $boot !== null && !array_filter(explode(',', $boot))];
 		foreach (explode(',', $entries['coin']) as $slot => $input) {
 			$slot++;
-			$rows["coin$slot"] = ["Coin slot $slot", "coin $slot, credits up by the coinage (" . strtok($input, ':') . ')', isset($coins[$slot])];
+			$rows["coin$slot"] = ["Coin slot $slot", 'press ' . self::key(strtok($input, ':')) . ': credits go up by the coinage', isset($coins[$slot])];
 		}
-		$players = $entries['begin'] === 'coin' ? [1] : array_unique(array_map(fn(string $begin): int => (int) explode(':', $begin)[1], explode(',', $entries['begin'])));
-		foreach ($players as $player)
+		$inputs = [];
+		if ($entries['begin'] !== 'coin')
+			foreach (explode(',', $entries['begin']) as $begin) {
+				[$input, $player] = explode(':', $begin);
+				$inputs[(int) $player][] = self::key($input);
+			}
+		foreach ($entries['begin'] === 'coin' ? [1] : array_keys($inputs) as $player) {
+			$press = 'press ' . implode(' or ', $inputs[$player] ?? []);
 			$rows["start$player"] = match ($profile) {
-				'coin'   => ["Coin starts P$player", "started $player with no start press", isset($started[$player])],
-				'extend' => ["P$player joins after a coin", "started $player on the start press", isset($started[$player])],
-				default  => ["Start P$player", "started $player, credits down by the price", isset($started[$player])],
+				'coin'   => ["Coin starts P$player", 'insert a coin: the game starts with no button', isset($started[$player])],
+				'extend' => ["P$player joins after a coin", "insert a coin, then $press: player $player joins", isset($started[$player])],
+				default  => ["Start P$player", "with credits in, $press: player $player starts, credits go down by the price", isset($started[$player])],
 			};
+		}
 		$rows += match ($profile) {
-			'press_timer' => ['timer' => ['Timer starts the game', 'started with no start press', false]],
-			'pool'        => ['pool' => ['Coin during play', 'started again for the playing player', (bool) array_filter($started, fn(int $count): bool => $count > 1)]],
+			'press_timer' => ['timer' => ['Timer starts the game', 'insert a coin and press nothing: the game starts by itself', false]],
+			'pool'        => ['pool' => ['Coin during play', 'insert a coin while playing: the player gets more play at once', (bool) array_filter($started, fn(int $count): bool => $count > 1)]],
 			default       => [],
 		};
 		return $rows;

@@ -49,6 +49,23 @@ final class PluginTestTest extends TestCase {
 		$this->assertSame('Coin starts P1', PluginTest::rows(['coin' => 'COIN1:0', 'begin' => 'coin'], 'coin', null, [], [])['start1'][0]);
 	}
 
+	public function testExplainSaysTheHeaderInPlainWords(): void {
+		$this->assertSame([
+			'4 coin slots (key 5 (COIN1), key 6 (COIN2), key 7 (COIN3), key 8 (COIN4)), all adding to one credit count. Test every slot.',
+			'Player 1 starts with key 1 (START1).',
+			'Player 2 starts with key 2 (START2).',
+			"Each player's start costs 2 credits.",
+			'A start button spends the credits and starts the player.',
+		], PluginTest::explain(['coin' => 'COIN1:0,COIN2:0,COIN3:0,COIN4:0', 'begin' => 'START1:1,START2:2', 'price' => '2,2'], 'press'));
+		$this->assertSame(
+			"Player 2's start begins a 2-player game for 2 credits.",
+			PluginTest::explain(['coin' => 'COIN1:0', 'begin' => 'START1:1,START2:2', 'price' => '1,2', 'max' => '9'], 'press')[3]
+		);
+		$this->assertSame('Free play: no credits needed.', PluginTest::explain(['coin' => 'COIN1:1,COIN2:2', 'begin' => 'START1:1,P1_BUTTON1:1,START2:2', 'price' => '0,0'], 'press')[3]);
+		$this->assertSame('Player 1 starts with key 1 (START1) or key Left Ctrl (P1_BUTTON1).', PluginTest::explain(['coin' => 'COIN1:1', 'begin' => 'START1:1,P1_BUTTON1:1'], 'press')[1]);
+		$this->assertSame('press key 7 (COIN3): credits go up by the coinage', PluginTest::rows(['coin' => 'COIN1:0,COIN2:0,COIN3:0', 'begin' => 'START1:1'], 'press', null, [], [])['coin3'][1]);
+	}
+
 	public function testLaunchPlaysTheSeedAndRecordsThePlugin(): void {
 		[$test, $mame] = $this->mame("09:00:00 x\n" . self::HEADER . "\ncredits 0\ncoin 2\ncredits 1\ncredits 0\nstarted 1\n");
 		mkdir("$this->temp/seeds/nvram/robby", 0777, true);

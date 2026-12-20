@@ -52,17 +52,26 @@ final class Seeder {
 	}
 
 	/**
-	 * Opens the set in a MAME window recording into an empty scratch directory; MAME runs from its own directory.
-	 * Only the active set may open again (Rerun), once its MAME has quit.
+	 * Opens the set in a MAME window recording into a scratch directory, empty or holding a copy of the set's seed
+	 * (to change its settings); MAME runs from its own directory. Only the active set may open again (Rerun), once
+	 * its MAME has quit.
 	 */
-	public function open(string $set, string $version, string $mame): void {
+	public function open(string $set, string $version, string $mame, bool $fromSeed): void {
 		$active = $this->active();
 		if ($active !== null && $active !== $set)
 			throw new \LogicException("Seeding $active: give it an outcome first");
 		$this->discard($set);
 		$scratch = $this->scratch($set);
-		mkdir($scratch, 0777, true);
+		mkdir("$scratch/nvram", 0777, true);
+		mkdir("$scratch/cfg");
 		file_put_contents("$scratch/version", $version);
+		file_put_contents("$scratch/from", $fromSeed ? 'seed' : 'empty');
+		if ($fromSeed) {
+			if (is_dir("$this->directory/nvram/$set"))
+				exec('cp -a ' . escapeshellarg("$this->directory/nvram/$set") . ' ' . escapeshellarg("$scratch/nvram/"));
+			if (is_file("$this->directory/cfg/$set.cfg"))
+				copy("$this->directory/cfg/$set.cfg", "$scratch/cfg/$set.cfg");
+		}
 		Detached::start($scratch, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window'
 			. ' -nvram_directory ' . escapeshellarg("$scratch/nvram") . ' -cfg_directory ' . escapeshellarg("$scratch/cfg") . ') > log 2>&1');
 	}
@@ -86,7 +95,7 @@ final class Seeder {
 	 * The set's session: null when not opened, else its MAME version, whether MAME is still open recording or
 	 * testing, the NVRAM files written with their sizes, whether a CFG was written and MAME's output.
 	 *
-	 * @return ?array{version: string, open: bool, testing: bool, nvram: array<string, int>, cfg: bool, log: string}
+	 * @return ?array{version: string, from: string, open: bool, testing: bool, nvram: array<string, int>, cfg: bool, log: string}
 	 */
 	public function session(string $set): ?array {
 		$scratch = $this->scratch($set);
@@ -98,6 +107,7 @@ final class Seeder {
 				$nvram[substr($file->getPathname(), strlen("$scratch/nvram/$set/"))] = $file->getSize();
 		return [
 			'version' => file_get_contents("$scratch/version"),
+			'from'    => file_get_contents("$scratch/from"),
 			'open'    => Detached::alive($scratch),
 			// The copy's own rm -rf takes its pid file before the directory: testing until the directory is gone.
 			'testing' => is_dir("$scratch/test") && (!is_file("$scratch/test/pid") || Detached::alive("$scratch/test")),
@@ -176,6 +186,10 @@ final class Seeder {
 			$seed['date'] = max(array_map('filemtime', glob("$this->directory/{nvram/$set,cfg/$set.cfg}", GLOB_BRACE)));
 		}
 		return $seeds;
+	}
+
+	public function seeded(string $set): bool {
+		return is_dir("$this->directory/nvram/$set") || is_file("$this->directory/cfg/$set.cfg");
 	}
 
 	public function delete(string $set): void {

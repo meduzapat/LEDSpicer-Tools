@@ -7,6 +7,7 @@ namespace LEDSpicerTools\Ui;
 use LEDSpicerTools\Common\CreditsDat;
 use LEDSpicerTools\Common\Tsv;
 use LEDSpicerTools\GameData\Builder;
+use LEDSpicerTools\MameCredits\Machine;
 
 /**
  * One method per page; a POST does its action and redirects (post/redirect/get).
@@ -331,11 +332,15 @@ final class Pages {
 		$seeder  = new Seeder($this->settings->work);
 		$version = $this->folder();
 		$source  = $_REQUEST['source'] ?? '';
-		$back    = '/seeds?' . http_build_query(['source' => $source]);
+		// all: sets with an outcome stay in the queue, to seed them again.
+		$all     = ($_REQUEST['all'] ?? '') !== '';
+		$back    = '/seeds?' . http_build_query(['source' => $source] + ($all ? ['all' => 1] : []));
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$set = $_POST['set'];
 			match ($_POST['action']) {
-				'open'       => $seeder->open($set, $version, $this->settings->mame),
+				'open'       => $seeder->open($set, $version, $this->settings->mame, false),
+				'open_seed'  => $seeder->open($set, $version, $this->settings->mame, true),
+				'guide'      => SeedingGuide::add("{$this->settings->work}/config/seeding.txt", trim($_POST['key']), $_POST['kind'], $_POST['text']),
 				'good'       => $seeder->good($set, $version, isset($_POST['cfg'])),
 				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
 				'ignore'     => $seeder->ignore($set, $version, $_POST['cause'], $_POST['note']),
@@ -347,20 +352,22 @@ final class Pages {
 				),
 			};
 			View::redirect(match ($_POST['action']) {
-				'open'    => "$back&set=$set",
-				'skip'    => "$back&after=$set",
-				'profile' => '/run?name=current',
-				default   => $back,
+				'open', 'open_seed', 'guide'           => "$back&set=$set",
+				'skip', 'good', 'not_needed', 'ignore' => "$back&after=$set",
+				'profile'                              => '/run?name=current',
+				default                                => $back,
 			});
 			return;
 		}
 		// A session takes the page over until it gets an outcome.
 		$active  = $seeder->active();
-		$queue   = $seeder->queue($source === '' ? $this->needsSetup($version) : $this->lists->get($source));
-		$after = array_search($_GET['after'] ?? null, $queue, true);
+		$sets    = $source === '' ? $this->needsSetup($version) : $this->lists->get($source);
+		$queue   = $all ? $sets : $seeder->queue($sets);
+		$after   = array_search($_GET['after'] ?? null, $queue, true);
 		View::render('seeds', 'Seeds', [
 			'version'  => $version,
 			'source'   => $source,
+			'all'      => $all,
 			'lists'    => array_keys($this->lists->all()),
 			'queue'    => $queue,
 			'set'      => $active ?? $_GET['set'] ?? $queue[$after === false ? 0 : $after + 1] ?? null,
@@ -368,7 +375,30 @@ final class Pages {
 			'seeder'   => $seeder,
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
 			'titles'   => $this->titles($version),
+			'guide'    => fn(string $set): array => $this->guide()->notes($this->ruleKeys($version, $set)),
 		]);
+	}
+
+	/**
+	 * The seeding guide: the repository's notes, then the user's.
+	 */
+	private function guide(): SeedingGuide {
+		return new SeedingGuide([dirname(__DIR__, 2) . '/mame-credits/config/seeding.txt', "{$this->settings->work}/config/seeding.txt"]);
+	}
+
+	/**
+	 * A set's keys in config files, least specific first, from the version's index; the set's own alone without one.
+	 *
+	 * @return string[]
+	 */
+	private function ruleKeys(string $version, string $set): array {
+		$index = "{$this->settings->work}/cache/$version/index.tsv";
+		foreach (is_file($index) ? Tsv::read($index, Machine::FIELDS) : [] as $row) {
+			$machine = array_combine(Machine::FIELDS, $row);
+			if ($machine['name'] === $set)
+				return [$machine['sourcefile'], $machine['cloneof'], $set, "=$set"];
+		}
+		return [$set, "=$set"];
 	}
 
 	/**
