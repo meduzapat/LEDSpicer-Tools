@@ -151,13 +151,14 @@ final class Pages {
 		$run   = $this->runs->get($_GET['name']);
 		$work  = $this->settings->work;
 		$files = [substr($run->path, strlen($work) + 1)];
-		foreach ($run->sets() as $folder => $sets) {
-			$results = "results/$folder";
+		foreach ($run->sets() as $section => $sets) {
+			// A second step on the same version: "<folder>:<step>".
+			$results = 'results/' . explode(':', $section)[0];
 			foreach (['results.tsv', 'credits.dat', ...array_map(fn(string $set): string => "logs/$set.log", $sets)] as $name)
 				if (is_file("$work/$results/$name"))
 					$files[] = "$results/$name";
 		}
-		$this->download('run-' . date('Ymd-His', $run->started()), $files);
+		$this->download('run-' . date('Ymd-His', $run->started()), array_unique($files));
 	}
 
 	/**

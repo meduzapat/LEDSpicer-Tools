@@ -86,25 +86,25 @@ if (live) {
 		quit();
 }
 
-// Profiler: --verify runs on its own, so it and force / retry-errors / Hints from disable each other; the hints
+// Profiler: verify alone verifies; with a run option or hints it runs after the run, and its label says so. The hints
 // list is a hidden input when there are no other results.
 const flags = document.getElementById('flags');
 if (flags) {
 	const box     = (name) => flags.form.querySelector(`[name="${name}"]`);
-	const others  = [box('force'), box('retry-errors'), box('hints')].filter((input) => input.type !== 'hidden');
-	const exclude = () => {
-		box('verify').disabled = others.some((other) => other.type === 'checkbox' ? other.checked : other.value !== '');
-		for (const other of others)
-			other.disabled = box('verify').checked;
+	const runs    = [box('present'), box('force'), box('retry-errors'), box('hints')].filter((input) => input.type !== 'hidden');
+	const label   = document.getElementById('verify-label');
+	const relabel = () => {
+		const then = runs.some((other) => other.type === 'checkbox' ? other.checked : other.value !== '');
+		label.textContent = then ? label.dataset.then : label.dataset.alone;
 	};
-	flags.form.onchange = exclude;
+	flags.form.onchange = relabel;
 	// Presets: tick their flags, untick the others; the user reviews and starts.
 	for (const preset of document.querySelectorAll('[data-preset]'))
 		preset.onclick = () => {
 			const names = preset.dataset.preset.split(' ');
 			for (const input of flags.querySelectorAll('input'))
 				input.checked = names.includes(input.name);
-			exclude();
+			relabel();
 			if (preset.dataset.focus)
 				document.getElementById(preset.dataset.focus).focus();
 		};

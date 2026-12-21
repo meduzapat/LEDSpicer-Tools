@@ -30,6 +30,22 @@ final class ProfilerCommandTest extends TestCase {
 		$this->assertSame(['--verify'], (new ProfilerCommand($form, 'mame_0264', '/m'))->arguments);
 	}
 
+	public function testVerifyAfterARunOnTheSameSetsAndSettings(): void {
+		$command = new ProfilerCommand(['sets' => 'a,b', 'present' => 'on', 'force' => 'on', 'verify' => 'on', 'jobs' => '2', 'hints' => '/w/h.tsv'] + self::FORM, 'mame_0289', '/m');
+		$this->assertSame(['--present', '--force', '--jobs', '2', '--hints', '/w/h.tsv'], $command->arguments);
+		$this->assertSame(['--present', '--verify', '--jobs', '2'], $command->then);
+		$this->assertSame('Profiler mame_0289 --present --force --jobs 2 --hints /w/h.tsv + verify (2 sets)', $command->title());
+		$script = $command->script('/w');
+		$this->assertStringContainsString("'/w/h.tsv'\necho '== mame_0289:verify' \"\$(date +%s)\"\nPATH=", $script);
+		$this->assertStringEndsWith(" --data '/w' --sets @\"\$run/sets.txt\" '--present' '--verify' '--jobs' '2'\n", $script);
+	}
+
+	public function testVerifyAloneIsOneStep(): void {
+		$command = new ProfilerCommand(['verify' => 'on'] + self::FORM, 'mame_0289', '/m');
+		$this->assertSame([['--verify'], []], [$command->arguments, $command->then]);
+		$this->assertStringNotContainsString(':verify', $command->script('/w'));
+	}
+
 	public function testToolRejectsWhatItWould(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		new ProfilerCommand(['jobs' => '0'] + self::FORM, 'mame_0264', '/m');

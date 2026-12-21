@@ -12,7 +12,8 @@ final class Run {
 
 	public const SCRIPT = 'run.sh';
 
-	/// Section line a script echoes before each tool call, with its start time: "== mame_0264 1734150000".
+	/// Section line a script echoes before each tool call, with its start time: "== mame_0264 1734150000"; a second
+	/// step on the same version is "<folder>:<step>".
 	private const SECTION = '/^== (\S+)(?: (\d+))?$/';
 
 	/// discover.php's line per finished set: "[done/total] set status:reason elapseds".

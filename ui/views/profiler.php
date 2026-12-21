@@ -33,7 +33,7 @@
 			<label data-tooltip="Skips sets whose ROMs (or parent's) are not in the rompath"><input type="checkbox" name="present"> Only sets found in the rompath</label>
 			<label data-tooltip="Otherwise sets with a result are skipped; the new result replaces the old"><input type="checkbox" name="force"> Run sets that already have a result</label>
 			<label data-tooltip="Timeouts and crashes run again; other results are kept"><input type="checkbox" name="retry-errors"> Run sets whose result is an error</label>
-			<label data-tooltip="Re-runs new successes checking only their own result; credits.dat takes verified ones only"><input type="checkbox" name="verify"> Verify successes not verified yet</label>
+			<label data-tooltip="Re-runs new successes checking only their own result; credits.dat takes verified ones only. With the options above, after the run, on the same sets"><input type="checkbox" name="verify"> <span id="verify-label" data-alone="Verify successes not verified yet" data-then="Then verify the new successes">Verify successes not verified yet</span></label>
 		</fieldset>
 		<div class="grid">
 			<label data-tooltip="MAME processes at once; lower it if big sets run out of memory">Jobs <input name="jobs" type="number" min="1" value="<?= $jobs ?>" placeholder="CPU count"></label>
