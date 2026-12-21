@@ -60,6 +60,19 @@ local function isSoundBoard(tag)
 	return false
 end
 
+-- Save state item names of battery backed memory.
+local BATTERY = {"cmos", "nvram"}
+
+local function isBattery(name)
+	name = name:lower()
+	for _, word in ipairs(BATTERY) do
+		if name:find(word, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Space name prefix of a device byte array: "item:<item name>".
 local ITEM = "item:"
 
@@ -177,6 +190,8 @@ end
 -- suratk's credits, reached by the CPU through handlers. Items named after a tag are memory shares, read apart.
 -- With `runtime` (no RAM in any address map), arrays larger than chip RAM of every device: RAM a device installs
 -- while running (Eagle's VRC4373: m_ram, m_simm), in words read in host byte order.
+-- Always: battery backed arrays a driver keeps outside every map, in words of any size, ranked like shares (Williams
+-- Y-unit: m_cmos_ram, 16 bit words behind handlers, holds smashtv's credits).
 local function deviceRegions(list, main, items, runtime)
 	for tag, device in pairs(machine.devices) do
 		if device.items["0/m_pointer"] and device.items["0/m_size"] then
@@ -189,14 +204,16 @@ local function deviceRegions(list, main, items, runtime)
 					peek = function(offset) return block:read(offset - 1) end,
 				}
 			end
-		elseif ((items and not hasSpaces(device)) or runtime) and not isSoundBoard(tag) then
+		elseif not isSoundBoard(tag) then
 			for name, index in pairs(device.items) do
-				local item  = emu.item(index)
-				local bytes = item.count * item.size
-				local chip  = items and item.size == 1 and bytes <= ITEM_MAX
-				if (chip or (runtime and bytes > ITEM_MAX and bytes <= REGION_MAX)) and not name:find(":", 1, true) then
+				local item    = emu.item(index)
+				local bytes   = item.count * item.size
+				local battery = isBattery(name) and bytes <= ITEM_MAX
+				local chip    = items and (runtime or not hasSpaces(device)) and item.size == 1 and bytes <= ITEM_MAX
+				local large   = runtime and bytes > ITEM_MAX and bytes <= REGION_MAX
+				if (battery or chip or large) and not name:find(":", 1, true) then
 					list[#list + 1] = {
-						cpu = tag, space = ITEM .. name, first = 0, last = bytes - 1, rank = 3,
+						cpu = tag, space = ITEM .. name, first = 0, last = bytes - 1, rank = battery and 4 or 3,
 						read = function() return item:read_block(0, bytes) end,
 						peek = function(offset)
 							return (item:read((offset - 1) // item.size) >> (8 * ((offset - 1) % item.size))) & 0xff

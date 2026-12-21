@@ -60,7 +60,9 @@ One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search
 3. **Search**: coins go in while every readable byte is compared; a byte that steps with the coins
    (1 or more credits per pattern of coins, steps differing by 1 at most) and holds through idle windows
    is a counter. Regions, most plausible first: the main CPU's RAM (`:maincpu`, else the first CPU with a
-   program space), RAM devices, other CPUs, memory shares no CPU maps. Williams/Midway sound boards (`:cvsd`,
+   program space), RAM devices, other CPUs, memory shares no CPU maps, then battery backed save state arrays a
+   driver keeps outside every map (name holding `cmos` or `nvram`, words of any size, `space=item:<name>`,
+   smashtv's `m_cmos_ram`). Williams/Midway sound boards (`:cvsd`,
    `:adpcm`, `:narcsnd`, `:dcs`) are not searched: their CPUs latch sound commands that step with the coin sound.
    A byte reading as an ASCII digit is on-screen credit text, left out here.
 4. **Second search**, only when the first finds nothing: coin lockout off, and byte arrays of devices
@@ -198,7 +200,6 @@ Kept for future research; none of them is marked preliminary by MAME.
 | relief | 2 credits to play, 1 to continue, and continues on its own; counts half credits. Ignored. |
 | rdft, seibuspi family | First boot updates the sound flash for about 6 emulated minutes: needs a seed made after the update. |
 | CPS3 | Needs the CD copied to its flash on first boot: seeded. |
-| smashtv, trog | Credits in CMOS (Williams Y-unit); the mapped bytes are TMS34010 bit-address mirrors Start never drops. |
 | suratk | The search times out; longer runs find a worse counter. |
 
 ## Plugin
