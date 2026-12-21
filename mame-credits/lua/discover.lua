@@ -327,11 +327,16 @@ local function findCounters(list, coin, excluded, text)
 	local began    = emu.time()
 	local deadline = began + BOOT_MAX
 
+	-- Read every IDLE seconds: a byte that rises and falls back within a long window (term2's attract screen step,
+	-- which a coin jumps forward) is no counter. The end time stays the same, so the coins keep their timing.
 	local function idle(seconds)
-		wait(seconds)
-		local quiet = snapshot(list)
-		search:idle(before, quiet, CONFIRM_CHANGES)
-		before = quiet
+		local target = emu.time() + seconds
+		repeat
+			wait(math.min(IDLE, target - emu.time()))
+			local quiet = snapshot(list)
+			search:idle(before, quiet, CONFIRM_CHANGES)
+			before = quiet
+		until emu.time() >= target
 	end
 
 	-- One cycle: idle window, then a coin.

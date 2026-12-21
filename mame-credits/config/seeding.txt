@@ -11,4 +11,4 @@ mk   must Coinage Source: Dipswitch (CMOS mode stops at boot for a key press)
 mk2  must Coinage Source: Dipswitch (CMOS mode stops at boot for a key press)
 mk   find After switching CMOS to Dipswitch, COIN3 and COIN4 stop crediting
 term2 must Calibrate both guns once (factory CMOS opens the gun calibration at boot)
-term2 find Coinage Source: CMOS, credits read from the on-screen CREDIT text
+term2 find Credits read from the on-screen CREDIT text, shown only on the attract credit screens
