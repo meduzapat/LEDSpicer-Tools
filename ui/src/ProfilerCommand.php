@@ -17,7 +17,7 @@ final class ProfilerCommand {
 	/// Form checkboxes, each the discover.php flag of the same name.
 	public const FLAGS = ['present', 'force', 'retry-errors', 'verify'];
 
-	/// Form values, each the discover.php option of the same name; empty = the tool's default.
+	/// Form values, each the discover.php option of the same name; empty or not sent (disabled) = the tool's default.
 	public const VALUES = ['jobs', 'timeout', 'seconds', 'status', 'hints'];
 
 	/** @var string[] */
@@ -37,7 +37,7 @@ final class ProfilerCommand {
 			if (isset($form[$flag]))
 				$arguments[] = "--$flag";
 		foreach (self::VALUES as $option)
-			if ($form[$option] !== '')
+			if (($form[$option] ?? '') !== '')
 				array_push($arguments, "--$option", $form[$option]);
 		$extra = preg_split('/\s+/', $form['extra'], -1, PREG_SPLIT_NO_EMPTY);
 		if ($extra)

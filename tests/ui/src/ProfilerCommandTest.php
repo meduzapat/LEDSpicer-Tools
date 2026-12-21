@@ -24,6 +24,12 @@ final class ProfilerCommandTest extends TestCase {
 		$this->assertStringContainsString(" --data '/w' --sets @\"\$run/sets.txt\" '--force' '--jobs' '2' '--hints'", $script);
 	}
 
+	public function testDisabledFieldsAreNotSent(): void {
+		$form = ['verify' => 'on'] + self::FORM;
+		unset($form['hints']);
+		$this->assertSame(['--verify'], (new ProfilerCommand($form, 'mame_0264', '/m'))->arguments);
+	}
+
 	public function testToolRejectsWhatItWould(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		new ProfilerCommand(['jobs' => '0'] + self::FORM, 'mame_0264', '/m');
