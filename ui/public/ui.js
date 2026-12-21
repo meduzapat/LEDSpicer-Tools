@@ -86,18 +86,32 @@ if (live) {
 		quit();
 }
 
-// Profiler: verify alone verifies; with a run option or hints it runs after the run, and its label says so. The hints
-// list is a hidden input when there are no other results.
+// Profiler: verify alone verifies; with a run option or hints it runs after the run, and its label says so. The plan
+// above Start says what the run does. The hints list is a hidden input when there are no other results.
 const flags = document.getElementById('flags');
 if (flags) {
-	const box     = (name) => flags.form.querySelector(`[name="${name}"]`);
+	const form    = flags.form;
+	const box     = (name) => form.querySelector(`[name="${name}"]`);
 	const runs    = [box('present'), box('force'), box('retry-errors'), box('hints')].filter((input) => input.type !== 'hidden');
 	const label   = document.getElementById('verify-label');
+	const plan    = document.getElementById('plan');
 	const relabel = () => {
-		const then = runs.some((other) => other.type === 'checkbox' ? other.checked : other.value !== '');
+		const then  = runs.some((other) => other.type === 'checkbox' ? other.checked : other.value !== '');
+		const list  = box('list').value;
+		const typed = box('sets').value.trim() !== '';
+		const scope = (list && typed ? `the sets of ${list} and the typed ones` : list ? `the sets of ${list}` : typed ? 'the typed sets' : 'all sets')
+			+ (box('present').checked ? ' found in the rompath' : '');
+		const hints = box('hints');
 		label.textContent = then ? label.dataset.then : label.dataset.alone;
+		plan.textContent = then || !box('verify').checked
+			? `Discover ${scope}`
+				+ (box('force').checked ? ' again, replacing their results' : box('retry-errors').checked ? ' with no result yet or an error' : ' with no result yet')
+				+ (hints.value ? `, with hints from the ${hints.selectedOptions[0].text}` : '')
+				+ (box('verify').checked ? ', then verify the new successes.' : '.')
+			: `Verify the successes not verified yet among ${scope}; verified and failed sets are left out.`;
 	};
-	flags.form.onchange = relabel;
+	form.oninput = relabel;
+	relabel();
 	// Presets: tick their flags, untick the others; the user reviews and starts.
 	for (const preset of document.querySelectorAll('[data-preset]'))
 		preset.onclick = () => {

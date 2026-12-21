@@ -19,6 +19,9 @@ final class Run {
 	/// discover.php's line per finished set: "[done/total] set status:reason elapseds".
 	private const PROGRESS = '/^\[(\d+)\/(\d+)\] (\S+) (\S+)/';
 
+	/// discover.php's first line: the sets it runs and why the others do not.
+	private const QUEUE = '/^Queue: (\d+) of \d+ sets/';
+
 	public function __construct(public readonly string $path) {}
 
 	/**
@@ -92,10 +95,11 @@ final class Run {
 	}
 
 	/**
-	 * Per section of the log: sets done, sets total, counts by "status:reason", the last set line,
-	 * seconds elapsed and, while it runs, seconds left at its pace so far; null when the log has no start time.
+	 * Per section of the log: its queue line, sets done, sets total, counts by "status:reason", the last set line,
+	 * seconds elapsed and, while it runs, seconds left at its pace so far; null when the log has no start time or
+	 * no set is done.
 	 *
-	 * @return array<string, array{done: int, total: int, counts: array<string, int>, last: string, elapsed: ?int, left: ?int}>
+	 * @return array<string, array{queue: string, done: int, total: int, counts: array<string, int>, last: string, elapsed: ?int, left: ?int}>
 	 */
 	public function progress(): array {
 		$sections = [];
@@ -112,9 +116,13 @@ final class Run {
 					$starts[$section] = (int) $match[2];
 				continue;
 			}
+			if (preg_match(self::QUEUE, $line, $match)) {
+				$sections[$section] = ['queue' => $line, 'done' => 0, 'total' => (int) $match[1], 'counts' => [], 'last' => '', 'elapsed' => null, 'left' => null];
+				continue;
+			}
 			if (!preg_match(self::PROGRESS, $line, $match))
 				continue;
-			$sections[$section] ??= ['done' => 0, 'total' => 0, 'counts' => [], 'last' => '', 'elapsed' => null, 'left' => null];
+			$sections[$section] ??= ['queue' => '', 'done' => 0, 'total' => 0, 'counts' => [], 'last' => '', 'elapsed' => null, 'left' => null];
 			$current           = &$sections[$section];
 			$current['done']   = (int) $match[1];
 			$current['total']  = (int) $match[2];
@@ -127,7 +135,7 @@ final class Run {
 			arsort($current['counts']);
 			$elapsed            = isset($starts[$name]) ? ($ends[$name] ?? ($running ? time() : filemtime("$this->path/log"))) - $starts[$name] : null;
 			$current['elapsed'] = $elapsed;
-			$current['left']    = $elapsed !== null && $running && !isset($ends[$name])
+			$current['left']    = $elapsed !== null && $current['done'] > 0 && $running && !isset($ends[$name])
 				? (int) round($elapsed / $current['done'] * ($current['total'] - $current['done']))
 				: null;
 		}

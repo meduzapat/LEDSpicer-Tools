@@ -60,6 +60,7 @@
 			<input type="hidden" name="hints" value="">
 		<?php endif ?>
 		<label data-tooltip="Added to every MAME command, e.g. -nodrc">Extra MAME arguments <input name="extra"></label>
+		<p id="plan"></p>
 		<button>Start</button>
 	</form>
 <?php endif ?>

@@ -76,7 +76,8 @@ final class Launcher {
 			return 0;
 		}
 		$this->hints = new Hints($machines, $this->options->hints, $results);
-		[$queue, $skipped] = $this->queue($machines, $results, $written);
+		[$queue, $skipped, $left] = $this->queue($machines, $results, $written);
+		echo self::queueLine(count($queue), [...$skipped, ...$left]);
 
 		mkdir($this->tempRoot, 0755, true);
 		pcntl_async_signals(true);
@@ -96,28 +97,32 @@ final class Launcher {
 	}
 
 	/**
-	 * Requested sets to run, parents first (their results become their clones' hints), and the count of
-	 * skipped ones per "skipped:reason".
+	 * Requested sets to run, parents first (their results become their clones' hints), the count of skipped ones
+	 * per "skipped:reason" and of the others left out per reason.
 	 *
 	 * @param array<string, Machine> $machines
 	 * @param Results $written the file the run writes: $results, or the playing pass's.
-	 * @return array{Machine[], array<string, int>}
+	 * @return array{Machine[], array<string, int>, array<string, int>}
 	 */
 	private function queue(array $machines, Results $results, Results $written): array {
 		$queue   = [];
 		$skipped = [];
+		$left    = [];
 		foreach (self::select($this->options, $this->mame, $machines) as $machine) {
 			$reason = $this->skipReason($machine);
 			if ($reason !== null) {
 				$key           = Status::Skipped->value . ":$reason";
 				$skipped[$key] = ($skipped[$key] ?? 0) + 1;
 			}
-			elseif ($this->isQueued($results->row($machine->name), $written->row($machine->name))) {
+			elseif (($why = $this->leftOut($results->row($machine->name), $written->row($machine->name))) !== null) {
+				$left[$why] = ($left[$why] ?? 0) + 1;
+			}
+			else {
 				$queue[] = $machine;
 			}
 		}
 		usort($queue, fn(Machine $a, Machine $b): int => ($a->cloneof !== '') <=> ($b->cloneof !== ''));
-		return [$queue, $skipped];
+		return [$queue, $skipped, $left];
 	}
 
 	private function skipReason(Machine $machine): ?string {
@@ -125,21 +130,37 @@ final class Launcher {
 	}
 
 	/**
-	 * Whether a set runs, by its credit result and the run's own previous one (null: never run); --verify runs
-	 * unverified successes only, --playing verified ones only.
+	 * Why a set does not run, by its credit result and the run's own previous one (null: never run); null when it
+	 * runs. --verify runs unverified successes only, --playing verified ones only.
 	 *
 	 * @param array<string, string>|null $credits
 	 * @param array<string, string>|null $previous
 	 */
-	private function isQueued(?array $credits, ?array $previous): bool {
+	private function leftOut(?array $credits, ?array $previous): ?string {
 		$success = $credits !== null && $credits['status'] === Status::Success->value;
 		if ($this->options->verify)
-			return $success && $credits['verified'] !== 'yes';
+			return !$success ? 'not a success' : match ($credits['verified']) {
+				'yes'   => 'verified',
+				'no'    => 'failed verify',
+				default => null,
+			};
 		if ($this->options->playing && !($success && $credits['verified'] === 'yes'))
-			return false;
+			return 'not verified';
 		return $previous === null
 			|| $this->options->force
-			|| ($this->options->retryErrors && $previous['status'] === Status::Error->value);
+			|| ($this->options->retryErrors && $previous['status'] === Status::Error->value)
+			? null : 'has a result';
+	}
+
+	/**
+	 * The line a run starts with: the sets it runs out of those requested, and why the others do not.
+	 *
+	 * @param array<string, int> $left count per reason.
+	 */
+	public static function queueLine(int $queued, array $left): string {
+		ksort($left);
+		$reasons = array_map(fn(string $reason, int $count): string => "$reason $count", array_keys($left), $left);
+		return sprintf("Queue: %d of %d sets%s\n", $queued, $queued + array_sum($left), $reasons ? ', left out: ' . implode(', ', $reasons) : '');
 	}
 
 	/**

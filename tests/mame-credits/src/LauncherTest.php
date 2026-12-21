@@ -15,6 +15,9 @@ final class LauncherTest extends TestCase {
 
 	use TempDirectory;
 
+	/// The last discover.php run's output.
+	private string $output;
+
 	private function path(): string {
 		return "$this->temp/results/mame_0999/results.tsv";
 	}
@@ -25,7 +28,7 @@ final class LauncherTest extends TestCase {
 			...getenv(),
 			'PATH' => realpath(__DIR__ . '/../../mocks') . ':' . getenv('PATH'),
 		]);
-		stream_get_contents($pipes[1]);
+		$this->output = stream_get_contents($pipes[1]);
 		$this->assertSame(0, proc_close($process));
 		$rows = [];
 		foreach (Tsv::read($this->path(), Results::COLUMNS) as $row)
@@ -120,6 +123,16 @@ final class LauncherTest extends TestCase {
 		$this->assertSame('no', $this->column('okclone', 'verified'));
 		$this->assertSame('99', $this->column('okclone', 'address'));
 		$this->assertStringStartsWith("verify: success: :maincpu,program,10,bin\n", file_get_contents("$this->temp/results/mame_0999/logs/okclone.log"));
+	}
+
+	public function testQueueLineCountsWhatIsLeftOut(): void {
+		$this->discover('--sets', 'ok,okclone,missing');
+		$this->edit('okclone', ['address' => '99']);
+		$this->discover('--verify');
+		$this->discover('--sets', 'ok,okclone,missing', '--verify');
+		$this->assertStringStartsWith("Queue: 0 of 3 sets, left out: failed verify 1, not a success 1, verified 1\n", $this->output);
+		$this->discover('--sets', 'ok,okclone,missing', '--retry-errors');
+		$this->assertStringStartsWith("Queue: 1 of 3 sets, left out: has a result 2\n", $this->output);
 	}
 
 	public function testFailedHintBootsAgainWithoutHints(): void {

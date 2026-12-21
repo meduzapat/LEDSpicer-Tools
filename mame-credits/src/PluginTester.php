@@ -71,6 +71,7 @@ final class PluginTester {
 			mkdir($cache, 0755, true);
 		$machines = Index::load($this->mame, $cache);
 		[$queue, $counts] = $this->queue($machines);
+		echo Launcher::queueLine(count($queue), $counts);
 
 		mkdir($this->tempRoot, 0755, true);
 		pcntl_async_signals(true);

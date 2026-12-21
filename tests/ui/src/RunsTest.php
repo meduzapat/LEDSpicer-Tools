@@ -14,11 +14,14 @@ final class RunsTest extends TestCase {
 	/// discover.php's output shape: sections and one line per finished set.
 	private const OUTPUT = <<<'SH'
 		echo '== mame_0264 1000'
+		echo 'Queue: 3 of 4 sets, left out: verified 1'
 		echo '[1/3] a success: 1.0s'
 		echo '[2/3] b found:no_spend 2.0s'
 		echo '[3/3] c success: 1.0s'
 		echo '== mame_0289 1030'
 		echo '[1/2] a error:timeout 600.0s'
+		echo '== mame_0289:verify 1040'
+		echo 'Queue: 0 of 1 sets, left out: verified 1'
 		cat sets.txt
 
 		SH;
@@ -28,12 +31,13 @@ final class RunsTest extends TestCase {
 		$run  = $this->finish($runs->start('Title', self::OUTPUT . "exit 3\n", ['sets.txt' => "x\n"]));
 		$this->assertSame([RunState::Finished, 3, 'Title'], [$run->state(), $run->exitCode(), $run->title()]);
 		$progress = $run->progress();
-		$this->assertGreaterThan(0, $progress['mame_0289']['elapsed']);
-		$progress['mame_0289']['elapsed'] = 0;
+		$this->assertGreaterThan(0, $progress['mame_0289:verify']['elapsed']);
+		$progress['mame_0289:verify']['elapsed'] = 0;
 		$this->assertSame(
 			[
-				'mame_0264' => ['done' => 3, 'total' => 3, 'counts' => ['success:' => 2, 'found:no_spend' => 1], 'last' => '[3/3] c success: 1.0s', 'elapsed' => 30, 'left' => null],
-				'mame_0289' => ['done' => 1, 'total' => 2, 'counts' => ['error:timeout' => 1], 'last' => '[1/2] a error:timeout 600.0s', 'elapsed' => 0, 'left' => null],
+				'mame_0264' => ['queue' => 'Queue: 3 of 4 sets, left out: verified 1', 'done' => 3, 'total' => 3, 'counts' => ['success:' => 2, 'found:no_spend' => 1], 'last' => '[3/3] c success: 1.0s', 'elapsed' => 30, 'left' => null],
+				'mame_0289' => ['queue' => '', 'done' => 1, 'total' => 2, 'counts' => ['error:timeout' => 1], 'last' => '[1/2] a error:timeout 600.0s', 'elapsed' => 10, 'left' => null],
+				'mame_0289:verify' => ['queue' => 'Queue: 0 of 1 sets, left out: verified 1', 'done' => 0, 'total' => 0, 'counts' => [], 'last' => '', 'elapsed' => 0, 'left' => null],
 			],
 			$progress
 		);

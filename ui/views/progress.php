@@ -5,13 +5,18 @@
 		<?php if ($progress['elapsed'] !== null): ?>
 			<small>
 				· elapsed <?= View::duration($progress['elapsed']) ?>
-				· <?= number_format($progress['elapsed'] / $progress['done'], 1) ?> s/set
+				<?php if ($progress['done'] > 0): ?>
+					· <?= number_format($progress['elapsed'] / $progress['done'], 1) ?> s/set
+				<?php endif ?>
 				<?php if ($progress['left'] !== null): ?>
 					· ~<?= View::duration($progress['left']) ?> left (done ≈ <?= date('H:i', time() + $progress['left']) ?>)
 				<?php endif ?>
 			</small>
 		<?php endif ?>
 	</h4>
+	<?php if ($progress['queue'] !== ''): ?>
+		<p><small><?= View::e($progress['queue']) ?></small></p>
+	<?php endif ?>
 	<progress value="<?= $progress['done'] ?>" max="<?= $progress['total'] ?>"></progress>
 	<p>
 		<?php foreach ($progress['counts'] as $result => $count): ?>
