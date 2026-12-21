@@ -24,7 +24,7 @@ for name, value in (os.getenv("MAMECREDITS_TUNING") or ""):gmatch("([%w_]+)=([^,
 end
 
 local PORT    = assert(tonumber(os.getenv("MAMECREDITS_PORT")), "MAMECREDITS_PORT")
--- A player's number, or "timer".
+-- "boot", a player's number, or "timer".
 local RUN     = os.getenv("MAMECREDITS_RUN") or "1"
 local PLAYER  = tonumber(RUN) or 1
 local PROFILE = os.getenv("MAMECREDITS_PROFILE") or ""
@@ -140,6 +140,28 @@ local function list(key)
 	return entries
 end
 
+-- The players the machine is set up for, logged as "machine starts=<start inputs> players=<setting>": a players DIP's
+-- setting (gijoe: 2 or 4 on the same board), empty without one. -listxml gives only the most (and 1 for alternating
+-- games: defender).
+local function logMachine()
+	local starts, count, players = {}, 0, ""
+	for _, port in pairs(ioport.ports) do
+		for name, candidate in pairs(port.fields) do
+			local token = ioport:input_type_to_token(candidate.type, candidate.player)
+			if token:match("^START%d+$") and not starts[token] then
+				starts[token] = true
+				count         = count + 1
+			end
+			local switch = name:lower()
+			if candidate.type_class == "dipswitch" and (switch == "players" or switch == "number of players" or switch:match("^max%a* players$")) then
+				-- "2", "4 Players", "1 To 4", "2P": the last number.
+				players = candidate.settings[candidate.user_value]:match("(%d+)%D*$") or ""
+			end
+		end
+	end
+	log(string.format("machine starts=%d players=%s", count, players))
+end
+
 -- Credits that `player` can spend: its own counter, or the shared one.
 local function creditsOf(player)
 	return credits and (credits[#credits > 1 and player or 1]) or 0
@@ -188,6 +210,11 @@ local function test()
 	if select(2, settings(tuning.dip)) then
 		machine:soft_reset()
 	end
+	-- A power cycled set boots once to set up its NVRAM, saved when MAME exits; the tests start from it.
+	if RUN == "boot" then
+		wait(BOOT)
+		return report({status = "done"})
+	end
 	local deadline = emu.time() + HEADER_MAX
 	repeat
 		local file = emu.file("", 3)
@@ -207,6 +234,7 @@ local function test()
 	if not header then
 		return report({status = "error", reason = "no_header"})
 	end
+	logMachine()
 	settle()
 	step("boot")
 	local slots      = list("coin")

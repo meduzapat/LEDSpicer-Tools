@@ -12,11 +12,16 @@ if [ -n "$MAMECREDITS_COINS" ]; then # playing.lua: every set has a state byte; 
 	printf 'status=success\nreason=\ncpu=:maincpu\nspace=program\naddress=20\nidle=1\nplaying=2\nended=%s %s\ncandidates=1\n' "$MAMECREDITS_COINS" "$MAMECREDITS_START" > "$MAMECREDITS_OUT"
 	exit 0
 fi
-if [ -n "$MAMECREDITS_EVENTS" ]; then # tester.lua: ok passes every row, okclone's coins credit nothing
+if [ -n "$MAMECREDITS_EVENTS" ]; then # tester.lua: ok passes every row, okclone's coins credit only after a boot run
+	if [ "$MAMECREDITS_RUN" = boot ]; then
+		mkdir -p "$nvram/$1" && printf 'status=done\nreason=\nplayers=\n' > "$MAMECREDITS_OUT"
+		exit 0
+	fi
 	case "$1" in ok|okclone)
-		credit=1; [ "$1" = okclone ] && credit=0
+		credit=1; [ "$1" = okclone ] && [ ! -d "$nvram/$1" ] && credit=0
 		{
 			echo "0.05 rom $1 begin=START1:1,START2:2 coin=COIN1:0,COIN2:0 price=1,1"
+			echo "0.06 machine starts=2 players="
 			echo "1.00 credits 0"
 			echo "20.00 @boot"
 			if [ "$MAMECREDITS_RUN" = 1 ]; then

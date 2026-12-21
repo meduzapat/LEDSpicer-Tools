@@ -31,6 +31,10 @@ final class Seeds {
 		}
 	}
 
+	public function has(Machine $machine): bool {
+		return is_dir("$this->data/seeds/nvram/{$machine->name}") || is_file("$this->data/seeds/cfg/{$machine->name}.cfg");
+	}
+
 	public static function copy(string $from, string $to): void {
 		mkdir($to, 0700, true);
 		foreach (array_diff(scandir($from), ['.', '..']) as $entry) {

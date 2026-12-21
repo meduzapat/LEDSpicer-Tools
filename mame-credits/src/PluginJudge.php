@@ -5,22 +5,23 @@ declare(strict_types=1);
 namespace LEDSpicerTools\MameCredits;
 
 /**
- * Judges a plugin test run by tester.lua: its events against the set's credits.dat entry and -listxml, as rows of the
- * Plugin test page (Common\PluginTests).
+ * Judges a plugin test run by tester.lua: its events against the set's credits.dat entry, the machine as tester.lua
+ * found it and -listxml, as rows of the Plugin test page (Common\PluginTests).
  */
 final class PluginJudge {
 
 	/**
-	 * Outcome code by row key, in row order, and a note per row that did not pass; a pool game whose player 1 never
-	 * started has no pool row.
+	 * Outcome code by row key, in row order, and a note per row that did not pass or passed with a remark; a pool game
+	 * whose player 1 never started has no pool row.
 	 *
 	 * @param string $events tester.lua's lines, "<emulated seconds> <plugin line or @step>", every run of the set.
 	 * @param array<string, string> $entry
 	 * @return array{array<string, string>, string}
 	 */
 	public static function judge(string $events, array $entry, Machine $machine): array {
-		[$header, $boot, $steps] = self::parse($events);
+		[$header, $found, $boot, $steps] = self::parse($events);
 		$entries  = self::entries($header);
+		$found    = self::entries($found);
 		$profile  = $entry['profile'];
 		$slots    = self::pairs($entries['coin'] ?? '');
 		$begins   = $entries['begin'] === 'coin' ? [['coin', 1]] : self::pairs($entries['begin']);
@@ -31,22 +32,30 @@ final class PluginJudge {
 		$costs = [];
 		foreach ($players as $player)
 			$costs[$player] = (int) (explode(',', $entry["start$player"] ?? '')[1] ?? 0);
+		// A players DIP's setting (gijoe: 2 or 4) decides; without one either the start inputs (defender: -listxml says
+		// 1 for alternating games) or -listxml (mk4: its board has 4 start inputs) will do.
+		$expected   = $found['players'] !== ''
+			? ['players DIP' => (int) $found['players']]
+			: ['start inputs' => (int) $found['starts'], 'MAME players' => $machine->players];
+		$sources    = implode(', ', array_map(fn(string $source, int $count): string => "$source $count", array_keys($expected), $expected));
 		$wrongPrice = array_filter($players, fn(int $player): bool => ($prices[$player - 1] ?? 0) !== 0 && $prices[$player - 1] !== $costs[$player]);
 		[$outcomes['header'], $notes['header']] = match (true) {
 			// A coin started game names no players.
-			$entries['begin'] !== 'coin' && count($players) !== $machine->players
-				=> ['wrong_players', count($players) . " players, MAME says $machine->players"],
+			$entries['begin'] !== 'coin' && !in_array(count($players), $expected, true)
+				=> ['wrong_players', count($players) . " players, $sources"],
 			count($slots) > $machine->coins => ['wrong_slots', count($slots) . " slots, MAME has $machine->coins"],
 			(bool) $wrongPrice              => ['wrong_price', "price={$entries['price']}, dat costs " . implode(',', $costs)],
 			default                         => ['pass', ''],
 		};
 
 		if ($profile !== 'extend') {
+			// Power up self tests write patterns (0x55) before the game clears its counters: only where it settles counts.
+			$changing = count(array_unique($boot)) > 1;
 			[$outcomes['boot'], $notes['boot']] = match (true) {
-				!$boot                                   => ['wrong_value', 'no credits before the first coin'],
-				count(array_unique($boot)) > 1           => ['garbage', 'credits ' . implode(' -> ', $boot)],
-				(bool) array_filter(explode(',', $boot[0])) => ['wrong_value', "credits $boot[0]"],
-				default                                  => ['pass', ''],
+				!$boot                                  => ['wrong_value', 'no credits before the first coin'],
+				!array_filter(explode(',', end($boot))) => ['pass', $changing ? 'credits ' . implode(' -> ', $boot) : ''],
+				$changing                               => ['garbage', 'credits ' . implode(' -> ', $boot)],
+				default                                 => ['wrong_value', "credits $boot[0]"],
 			};
 		}
 
@@ -91,7 +100,7 @@ final class PluginJudge {
 			[$outcomes['pool'], $notes['pool']] = self::started($steps['pool'], 1) ? ['pass', ''] : ['no_repeat', ''];
 
 		$failed = array_filter(array_map(
-			fn(string $key, string $note): string => $outcomes[$key] === 'pass' ? '' : trim("$key: $note", ': '),
+			fn(string $key, string $note): string => $outcomes[$key] === 'pass' && $note === '' ? '' : trim("$key: $note", ': '),
 			array_keys($notes),
 			$notes
 		));
@@ -99,14 +108,15 @@ final class PluginJudge {
 	}
 
 	/**
-	 * The first header, the credits before the first step and each step's facts by its name, its first occurrence:
-	 * credits when it began and ended, the credits when its first press came (null without a press) and whether a
-	 * start came before that press. Credits are as the plugin wrote them ("1,0"), null before a run's first.
+	 * The first header, the first machine line, the credits before the first step and each step's facts by its name,
+	 * its first occurrence: credits when it began and ended, the credits when its first press came (null without a
+	 * press) and whether a start came before that press. Credits are as the plugin wrote them ("1,0"), null before a
+	 * run's first.
 	 *
-	 * @return array{string, string[], array<string, array{before: ?string, after: ?string, credits: ?string, press: ?int, early: bool, facts: list<array{string, string}>}>}
+	 * @return array{string, string, string[], array<string, array{before: ?string, after: ?string, credits: ?string, press: ?int, early: bool, facts: list<array{string, string}>}>}
 	 */
 	private static function parse(string $events): array {
-		$header  = null;
+		$header  = $found = null;
 		$boot    = $steps = [];
 		$step    = $credits = null;
 		foreach (explode("\n", trim($events)) as $line) {
@@ -135,6 +145,10 @@ final class PluginJudge {
 				$credits = null;
 				continue;
 			}
+			if ($fact === 'machine') {
+				$found ??= $text;
+				continue;
+			}
 			if ($fact === 'credits') {
 				$credits = $value;
 				if (!isset($steps['boot']))
@@ -146,7 +160,7 @@ final class PluginJudge {
 					$steps[$step]['early'] = true;
 			}
 		}
-		return [$header, $boot, $steps];
+		return [$header, $found, $boot, $steps];
 	}
 
 	/**
@@ -155,7 +169,7 @@ final class PluginJudge {
 	 * @return array<string, string>
 	 */
 	private static function entries(string $header): array {
-		preg_match_all('/ (\w+)=(\S+)/', $header, $entries);
+		preg_match_all('/ (\w+)=(\S*)/', $header, $entries);
 		return array_combine($entries[1], $entries[2]);
 	}
 

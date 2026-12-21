@@ -13,8 +13,9 @@ use LEDSpicerTools\Common\Rules;
  * --plugin-test: tests the coinop plugin on the sets of its credits.dat, in parallel through MAME with tester.lua,
  * and records each set's outcomes in plugin-tests.tsv as an auto test. A set runs once per player: tester.lua's
  * first run tests the coins and player 1, each other player starts from its own power up; a press_timer game has one
- * more run for its timer. A failed set keeps its
- * evidence (events, MAME's log, the screens) in plugin-tests/<set>/.
+ * more run for its timer. A set the profiler power cycled (power_cycle=yes) boots once first and every run starts
+ * from the NVRAM that boot saved, as the cabinet's would be. A failed set keeps its evidence (events, MAME's log, the
+ * screens) in plugin-tests/<set>/.
  */
 final class PluginTester {
 
@@ -26,6 +27,9 @@ final class PluginTester {
 	private readonly Seeds $seeds;
 
 	private readonly PluginTests $tests;
+
+	/** @var array<string, true> sets the profiler power cycled. */
+	private readonly array $powerCycled;
 
 	private readonly string
 		$resultsDir,
@@ -47,6 +51,12 @@ final class PluginTester {
 		$plugin           = current(array_filter(explode(';', $mame->pluginspath), fn(string $path): bool => is_dir("$path/coinop")))
 			?: throw new \RuntimeException("No coinop plugin in the plugins path: $mame->pluginspath (relative paths are from the current directory: run from the MAME directory)");
 		$this->dat        = "$plugin/coinop/credits.dat";
+		// The dat may come from elsewhere: no profiler results, no power cycles.
+		$results = "$this->resultsDir/results.tsv";
+		$this->powerCycled = array_fill_keys(array_keys(array_filter(
+			is_file($results) ? Results::read($results) : [],
+			fn(array $row): bool => $row['power_cycle'] === 'yes'
+		)), true);
 	}
 
 	/**
@@ -110,8 +120,11 @@ final class PluginTester {
 		$done    = 0;
 		$running = [];
 		while (($queue && !$this->interrupted) || $running) {
-			while (!$this->interrupted && count($running) < $this->options->jobs && $queue)
-				$running[] = [...$this->start(array_shift($queue), '1', []), microtime(true)];
+			while (!$this->interrupted && count($running) < $this->options->jobs && $queue) {
+				$machine   = array_shift($queue);
+				$runs      = $this->runs($machine, '1');
+				$running[] = [...$this->start($machine, $runs[0], $runs), microtime(true)];
+			}
 			usleep((int) (self::POLL_INTERVAL * 1e6));
 			foreach ($running as $index => [$job, $runs, $began]) {
 				if ($this->interrupted)
@@ -126,7 +139,9 @@ final class PluginTester {
 					continue;
 				}
 				if ($row['status'] === 'done') {
-					$runs = $runs ?: $this->runs($job->machine, $row['players']);
+					// The players are known after the first player's run.
+					if ($row['run'] === '1')
+						$runs = $this->runs($job->machine, $row['players']);
 					$next = $runs[array_search($row['run'], $runs, true) + 1] ?? null;
 					if ($next !== null) {
 						$running[] = [...$this->start($job->machine, $next, $runs), $began];
@@ -142,12 +157,17 @@ final class PluginTester {
 	}
 
 	/**
-	 * The set's runs: one per player of the header ("1,2"), then "timer" for a press_timer game.
+	 * The set's runs: "boot" for a power cycled set, one per player of the header ("1,2"), then "timer" for a
+	 * press_timer game.
 	 *
 	 * @return string[]
 	 */
 	private function runs(Machine $machine, string $players): array {
-		return [...explode(',', $players), ...($this->profile($machine) === 'press_timer' ? ['timer'] : [])];
+		return [
+			...(isset($this->powerCycled[$machine->name]) ? ['boot'] : []),
+			...explode(',', $players),
+			...($this->profile($machine) === 'press_timer' ? ['timer'] : []),
+		];
 	}
 
 	private function profile(Machine $machine): string {
@@ -155,22 +175,34 @@ final class PluginTester {
 	}
 
 	/**
-	 * Runs one of the set's tests (a player's number, or "timer") from a fresh copy of its seed, on a port of its own.
+	 * Runs one of the set's tests ("boot", a player's number, or "timer") from a fresh copy of its seed, or of what its
+	 * boot saved, on a port of its own.
 	 *
-	 * @param string[] $runs all of the set's, known after the first.
+	 * @param string[] $runs all of the set's, known after the first player's.
 	 * @return array{Job, string[]}
 	 */
 	private function start(Machine $machine, string $run, array $runs): array {
 		$tempDir = "$this->tempRoot/{$machine->name}";
-		if ($run === '1') {
+		$booted  = "$tempDir/booted";
+		if ($run === $runs[0]) {
 			mkdir("$tempDir/home/coinop", 0700, true);
 		}
-		else {
-			foreach (['nvram', 'cfg', 'result'] as $stale)
-				if (file_exists("$tempDir/$stale"))
-					Seeds::remove("$tempDir/$stale");
+		elseif ($runs[0] === 'boot' && !is_dir($booted)) {
+			mkdir($booted);
+			foreach (['nvram', 'cfg'] as $saved)
+				if (is_dir("$tempDir/$saved"))
+					rename("$tempDir/$saved", "$booted/$saved");
 		}
-		$this->seeds->place($machine, $tempDir);
+		foreach (['nvram', 'cfg', 'result'] as $stale)
+			if (file_exists("$tempDir/$stale"))
+				Seeds::remove("$tempDir/$stale");
+		if (is_dir($booted)) {
+			foreach (array_diff(scandir($booted), ['.', '..']) as $saved)
+				Seeds::copy("$booted/$saved", "$tempDir/$saved");
+		}
+		else {
+			$this->seeds->place($machine, $tempDir);
+		}
 		$port = self::freePort();
 		file_put_contents("$tempDir/home/coinop/plugin.cfg", json_encode(['port' => $port]));
 		[$seconds, $timeout] = $this->tuning->limits($machine, $this->options->seconds, $this->options->timeout);
@@ -205,8 +237,12 @@ final class PluginTester {
 			Seeds::remove($evidence);
 		if ($row['status'] === 'done') {
 			[$outcomes, $notes] = PluginJudge::judge(file_get_contents("$job->tempDir/events"), CreditsDat::entry($this->dat, $set), $job->machine);
+			$passed = !array_diff($outcomes, ['pass']);
+			// A set waiting for its first-boot setup fails everything: the first thing to check.
+			if (!$passed && !$this->seeds->has($job->machine))
+				$notes = trim("no seed; $notes", '; ');
 			$this->tests->put($set, 'auto', $outcomes, $notes);
-			if (!array_diff($outcomes, ['pass']))
+			if ($passed)
 				return 'pass';
 			$key = 'fail';
 		}

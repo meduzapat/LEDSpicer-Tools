@@ -13,6 +13,7 @@ final class PluginJudgeTest extends TestCase {
 	/// tester.lua on robby (MAME 0.264): the run for player 1, then the one for player 2.
 	private const ROBBY_EVENTS = <<<'EVENTS'
 		0.05 rom robby begin=START1:1,START2:2 coin=COIN1:0 price=1,2
+		0.06 machine starts=2 players=
 		1.03 credits 0
 		23.08 @boot
 		23.08 @coin1
@@ -24,6 +25,7 @@ final class PluginJudgeTest extends TestCase {
 		27.28 started 1
 		32.75 @end
 		0.05 rom robby begin=START1:1,START2:2 coin=COIN1:0 price=1,2
+		0.06 machine starts=2 players=
 		1.03 credits 0
 		23.08 @boot
 		23.08 @start2
@@ -48,10 +50,28 @@ final class PluginJudgeTest extends TestCase {
 		);
 	}
 
-	public function testHeaderWithFewerPlayersThanTheGame(): void {
-		[$outcomes, $notes] = PluginJudge::judge(self::ROBBY_EVENTS, self::ROBBY, self::machine(4, 4));
+	public function testHeaderWithFewerPlayersThanStartInputs(): void {
+		$events = str_replace('machine starts=2', 'machine starts=4', self::ROBBY_EVENTS);
+		[$outcomes, $notes] = PluginJudge::judge($events, self::ROBBY, self::machine(4, 4));
 		$this->assertSame('wrong_players', $outcomes['header']);
-		$this->assertSame('header: 2 players, MAME says 4', $notes);
+		$this->assertSame('header: 2 players, start inputs 4, MAME players 4', $notes);
+	}
+
+	public function testPlayersDipOverStartInputs(): void {
+		// gijoe: four start inputs, set up for 2 players.
+		$events = str_replace('machine starts=2 players=', 'machine starts=4 players=2', self::ROBBY_EVENTS);
+		$this->assertSame('pass', PluginJudge::judge($events, self::ROBBY, self::machine(4, 4))[0]['header']);
+	}
+
+	public function testBoardWithMoreStartInputsThanTheGame(): void {
+		// mk4: its board has 4 start inputs, the game 2 players.
+		$events = str_replace('machine starts=2', 'machine starts=4', self::ROBBY_EVENTS);
+		$this->assertSame('pass', PluginJudge::judge($events, self::ROBBY, self::machine(2, 3))[0]['header']);
+	}
+
+	public function testAlternatingGameListedForOnePlayer(): void {
+		// defender: -listxml says 1 player, the cabinet has both starts.
+		$this->assertSame('pass', PluginJudge::judge(self::ROBBY_EVENTS, self::ROBBY, self::machine(1, 3))[0]['header']);
 	}
 
 	public function testPriceDifferentFromTheDat(): void {
@@ -59,11 +79,19 @@ final class PluginJudgeTest extends TestCase {
 		$this->assertSame('wrong_price', $outcomes['header']);
 	}
 
+	public function testSelfTestPatternSettlingToZero(): void {
+		$events = str_replace("1.03 credits 0\n23.08 @boot\n23.08 @coin1", "1.03 credits 0\n1.50 credits 85\n2.00 credits 0\n23.08 @boot\n23.08 @coin1", self::ROBBY_EVENTS);
+		$this->assertSame(
+			[['header' => 'pass', 'boot' => 'pass', 'coin1' => 'pass', 'start1' => 'pass', 'start2' => 'pass'], 'boot: credits 0 -> 85 -> 0'],
+			PluginJudge::judge($events, self::ROBBY, self::machine(2, 3))
+		);
+	}
+
 	public function testBootGarbage(): void {
-		$events = str_replace("1.03 credits 0\n23.08 @boot\n23.08 @coin1", "1.03 credits 9\n2.00 credits 0\n23.08 @boot\n23.08 @coin1", self::ROBBY_EVENTS);
+		$events = str_replace("1.03 credits 0\n23.08 @boot\n23.08 @coin1", "1.03 credits 0\n2.00 credits 3\n23.08 @boot\n23.08 @coin1", self::ROBBY_EVENTS);
 		[$outcomes, $notes] = PluginJudge::judge($events, self::ROBBY, self::machine(2, 3));
 		$this->assertSame('garbage', $outcomes['boot']);
-		$this->assertSame('boot: credits 9 -> 0', $notes);
+		$this->assertStringStartsWith('boot: credits 0 -> 3;', $notes);
 	}
 
 	public function testTextLabelCountsTooMuch(): void {

@@ -77,6 +77,14 @@ final class PluginTesterTest extends TestCase {
 		);
 		$this->assertSame('fail', $rows['okclone']['result']);
 		$this->assertSame('no_rise', $rows['okclone']['outcomes']['coin1']);
+		$this->assertStringStartsWith('no seed; ', $rows['okclone']['notes']);
+	}
+
+	public function testPowerCycledSetsRunFromTheirBoot(): void {
+		mkdir("$this->temp/results/mame_0999", 0777, true);
+		$results = new Results("$this->temp/results/mame_0999/results.tsv");
+		$results->add(['set' => 'okclone', 'status' => 'success', 'power_cycle' => 'yes']);
+		$this->assertSame('pass', $this->test('--sets', 'okclone')['okclone']['result']);
 	}
 
 	public function testEvidenceStaysForFailuresAndErrorsOnly(): void {
