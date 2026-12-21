@@ -65,6 +65,24 @@ final class SeederTest extends TestCase {
 		$this->assertSame('<mameconfig/>', file_get_contents("$this->temp/seeds/cfg/game.cfg"));
 	}
 
+	public function testAbortStopsMameAndDropsTheRecording(): void {
+		$seeder = $this->seeder();
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$this->assertTrue($seeder->session('game')['open']);
+		$seeder->abort('game');
+		$this->assertNull($seeder->active());
+		$this->assertSame([], $seeder->seeds());
+	}
+
+	public function testDeleteCfgKeepsTheNvram(): void {
+		$seeder = $this->seeder();
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$this->closed($seeder, 'game');
+		$seeder->good('game', 'mame_0999', true);
+		$seeder->deleteCfg('game');
+		$this->assertSame([5, false], [$seeder->seeds()['game']['nvram'], $seeder->seeds()['game']['cfg']]);
+	}
+
 	public function testGoodKeepsTheCfgWhenAsked(): void {
 		$seeder = $this->seeder();
 		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);

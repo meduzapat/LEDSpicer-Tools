@@ -334,18 +334,23 @@ final class Pages {
 	}
 
 	/**
-	 * Seeding at the MAME window: a queue of one version's needs_setup sets or of a list, the current set's session
-	 * and its outcome; the seed list. A POST acts on a set and returns to the queue.
+	 * Seeding at the MAME window, in two tabs: a queue (one version's needs_setup sets or a list) and a single set picked
+	 * by name; each shows the current set's session and its outcome. The seed list goes under both. A POST acts on a
+	 * set and returns to its tab.
 	 */
 	public function seeds(): void {
 		$seeder  = new Seeder($this->settings->work);
 		$version = $this->folder();
+		// A session takes the page over until it gets an outcome; opened elsewhere, it shows as a single set.
+		$active  = $seeder->active();
+		// A queue runs once its source is chosen ("" is needs_setup); all: sets with an outcome stay in it.
+		$running = isset($_REQUEST['source']);
+		$tab     = $_REQUEST['tab'] ?? ($running || $active === null && !isset($_GET['set']) ? 'queue' : 'set');
 		$source  = $_REQUEST['source'] ?? '';
-		// all: sets with an outcome stay in the queue, to seed them again.
 		$all     = ($_REQUEST['all'] ?? '') !== '';
-		$back    = '/seeds?' . http_build_query(['source' => $source] + ($all ? ['all' => 1] : []));
+		$back    = '/seeds?' . http_build_query(['tab' => $tab] + ($tab === 'queue' && $running ? ['source' => $source] + ($all ? ['all' => 1] : []) : []));
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$set = $_POST['set'];
+			$set = $_POST['set'] ?? '';
 			match ($_POST['action']) {
 				'open'       => $seeder->open($set, $version, $this->settings->mame, false),
 				'open_seed'  => $seeder->open($set, $version, $this->settings->mame, true),
@@ -354,32 +359,37 @@ final class Pages {
 				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
 				'ignore'     => $seeder->ignore($set, $version, $_POST['cause'], $_POST['note']),
 				'skip'       => $seeder->discard($set),
+				'abort'      => $active !== null ? $seeder->abort($active) : null,
 				'test'       => $seeder->test($set, $this->settings->mame),
 				'delete'     => $seeder->delete($set),
+				'delete_cfg' => $seeder->deleteCfg($set),
 				'profile'    => $this->profile(
 					new ProfilerCommand(['sets' => $set, 'force' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + array_fill_keys(ProfilerCommand::VALUES, ''), $version, $this->settings->mame)
 				),
 			};
-			View::redirect(match ($_POST['action']) {
-				'open', 'open_seed', 'guide'           => "$back&set=$set",
-				'skip', 'good', 'not_needed', 'ignore' => "$back&after=$set",
-				'profile'                              => '/run?name=current',
-				default                                => $back,
+			View::redirect(match (true) {
+				$_POST['action'] === 'abort'   => '/seeds?tab=queue',
+				$_POST['action'] === 'profile' => '/run?name=current',
+				// The queue moves on after an outcome; a single set stays shown.
+				$tab === 'queue' && in_array($_POST['action'], ['skip', 'good', 'not_needed', 'ignore'], true) => "$back&after=$set",
+				$set !== ''                    => "$back&set=" . urlencode($set),
+				default                        => $back,
 			});
 			return;
 		}
-		// A session takes the page over until it gets an outcome.
-		$active  = $seeder->active();
-		$sets    = $source === '' ? $this->needsSetup($version) : $this->lists->get($source);
+		$sets    = !$running ? [] : ($source === '' ? $this->needsSetup($version) : $this->lists->get($source));
 		$queue   = $all ? $sets : $seeder->queue($sets);
 		$after   = array_search($_GET['after'] ?? null, $queue, true);
 		View::render('seeds', 'Seeds', [
 			'version'  => $version,
+			'tab'      => $tab,
+			'running'  => $running,
 			'source'   => $source,
 			'all'      => $all,
+			'back'     => $back,
 			'lists'    => array_keys($this->lists->all()),
 			'queue'    => $queue,
-			'set'      => $active ?? $_GET['set'] ?? $queue[$after === false ? 0 : $after + 1] ?? null,
+			'set'      => $active ?? $_GET['set'] ?? ($tab === 'queue' ? $queue[$after === false ? 0 : $after + 1] ?? null : null),
 			'active'   => $active,
 			'seeder'   => $seeder,
 			'busy'     => $this->runs->current()?->state() === RunState::Running,

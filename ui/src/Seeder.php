@@ -163,6 +163,21 @@ final class Seeder {
 	}
 
 	/**
+	 * Stops the set's MAME, recording or testing, and drops its session, recording nothing.
+	 */
+	public function abort(string $set): void {
+		$scratch = $this->scratch($set);
+		foreach (["$scratch/test", $scratch] as $directory) {
+			if (!is_file("$directory/pid"))
+				continue;
+			exec('pkill -KILL -x mame -s ' . (int) file_get_contents("$directory/pid"));
+			while (is_file("$directory/pid") && Detached::alive($directory))
+				usleep(100000);
+		}
+		$this->discard($set);
+	}
+
+	/**
 	 * Fails while MAME runs on the session: removing its files under it would lose the recording.
 	 */
 	private function idle(string $set): void {
@@ -196,6 +211,15 @@ final class Seeder {
 		if ($this->active() === $set)
 			throw new \LogicException("Seeding $set: give it an outcome first");
 		exec('rm -rf ' . escapeshellarg("$this->directory/nvram/$set") . ' ' . escapeshellarg("$this->directory/cfg/$set.cfg"));
+	}
+
+	/**
+	 * Removes the seed's CFG alone: the set boots its NVRAM with the default settings.
+	 */
+	public function deleteCfg(string $set): void {
+		if ($this->active() === $set)
+			throw new \LogicException("Seeding $set: give it an outcome first");
+		unlink("$this->directory/cfg/$set.cfg");
 	}
 
 	private function record(string $set, string $version, string $outcome, string $note): void {
