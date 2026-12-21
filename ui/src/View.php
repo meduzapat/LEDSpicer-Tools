@@ -22,7 +22,7 @@ final class View {
 		'/lists'    => ['Set lists', 'lists'],
 		'/seeds'    => ['Seeds', 'seeds'],
 		'/plugin'   => ['Plugin test', 'plugin'],
-		'/machines' => ['Machines', 'dashboard'],
+		'/machines' => ['Machines', 'machines'],
 		'/publish'  => ['Publish', 'publish'],
 		'/settings' => ['Settings', 'settings'],
 	];
@@ -39,7 +39,7 @@ final class View {
 		'list'      => ['Set-lists', 'lists'],
 		'seeds'     => ['Seeding', 'seeds'],
 		'plugin'    => ['Plugin-test', 'plugin'],
-		'machines'  => ['Machines', 'dashboard'],
+		'machines'  => ['Machines', 'machines'],
 		'publish'   => ['Publish', 'publish'],
 	];
 
