@@ -1,0 +1,138 @@
+# Shape DIP settings and what they mean for gameData: <kind><TAB><setting><TAB><name>=<value> ...
+# Kinds: cabinet, players, coin_slots (see LEDSpicerTools\Common\ShapeDip::KINDS).
+# layout=upright|cocktail, panels=1|2 (control panels for players taking turns), ps (players), cs (coin slots).
+# Names match in any case.
+# A players or coin slots setting that is a plain count ("2", "3 Players", "4P", "2 Chutes") needs no line.
+# A line without values marks a setting that changes nothing; the Tools UI lists the settings in neither.
+
+# Cabinet layout
+cabinet	Upright	layout=upright
+cabinet	Cocktail	layout=cocktail panels=2
+cabinet	Cocktail (duplicate)	layout=cocktail panels=2
+cabinet	Cocktail (A)	layout=cocktail panels=2
+cabinet	Upright (D)	layout=upright
+cabinet	Cocktail (no overlay)	layout=cocktail panels=2
+cabinet	Upright (overlay)	layout=upright
+cabinet	Bartop	layout=upright
+
+# One control panel or two in an upright
+cabinet	Upright 1 Player	layout=upright panels=1
+cabinet	Upright One Player	layout=upright panels=1
+cabinet	Upright One Player (duplicate)	layout=upright panels=1
+cabinet	Upright (single)	layout=upright panels=1
+cabinet	Upright 1 Controller	layout=upright panels=1
+cabinet	Upright, single controls	layout=upright panels=1
+cabinet	Upright 2 Players	layout=upright panels=2
+cabinet	Upright Two Players	layout=upright panels=2
+cabinet	Upright (2P)	layout=upright panels=2
+cabinet	Upright 2 Controllers	layout=upright panels=2
+cabinet	Upright, dual controls	layout=upright panels=2
+cabinet	Cocktail, Single Controls	layout=cocktail panels=1
+
+# Players, and coin slots, in a cabinet DIP
+cabinet	1 Player	ps=1
+cabinet	2 Player	ps=2
+cabinet	4 Player	ps=4
+cabinet	1 Players	ps=1
+cabinet	2 Players	ps=2
+cabinet	3 Players	ps=3
+cabinet	4 Players	ps=4
+cabinet	2-player	ps=2
+cabinet	4-player	ps=4
+cabinet	4 Players (Team)	ps=4
+cabinet	4 Players / 2 Coin Slots	ps=4 cs=2
+cabinet	4 Players / 4 Coin Slots	ps=4 cs=4
+cabinet	TMNT (4 players / 4 coin slots)	ps=4 cs=4
+cabinet	TROG (4 players / 2 coin slots)	ps=4 cs=2
+cabinet	2 Player Upright	layout=upright ps=2
+cabinet	4 Player Upright A	layout=upright ps=4
+cabinet	4 Player Upright B	layout=upright ps=4
+cabinet	4 Player Cocktail	layout=cocktail ps=4 panels=2
+cabinet	2P Upright	layout=upright ps=2
+cabinet	4P Cocktail	layout=cocktail ps=4 panels=2
+cabinet	Upright 4 Players	layout=upright ps=4
+cabinet	Cocktail (2 Players)	layout=cocktail ps=2 panels=2
+cabinet	Cocktail (4 Players)	layout=cocktail ps=4 panels=2
+cabinet	2 Players Cabinet	ps=2
+cabinet	4 Players Cabinet	ps=4
+cabinet	2 Players, 1 Chute	ps=2 cs=1
+cabinet	3 Players, 1 Chute	ps=3 cs=1
+cabinet	3 Players, 3 Chutes	ps=3 cs=3
+cabinet	4 Player 1&2 3&4 Share Coins	ps=4 cs=2
+cabinet	4 Player Separate Coins	ps=4 cs=4
+cabinet	Fire Truck (2 Players)	ps=2
+cabinet	Smokey Joe (1 Player)	ps=1
+
+# Players DIPs that are not plain counts
+players	One Player	ps=1
+players	Two Players	ps=2
+players	Two Plaerys	ps=2
+players	1 Or 2	ps=2
+players	1 To 4	ps=4
+
+# Coin slot counts that are not plain counts
+coin_slots	A only	cs=1
+coin_slots	A and B	cs=2
+coin_slots	Single	cs=1
+coin_slots	Twin	cs=2
+coin_slots	1-Way	cs=1
+coin_slots	2-Ways	cs=2
+coin_slots	1, Common	cs=1
+coin_slots	2, Common	cs=2
+coin_slots	2, Individual	cs=2
+coin_slots	2, Common (duplicate 1)	cs=2
+coin_slots	2, Common (duplicate 2)	cs=2
+coin_slots	2 Players 1 Shooter	ps=2 cs=1
+coin_slots	3 Players 1 Shooter	ps=3 cs=1
+coin_slots	3 Players 3 Shooters	ps=3 cs=3
+
+# Coin sharing: the slots stay
+coin_slots	Common	
+coin_slots	Individual	
+coin_slots	Separate	
+coin_slots	Independent	
+coin_slots	Same	
+coin_slots	Shared	
+coin_slots	Individual [Free Play]	
+coin_slots	Separate Coins	
+coin_slots	Shared Coins	
+
+# Cabinet settings that change nothing for the lights
+cabinet	Normal	
+cabinet	VS Mode	
+cabinet	Cockpit	
+cabinet	Deluxe	
+cabinet	Sitdown	
+cabinet	Sit Down	
+cabinet	Stand Up	
+cabinet	Standing	
+cabinet	Moving	
+cabinet	Not Moving	
+cabinet	Ride On	
+cabinet	Wheelie	
+cabinet	Mini Up	
+cabinet	Up Cockpit	
+cabinet	Unused	
+cabinet	Cockpit Conversion	
+cabinet	Mini Upright	
+cabinet	Upright/Sit Down	
+cabinet	Standard	
+cabinet	Mini	
+cabinet	City	
+cabinet	Super Deluxe	
+cabinet	Environmental	
+cabinet	Moving Deluxe	
+cabinet	Moving Standard	
+cabinet	Upright 1	
+cabinet	Upright 2	
+cabinet	Econ Upright	
+cabinet	Sit down cabinet	
+cabinet	Upright cabinet	
+cabinet	Counter Top	
+cabinet	Black and White	
+cabinet	Color	
+cabinet	50 Inch	
+cabinet	Twin	
+cabinet	E-Amusement	
+cabinet	Upright (Mono)	
+cabinet	Upright (Stereo)	

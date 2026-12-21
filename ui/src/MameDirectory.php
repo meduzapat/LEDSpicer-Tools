@@ -109,6 +109,13 @@ final class MameDirectory {
 	}
 
 	/**
+	 * Where MAME keeps each set's cfg: DIP switches, configuration settings, inputs.
+	 */
+	public function cfg(): string {
+		return $this->resolve($this->mame->cfg);
+	}
+
+	/**
 	 * Where plugins keep their settings: the first home path.
 	 */
 	public function homepath(): string {

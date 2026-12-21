@@ -43,14 +43,16 @@ final class Dat {
 	/**
 	 * @param array<string, array<string, string>> $rows results rows keyed by set.
 	 * @param array<string, Machine> $machines
+	 * @param array<string, int> $players players by set as gameData publishes them: the entry leaves out the players
+	 *                                    past them, as the cabinet has no controls for them. Sets not named keep all.
 	 */
-	public static function write(string $path, array $rows, array $machines, string $build): void {
+	public static function write(string $path, array $rows, array $machines, string $build, array $players = []): void {
 		$rows     = array_filter($rows, fn(array $row): bool => $row['status'] === Status::Success->value && $row['verified'] === 'yes');
 		$families = self::families($rows, $machines);
 		$entries  = [];
 		// Set names come from the rows: numeric keys ("1942") are integers.
 		foreach ($rows as $row) {
-			$lines  = self::lines($row);
+			$lines  = self::lines($row, $players[$row['set']] ?? PHP_INT_MAX);
 			$family = $families[$row['family']] ?? null;
 			if ($family !== null && $lines[0] === $family)
 				$lines[0] = "family={$row['family']}";
@@ -75,7 +77,7 @@ final class Dat {
 		foreach ($rows as $row) {
 			$family = $machines[$row['family']] ?? null;
 			if ($family !== null && $family->isBios && $machines[$row['set']]->cloneof === '' && $row['profile'] !== 'extend')
-				$votes[$family->name][self::lines($row)[0]][] = $row['set'];
+				$votes[$family->name][self::lines($row, PHP_INT_MAX)[0]][] = $row['set'];
 		}
 		$families = [];
 		foreach ($votes as $name => $byCredits) {
@@ -88,24 +90,25 @@ final class Dat {
 	}
 
 	/**
-	 * Entry lines of a row, the credits line first; an extend game has none: what it found counts coins.
+	 * Entry lines of a row up to player $last, the credits line first; an extend game has none: what it found counts
+	 * coins.
 	 *
 	 * @return string[]
 	 */
-	private static function lines(array $row): array {
+	private static function lines(array $row, int $last): array {
 		if ($row['profile'] === 'extend')
-			return self::rest($row);
+			return self::rest($row, $last);
 		// Per player counters: each column holds every player's value, "|" separated.
 		$columns = array_map(fn(string $column): array => explode('|', $row[$column]), ['cpu', 'space', 'address', 'size', 'encoding']);
 		$players = count($columns[2]);
 		if (count(array_unique(array_map('count', $columns))) !== 1)
 			throw new \UnexpectedValueException("{$row['set']}: per player columns differ in count");
 		$lines = [];
-		for ($player = 0; $player < $players; $player++) {
+		for ($player = 0; $player < min($players, $last); $player++) {
 			$key     = $players > 1 ? 'credits' . ($player + 1) : 'credits';
 			$lines[] = "$key=" . implode(',', array_column($columns, $player));
 		}
-		return [implode("\n", $lines), ...self::rest($row)];
+		return [implode("\n", $lines), ...self::rest($row, $last)];
 	}
 
 	/**
@@ -113,12 +116,12 @@ final class Dat {
 	 *
 	 * @return string[]
 	 */
-	private static function rest(array $row): array {
+	private static function rest(array $row, int $last): array {
 		$lines = ["profile={$row['profile']}"];
 		// One start per player, "|" separated like the counters; a player without one has an empty value. An extend
 		// game's start is a join: it takes no credit.
 		$costs = $row['profile'] === 'extend' ? [] : explode('|', $row['start_cost']);
-		foreach (explode('|', $row['start_field']) as $index => $field) {
+		foreach (array_slice(explode('|', $row['start_field']), 0, $last) as $index => $field) {
 			if ($field !== '')
 				$lines[] = rtrim('start' . ($index + 1) . "=$field," . ($costs[$index] ?? ''), ',');
 		}

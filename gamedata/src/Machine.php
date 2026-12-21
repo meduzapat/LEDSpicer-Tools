@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\GameData;
 
+use LEDSpicerTools\Common\ShapeDip;
+
 /**
  * One system from `mame -listxml`, with its players' controls already in gameData v2 form.
  */
@@ -45,6 +47,8 @@ final class Machine {
 		public readonly array $notes,
 		/// One of PLAY_MODES, empty when unknown.
 		public readonly string $playMode = '',
+		/** @var list<ShapeDip> DIPs that set the cabinet's shape, their defaults the factory one. */
+		public readonly array $dips = [],
 	) {}
 
 	/**
@@ -111,13 +115,15 @@ final class Machine {
 			$layouts,
 			$buttons,
 			array_values(array_unique($notes)),
+			'',
+			ShapeDip::fromXml($node),
 		);
 	}
 
 	/**
 	 * This machine with reviewed values over the listxml ones: ps, cs, b, pm as in gameData v2, and c as
 	 * per-player control lists, players comma separated, controls "+" separated, each "type[:ways...]",
-	 * e.g. c=joy:8,joy:8+dial.
+	 * e.g. c=joy:8,joy:8+dial. Players past a ps given here lose their controls.
 	 *
 	 * @param array<string, string> $values
 	 */
@@ -145,13 +151,20 @@ final class Machine {
 			foreach (array_keys($layouts) as $player)
 				$buttons[$player] = count($list) === 1 ? $list[0] : $list[$player - 1];
 		}
+		// A cabinet set up for fewer players has no controls for the rest.
+		$players = (int) ($values['ps'] ?? $this->players);
+		if (isset($values['ps'])) {
+			$layouts = array_filter($layouts, fn(int $player): bool => $player <= $players, ARRAY_FILTER_USE_KEY);
+			$buttons = array_filter($buttons, fn(int $player): bool => $player <= $players, ARRAY_FILTER_USE_KEY);
+		}
 		return new self(
 			$this->name, $this->sourcefile, $this->cloneof,
 			$this->isBios, $this->isDevice, $this->isMechanical, $this->isRunnable,
-			(int) ($values['ps'] ?? $this->players),
+			$players,
 			(int) ($values['cs'] ?? $this->coins),
 			$this->types, $layouts, $buttons, $notes,
 			$values['pm'] ?? $this->playMode,
+			$this->dips,
 		);
 	}
 

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace LEDSpicerTools\Ui;
 
 use LEDSpicerTools\Common\CreditsDat;
+use LEDSpicerTools\Common\GameDataFile;
+use LEDSpicerTools\Common\ShapeDip;
+use LEDSpicerTools\Common\ShapeMap;
 use LEDSpicerTools\Common\Tsv;
 use LEDSpicerTools\GameData\Builder;
 use LEDSpicerTools\MameCredits\Machine;
@@ -34,12 +37,13 @@ final class Pages {
 	public function dashboard(): void {
 		$folder = $this->folder();
 		View::render('dashboard', 'Dashboard', [
-			'archived' => $this->runs->archive(),
-			'current'  => $this->runs->current(),
-			'seeding'  => (new Seeder($this->settings->work))->active(),
-			'folder'   => $folder,
-			'counts'   => $this->table($folder)?->counts(),
-			'history'  => $this->runs->history(),
+			'archived'  => $this->runs->archive(),
+			'current'   => $this->runs->current(),
+			'seeding'   => (new Seeder($this->settings->work))->active(),
+			'cfgDiffer' => $folder === null ? 0 : count($this->profiles()->mismatches()),
+			'folder'    => $folder,
+			'counts'    => $this->table($folder)?->counts(),
+			'history'   => $this->runs->history(),
 		]);
 	}
 
@@ -249,7 +253,8 @@ final class Pages {
 	 * A POST writes both and copies the dat into place.
 	 */
 	public function publish(): void {
-		$folder = $this->folder();
+		$folder   = $this->folder();
+		$machines = "{$this->settings->work}/config/machines.txt";
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$this->settings->gameData = $_POST['gamedata'];
 			if ($_POST['dat'] !== $this->settings->dat($folder))
@@ -260,10 +265,11 @@ final class Pages {
 			$this->runs->start("Publish $folder", "cd $directory\n"
 				. Run::section('gamedata')
 				. 'mkdir -p ' . escapeshellarg(dirname($_POST['gamedata'])) . "\n"
-				. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/gamedata/generate.php") . ' --mame ./mame --out ' . escapeshellarg($_POST['gamedata']) . "\n"
+				. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/gamedata/generate.php") . ' --mame ./mame'
+				. (is_file($machines) ? ' --machines ' . escapeshellarg($machines) : '') . ' --out ' . escapeshellarg($_POST['gamedata']) . "\n"
 				. Run::section($folder)
 				. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/mame-credits/discover.php")
-				. ' --data ' . escapeshellarg($this->settings->work) . " --dat\n"
+				. ' --data ' . escapeshellarg($this->settings->work) . ' --dat --gamedata ' . escapeshellarg($_POST['gamedata']) . "\n"
 				. 'mkdir -p ' . escapeshellarg(dirname($_POST['dat'])) . "\n"
 				. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($_POST['dat']) . "\n");
 			View::redirect('/run?name=current');
@@ -288,6 +294,9 @@ final class Pages {
 			],
 			'report'    => $report,
 			'generated' => is_file($this->settings->gameData) ? filemtime($this->settings->gameData) : null,
+			'cfgDiffer' => $folder === null ? 0 : count($this->profiles()->mismatches()),
+			// The dat leaves out players gameData lacks; players results lack need a profile.
+			'short'     => is_file($this->settings->gameData) ? $this->table($folder)?->short(GameDataFile::players($this->settings->gameData)) ?? [] : [],
 			'counts'    => $counts,
 			'reason'    => $reason,
 			'rows'      => $reason === '' ? [] : array_filter($rows, fn(array $row): bool => $row[1] === $reason),
@@ -493,6 +502,63 @@ final class Pages {
 			$mame->path,
 			PluginTest::port($mame->homepath()),
 			"{$this->settings->work}/seeds"
+		);
+	}
+
+	/**
+	 * Machine profiles: the sets whose DIPs set the cabinet's shape, filtered, and one set's DIPs to edit, by hand or
+	 * in MAME. A POST changes machines.txt or opens MAME, and comes back.
+	 */
+	public function machines(): void {
+		if ($this->folder() === null) {
+			View::render('machines', 'Machines', ['machines' => null]);
+			return;
+		}
+		$machines = $this->profiles();
+		$filter   = $_REQUEST['filter'] ?? '';
+		$search   = $_REQUEST['search'] ?? '';
+		$back     = '/machines?' . http_build_query(['filter' => $filter, 'search' => $search]);
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$set = $_POST['set'] ?? '';
+			match ($_POST['action']) {
+				'save'  => $machines->save($set, array_map('intval', $_POST['settings']), isset($_POST['only'])),
+				'reset' => $machines->reset($set),
+				'open'  => $machines->open($set, $this->settings->mame),
+				'use'   => $machines->save($set, $machines->cfgValues($set), false),
+				'all'   => array_map(fn(string $set) => $machines->save($set, $machines->cfgValues($set), false), $machines->mismatches()),
+			};
+			View::redirect($back . ($set === '' ? '' : '&set=' . urlencode($set)));
+			return;
+		}
+		$titles = $this->titles($this->folder());
+		$sets   = array_filter(array_map('strval', array_keys($machines->sets)), fn(string $set): bool => match ($filter) {
+			'factory'  => $machines->current($set) != $machines->factory($set),
+			'cfg'      => $machines->current($set) != $machines->inCfg($set),
+			'unmapped' => $machines->unmapped($set) !== [],
+			default    => true,
+		} && ($search === '' || stripos($set, $search) !== false || stripos($titles[$set] ?? '', $search) !== false));
+		View::render('machines', 'Machines', [
+			'machines' => $machines,
+			'filter'   => $filter,
+			'search'   => $search,
+			'back'     => $back,
+			'total'    => count($sets),
+			'sets'     => array_slice($sets, 0, self::MAX_ROWS),
+			'set'      => $_GET['set'] ?? null,
+			'opened'   => $machines->opened(),
+			'titles'   => $titles,
+		]);
+	}
+
+	private function profiles(): Machines {
+		$mame = $this->mame();
+		return new Machines(
+			"{$this->settings->work}/config/machines.txt",
+			$mame->cfg(),
+			$mame->mame->version,
+			new ShapeMap(dirname(__DIR__, 2) . '/gamedata/config/shapes.txt'),
+			ShapeDip::cached($mame->mame, "{$this->settings->work}/cache/{$this->folder()}/shapes.tsv"),
+			"{$this->settings->work}/machines"
 		);
 	}
 

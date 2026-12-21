@@ -10,6 +10,9 @@
 <?php else: ?>
 	<p>Nothing is running.</p>
 <?php endif ?>
+<?php if ($cfgDiffer): ?>
+	<p class="warning"><a href="/machines?filter=cfg"><?= $cfgDiffer ?> sets</a>: MAME's settings differ from their machine profiles.</p>
+<?php endif ?>
 <?php if ($seeding !== null): ?>
 	<p>Seeding <a href="/seeds"><?= View::e($seeding) ?></a>: it waits for MAME to quit, then for an outcome.</p>
 <?php endif ?>

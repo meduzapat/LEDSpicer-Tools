@@ -41,6 +41,22 @@ final class ResultsTable {
 	}
 
 	/**
+	 * Successes whose results hold fewer players than gameData publishes: they need a profile with those players.
+	 *
+	 * @param array<string, int> $players players by set, as gameData publishes them.
+	 * @return array<string, array{int, int}> results' players and gameData's by set.
+	 */
+	public function short(array $players): array {
+		$short = [];
+		foreach ($this->rows as $set => $row) {
+			$proven = count(array_filter(explode('|', $row['start_field']), 'strlen'));
+			if ($row['status'] === 'success' && isset($players[$set]) && $proven < $players[$set])
+				$short[$set] = [$proven, $players[$set]];
+		}
+		return $short;
+	}
+
+	/**
 	 * @return array<string, int> rows by "status:reason", most first.
 	 */
 	public function counts(): array {

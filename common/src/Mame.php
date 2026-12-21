@@ -25,6 +25,9 @@ final class Mame {
 	/// Effective pluginspath, expanded like the rompath; relative paths are MAME's: from the working directory.
 	public readonly string $pluginspath;
 
+	/// Effective cfg_directory, expanded like the rompath: where MAME keeps each set's cfg.
+	public readonly string $cfg;
+
 	/// catver.ini in the first categorypath directory holding one, else where the first expects it;
 	/// relative paths are MAME's: from the working directory. categorypath is a UI option: MAME reads it
 	/// from the first ui.ini on its inipath, and -showconfig never shows it.
@@ -40,6 +43,7 @@ final class Mame {
 		$config        = self::capture([$binary, '-showconfig']);
 		$this->rompath     = self::setting($config, 'rompath');
 		$this->pluginspath = self::setting($config, 'pluginspath');
+		$this->cfg         = self::setting($config, 'cfg_directory');
 		$ui             = current(array_filter(self::files($config, 'inipath', 'ui.ini'), 'is_file'));
 		// Without a ui.ini MAME uses its default.
 		$ui             = $ui ? file_get_contents($ui) : "categorypath folders\n";

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LEDSpicerTools\GameData;
 
 use LEDSpicerTools\Common\Rules;
+use LEDSpicerTools\Common\ShapeMap;
 use LEDSpicerTools\Tests\TempDirectory;
 use PHPUnit\Framework\TestCase;
 
@@ -14,16 +15,19 @@ final class BuilderTest extends TestCase {
 
 	private const MOCKS = __DIR__ . '/../../mocks/gamedata';
 
-	private function build(string $overrides = '', ?string $nplayers = null): Builder {
+	private function build(string $overrides = '', ?string $nplayers = null, string $machines = ''): Builder {
 		file_put_contents("$this->temp/ignore.txt", "fruity strength_tester\n");
 		file_put_contents("$this->temp/overrides.txt", $overrides);
+		file_put_contents("$this->temp/machines.txt", $machines);
 		if ($nplayers !== null)
 			file_put_contents("$this->temp/nplayers.ini", ";; NPlayers 0.264 / 01-jan-24 / MAME .264 ;;\n[NPlayers]\n$nplayers");
 		return new Builder(
 			new ListXml(self::MOCKS . '/listxml.xml'),
 			new Filter(new Catver(self::MOCKS . '/catver.ini'), new Rules(["$this->temp/ignore.txt"], false, '0.264'), ['Slot Machine']),
 			new Rules(["$this->temp/overrides.txt"], true, '0.264'),
-			$nplayers === null ? null : new Nplayers("$this->temp/nplayers.ini")
+			$nplayers === null ? null : new Nplayers("$this->temp/nplayers.ini"),
+			new ShapeMap(dirname(__DIR__, 3) . '/gamedata/config/shapes.txt'),
+			new Rules(["$this->temp/machines.txt"], true, '0.264')
 		);
 	}
 
@@ -47,7 +51,7 @@ final class BuilderTest extends TestCase {
 			'<M n="puckman" ps="2" cs="2" c="1,1"/>',
 			'<K n="pacman"/>',
 			'<K n="puckmanb" cs="1"/>',
-			'<M n="robotron" ps="2" cs="3" c="5,5"/>',
+			'<M n="robotron" ps="2" cs="1" c="5,5"/>',
 			'<M n="sfx" ps="3" cs="1" c="2,3,4" b="6,0,2"/>',
 			'<K n="sfxc" cs="0" b="0"/>',
 		], $lines);
@@ -93,12 +97,29 @@ final class BuilderTest extends TestCase {
 		$this->assertContains('<M n="puckman" ps="2" cs="2" c="1,1" pm="shared"/>', $lines);
 		$this->assertContains('<K n="pacman"/>', $lines);
 		$this->assertContains('<K n="puckmanb" cs="1" pm="sim"/>', $lines);
-		$this->assertContains('<M n="robotron" ps="2" cs="3" c="5,5" pm="sim"/>', $lines);
+		$this->assertContains('<M n="robotron" ps="2" cs="1" c="5,5" pm="sim"/>', $lines);
 		$this->assertContains('<M n="pacland" ps="2" cs="2" c="3,3" b="3"/>', $lines);
 		// A mixed entry takes the parent's mode.
 		$this->assertContains('<M n="sfx" ps="3" cs="1" c="2,3,4" b="6,0,2" pm="sim"/>', $lines);
 		$this->assertContains('<K n="sfxc" cs="0" b="0"/>', $lines);
 		$this->assertSame([], Check::errors($lines));
+	}
+
+	public function testFactoryShapeComesFromTheDipDefaults(): void {
+		$this->assertContains('<M n="robotron" ps="2" cs="1" c="5,5"/>', $this->build()->lines);
+	}
+
+	public function testMachineProfilesGoOverOverridesAndCocktailTakesTurnsOnOwnControls(): void {
+		$lines = $this->build("puckman pm=shared\nrobotron cs=3\n", null, "puckman layout=cocktail\nrobotron cs=2\n")->lines;
+		$this->assertContains('<M n="puckman" ps="2" cs="2" c="1,1" pm="alt"/>', $lines);
+		$this->assertContains('<K n="pacman"/>', $lines);
+		$this->assertContains('<M n="robotron" ps="2" cs="2" c="5,5"/>', $lines);
+	}
+
+	public function testOnePanelMakesTurnsShared(): void {
+		$lines = $this->build("puckman pm=alt\nrobotron pm=sim\n", null, "puckman panels=1\nrobotron panels=1\n")->lines;
+		$this->assertContains('<M n="puckman" ps="2" cs="2" c="1,1" pm="shared"/>', $lines);
+		$this->assertContains('<M n="robotron" ps="2" cs="1" c="5,5" pm="sim"/>', $lines);
 	}
 
 	public function testUnknownCloneModeUnderAKnownParentFails(): void {

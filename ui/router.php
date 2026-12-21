@@ -65,6 +65,7 @@ try {
 		'/browse'      => $pages->browse(),
 		'/results'     => $pages->results(),
 		'/set'         => $pages->set(),
+		'/machines'    => $pages->machines(),
 		'/publish'     => $pages->publish(),
 		'/lists'       => $pages->lists(),
 		'/seeds'       => $pages->seeds(),

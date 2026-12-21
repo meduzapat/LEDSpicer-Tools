@@ -7,6 +7,7 @@ namespace LEDSpicerTools\GameData;
 
 use LEDSpicerTools\Common\Mame;
 use LEDSpicerTools\Common\Rules;
+use LEDSpicerTools\Common\ShapeMap;
 use LEDSpicerTools\Common\Tsv;
 
 // Any warning is a bug: crash loudly.
@@ -54,7 +55,9 @@ try {
 		$listXml,
 		new Filter($catver, new Rules(["$config/ignore.txt"], false, $listXml->version), $categories),
 		new Rules(["$config/overrides.txt"], true, $listXml->version),
-		$nplayers
+		$nplayers,
+		new ShapeMap("$config/shapes.txt"),
+		new Rules($options->machines === '' ? [] : [$options->machines], true, $listXml->version)
 	);
 }
 finally {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\MameCredits;
 
+use LEDSpicerTools\Common\GameDataFile;
 use LEDSpicerTools\Common\Mame;
 use LEDSpicerTools\Common\Rules;
 
@@ -69,7 +70,8 @@ final class Launcher {
 		if ($this->options->dat) {
 			// Overrides edited after a set's last run apply without running it again.
 			$rows = array_map(fn(array $row): array => $this->overrides->apply($row, $machines[$row['set']]), $results->rows());
-			Dat::write("$this->resultsDir/credits.dat", $rows, $machines, $this->mame->build);
+			$players = $this->options->gameData === null ? [] : GameDataFile::players($this->options->gameData);
+			Dat::write("$this->resultsDir/credits.dat", $rows, $machines, $this->mame->build, $players);
 			echo "$this->resultsDir/credits.dat\n";
 			return 0;
 		}

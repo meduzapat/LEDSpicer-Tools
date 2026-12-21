@@ -2,6 +2,7 @@
 <mame build="0.264 (mock)">
 	<machine name="puckman" sourcefile="namco/pacman.cpp">
 		<input players="2" coins="2"><control type="joy" player="1" ways="4"/><control type="joy" player="2" ways="4"/></input>
+		<configuration name="Cabinet" tag="IN1" mask="128"><confsetting name="Upright" value="128" default="yes"/><confsetting name="Cocktail" value="0"/></configuration>
 	</machine>
 	<machine name="pacman" sourcefile="namco/pacman.cpp" cloneof="puckman">
 		<input players="2" coins="2"><control type="joy" player="1" ways="4"/><control type="joy" player="2" ways="4"/></input>
@@ -14,6 +15,7 @@
 	</machine>
 	<machine name="robotron" sourcefile="midway/williams.cpp">
 		<input players="2" coins="3"><control type="doublejoy" player="1" ways="8" ways2="8"/><control type="doublejoy" player="2" ways="8" ways2="8"/></input>
+		<dipswitch name="Coin Slots" tag="DSW" mask="1"><dipvalue name="A only" value="1" default="yes"/><dipvalue name="A and B" value="0"/></dipswitch>
 	</machine>
 	<machine name="alphie" sourcefile="misc/alphie.cpp">
 		<input players="1"><control type="triplejoy" buttons="1" ways="2" ways2="vertical2" ways3="vertical2"/></input>

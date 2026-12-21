@@ -21,6 +21,12 @@ final class MachineTest extends TestCase {
 		$this->assertSame(['buttons_differ P1:1,3'], $machine->notes);
 	}
 
+	public function testFewerPlayersLoseTheirControls(): void {
+		$machine = self::machine('<input players="2" coins="2"><control type="joy" player="1" buttons="1" ways="8"/><control type="joy" player="2" buttons="1" ways="8"/></input>')
+			->withOverrides(['ps' => '1']);
+		$this->assertSame([[1 => '<C t="joy" w="8"/>'], [1 => 1]], [$machine->layouts, $machine->buttons]);
+	}
+
 	public function testNoInput(): void {
 		$machine = self::machine('');
 		$this->assertSame([0, 0, [], []], [$machine->players, $machine->coins, $machine->layouts, $machine->types]);

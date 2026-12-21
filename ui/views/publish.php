@@ -10,6 +10,23 @@
 		<label>credits.dat path <input name="dat" value="<?= View::e($dat['path']) ?>" required data-pick="file"></label>
 		<button>Publish</button>
 	</form>
+	<?php if ($short): ?>
+		<details>
+			<summary class="warning"><?= count($short) ?> sets have fewer players in their results than gameData publishes: profile them again with those players</summary>
+			<table class="striped">
+				<thead><tr><th>Set</th><th class="number">Results</th><th class="number">gameData</th></tr></thead>
+				<tbody>
+					<?php foreach ($short as $set => [$proven, $published]): ?>
+						<tr><td><a href="/set?set=<?= urlencode((string) $set) ?>"><?= View::e((string) $set) ?></a></td><td class="number"><?= $proven ?></td><td class="number"><?= $published ?></td></tr>
+					<?php endforeach ?>
+				</tbody>
+			</table>
+		</details>
+	<?php endif ?>
+	<?php if ($cfgDiffer): ?>
+		<p class="warning"><?= $cfgDiffer ?> sets run in MAME with settings other than their <a href="/machines?filter=cfg">machine profiles</a>:
+			gameData describes the profile, MAME plays its cfg.</p>
+	<?php endif ?>
 	<p>
 		credits.dat last written: <?= $dat['written'] ? date('Y-m-d H:i', $dat['written']) : 'never' ?>.
 		Published: <?= $dat['published'] ? date('Y-m-d H:i', $dat['published']) : 'never' ?>.

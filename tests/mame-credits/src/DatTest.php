@@ -49,4 +49,16 @@ final class DatTest extends TestCase {
 		$this->assertStringContainsString("1942:\n1943:\ncredits=:maincpu,program,2,", $dat);
 		$this->assertLessThan(strpos($dat, 'abc:'), strpos($dat, '1942:'));
 	}
+
+	public function testPlayersPastGameDataAreLeftOut(): void {
+		$rows = [
+			'four' => [...self::row('four', '', '20ac81'), 'start_field' => 'START1|START2|START3|START4', 'start_cost' => '1|1|1|1'],
+			'each' => [...self::row('each', '', '10|11|12'), 'cpu' => ':maincpu|:maincpu|:maincpu', 'space' => 'program|program|program',
+				'size' => '1|1|1', 'encoding' => 'bcd|bcd|bcd', 'start_field' => 'START1|START2|START3', 'start_cost' => '1|1|1'],
+		];
+		Dat::write("$this->temp/credits.dat", $rows, [], 'test', ['four' => 2, 'each' => 2]);
+		$dat = file_get_contents("$this->temp/credits.dat");
+		$this->assertStringContainsString("four:\ncredits=:maincpu,program,20ac81,1,bcd\nprofile=press\nstart1=START1,1\nstart2=START2,1\ncoinage", $dat);
+		$this->assertStringContainsString("each:\ncredits1=:maincpu,program,10,1,bcd\ncredits2=:maincpu,program,11,1,bcd\nprofile=press\nstart1=START1,1\nstart2=START2,1\ncoinage", $dat);
+	}
 }

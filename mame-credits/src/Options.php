@@ -23,6 +23,7 @@ Usage: discover.php [options] [-- extra MAME arguments]
                   plugin-tests.tsv; sets tested by hand are kept unless --force
   --hints FILE    another MAME version's results.tsv, its locations tried after the set's own and its parent's
   --dat           write credits.dat from the verified successes, run nothing
+  --gamedata FILE with --dat: the published gameData; players past a set's ps there are left out of its entry
   --jobs N        parallel MAME processes (default: CPU count)
   --timeout S     wall clock seconds per set (default: 600, --playing 3600)
   --seconds S     emulated seconds per set (default: 300, --playing 2100)
@@ -59,6 +60,8 @@ TXT;
 
 	public ?string $hints = null;
 
+	public ?string $gameData = null;
+
 	/**
 	 * @param string[] $args arguments without the program name.
 	 */
@@ -77,6 +80,7 @@ TXT;
 				'--plugin-test'  => $this->pluginTest = true,
 				'--dat'          => $this->dat = true,
 				'--hints'        => $this->hints = self::value($arg, $args),
+				'--gamedata'     => $this->gameData = self::value($arg, $args),
 				'--jobs'         => $this->jobs = self::number($arg, $args),
 				'--timeout'      => $this->timeout = self::number($arg, $args),
 				'--seconds'      => $this->seconds = self::number($arg, $args),
@@ -90,6 +94,8 @@ TXT;
 			throw new \InvalidArgumentException('--verify runs on its own: not with --force, --retry-errors, --playing or --hints');
 		if ($this->pluginTest && ($this->verify || $this->retryErrors || $this->playing || $this->dat || $this->hints !== null))
 			throw new \InvalidArgumentException('--plugin-test runs on its own: not with --verify, --retry-errors, --playing, --dat or --hints');
+		if ($this->gameData !== null && !$this->dat)
+			throw new \InvalidArgumentException('--gamedata goes with --dat');
 		if ($this->playing && $this->dat)
 			throw new \InvalidArgumentException('--playing runs games, --dat runs nothing: not together');
 		// Two full games take longer than a credit search.
