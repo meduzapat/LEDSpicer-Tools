@@ -109,10 +109,11 @@ final class PluginTest {
 	}
 
 	/**
-	 * What the plugin said: its last header, last credits, coins by slot and starts by player; the checklist rows
-	 * the header and profile call for, each with whether its fact was seen; MAME's output and the event lines.
+	 * What the plugin said: its last header, last credits, coins by slot (games without a counter only) and starts
+	 * by player; the checklist rows the header and profile call for, each with whether its fact was seen; MAME's
+	 * output and the event lines.
 	 *
-	 * @return array{header: ?string, players: array<string, array{?string, int, int}>,
+	 * @return array{header: ?string, counter: bool, players: array<string, array{?string, int, int}>,
 	 *     rows: array<string, array{string, string, bool}>, events: string, log: string}
 	 */
 	public function state(): array {
@@ -136,6 +137,7 @@ final class PluginTest {
 		}
 		return [
 			'header'  => $header,
+			'counter' => $boot !== null,
 			'players' => $header === null ? [] : self::players(self::entries($header), $credits, $coins, $started),
 			'rows'    => $header === null ? [] : self::rows(self::entries($header), $active['profile'], $boot, $coins, $started),
 			'explain' => $header === null ? [] : self::explain(self::entries($header), $active['profile']),
@@ -241,7 +243,9 @@ final class PluginTest {
 			$rows['boot'] = ['Boot shows credits 0', 'before any coin, the plugin reports 0 credits once the game settles', $boot !== null && !array_filter(explode(',', $boot))];
 		foreach (explode(',', $entries['coin']) as $slot => $input) {
 			$slot++;
-			$rows["coin$slot"] = ["Coin slot $slot", 'press ' . self::key(strtok($input, ':')) . ': credits go up by the coinage', isset($coins[$slot])];
+			// A game with a counter reports credits only, never the coin: the tester marks the slot.
+			$rows["coin$slot"] = ["Coin slot $slot", 'press ' . self::key(strtok($input, ':')) . ': credits go up by the coinage'
+				. ($boot !== null ? '; mark it, the plugin reports credits, not coins' : ''), isset($coins[$slot])];
 		}
 		$inputs = [];
 		if ($entries['begin'] !== 'coin')

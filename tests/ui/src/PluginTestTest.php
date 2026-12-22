@@ -64,6 +64,10 @@ final class PluginTestTest extends TestCase {
 		$this->assertSame('Free play: no credits needed.', PluginTest::explain(['coin' => 'COIN1:1,COIN2:2', 'begin' => 'START1:1,P1_BUTTON1:1,START2:2', 'price' => '0,0'], 'press')[3]);
 		$this->assertSame('Player 1 starts with key 1 (START1) or key Left Ctrl (P1_BUTTON1).', PluginTest::explain(['coin' => 'COIN1:1', 'begin' => 'START1:1,P1_BUTTON1:1'], 'press')[1]);
 		$this->assertSame('press key 7 (COIN3): credits go up by the coinage', PluginTest::rows(['coin' => 'COIN1:0,COIN2:0,COIN3:0', 'begin' => 'START1:1'], 'press', null, [], [])['coin3'][1]);
+		$this->assertSame(
+			['Coin slot 1', 'press key 5 (COIN1): credits go up by the coinage; mark it, the plugin reports credits, not coins', false],
+			PluginTest::rows(['coin' => 'COIN1:0', 'begin' => 'START1:1'], 'press', '0', [], [])['coin1']
+		);
 	}
 
 	public function testLaunchPlaysTheSeedAndRecordsThePlugin(): void {

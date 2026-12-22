@@ -6,10 +6,11 @@
 	<ul><?php foreach ($state['explain'] as $line): ?><li><?= View::e($line) ?></li><?php endforeach ?></ul>
 	<details><summary>Raw header</summary><code><?= View::e($state['header']) ?></code></details>
 	<table>
-		<thead><tr><th>Player</th><th class="number">Credits</th><th class="number">Coins</th><th class="number">Started</th></tr></thead>
+		<?php // A game with a counter reports credits, one without reports coins: never both. ?>
+		<thead><tr><th>Player</th><th class="number"><?= $state['counter'] ? 'Credits' : 'Coins' ?></th><th class="number">Started</th></tr></thead>
 		<tbody>
 			<?php foreach ($state['players'] as $player => [$credits, $coins, $started]): ?>
-				<tr><td><?= $player ?></td><td class="number"><?= View::e($credits ?? '') ?></td><td class="number"><?= $coins ?></td><td class="number"><?= $started ?></td></tr>
+				<tr><td><?= $player ?></td><td class="number"><?= $state['counter'] ? View::e($credits ?? '') : $coins ?></td><td class="number"><?= $started ?></td></tr>
 			<?php endforeach ?>
 		</tbody>
 	</table>
