@@ -34,3 +34,8 @@ button.danger { --pico-background-color: var(--pico-del-color); --pico-border-co
 button.danger.outline { --pico-background-color: transparent; --pico-color: var(--pico-del-color); border-color: var(--pico-del-color); }
 /* Page tabs: the current one filled. */
 .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+/* Wide tables: scroll sideways inside the page; expanded, they take the window's width. */
+.table-tools { display: flex; gap: 0.5rem; align-items: flex-start; }
+.table-tools details.dropdown summary { width: auto; }
+.table-tools ul { max-height: 60vh; overflow: auto; }
+.overflow-auto.expanded { width: 100vw; margin-left: calc(50% - 50vw); padding: 0 1rem; }

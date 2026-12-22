@@ -35,15 +35,31 @@ final class ViewTest extends TestCase {
 	}
 
 	public function testPagerLinksAroundThePage(): void {
-		$this->assertSame('', View::pager(View::$rows, 1));
-		$pager = View::pager(View::$rows * 3, 2);
+		$this->assertSame('', View::pager(View::$rows));
+		$pager = View::pager(View::$rows * 3);
 		$this->assertStringContainsString('Page 2 of 3', $pager);
 		$this->assertStringContainsString('page=1">Previous', $pager);
 		$this->assertStringContainsString('page=3">Next', $pager);
 	}
 
+	public function testEachTableHasItsOwnPage(): void {
+		$_GET['short'] = '3';
+		$this->assertStringContainsString('Page 3 of 3', View::pager(View::$rows * 3, 'short'));
+		$this->assertStringContainsString('Page 2 of 3', View::pager(View::$rows * 3));
+	}
+
 	public function testPageKeepsNumericKeys(): void {
 		$rows = array_fill_keys(range(1, View::$rows + 1), 'x');
-		$this->assertSame([View::$rows + 1 => 'x'], View::page($rows, 2));
+		$this->assertSame([View::$rows + 1 => 'x'], View::page($rows));
+	}
+
+	public function testSortNaturalByColumnOrKey(): void {
+		$rows = ['b10' => ['n' => 10], 'b9' => ['n' => null], 'a' => ['n' => 9]];
+		$_GET['sort'] = 'n';
+		$this->assertSame(['b9', 'a', 'b10'], array_keys(View::sort($rows)));
+		$_GET['sort'] = '-set';
+		$this->assertSame(['b10', 'b9', 'a'], array_keys(View::sort($rows)));
+		$this->assertStringContainsString('sort=set', View::heading('set', 'Set'));
+		$this->assertStringContainsString('▼', View::heading('set', 'Set'));
 	}
 }

@@ -233,22 +233,13 @@ final class Pages {
 			View::redirect('/list?name=' . urlencode($_POST['name']));
 			return;
 		}
-		// "column", or "-column" for descending.
-		$sort = $_GET['sort'] ?? '';
-		if ($sort !== '') {
-			$column = ltrim($sort, '-');
-			uasort($rows, fn(array $a, array $b): int => strnatcasecmp($a[$column], $b[$column]) * ($sort[0] === '-' ? -1 : 1));
-		}
-		$page = (int) ($_GET['page'] ?? 1);
 		View::render('results', 'Results', [
 			'folder'  => $folder,
 			'table'   => $table,
 			'status'  => $status,
 			'search'  => $search,
-			'sort'    => $sort,
-			'page'    => $page,
 			'total'   => count($rows),
-			'rows'    => View::page($rows, $page),
+			'rows'    => View::page(View::sort($rows)),
 			'titles'  => $titles,
 		]);
 	}
@@ -619,8 +610,8 @@ final class Pages {
 			'search'   => $search,
 			'back'     => $back,
 			'total'    => count($sets),
-			'page'     => $page,
-			'sets'     => View::page($sets, $page),
+			// Keyed by set, sorted by it on demand.
+			'sets'     => array_map('strval', array_keys(View::page(View::sort(array_fill_keys($sets, []))))),
 			'set'      => $_GET['set'] ?? null,
 			'opened'   => $machines->opened(),
 			'titles'   => $titles,

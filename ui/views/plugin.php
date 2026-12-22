@@ -18,9 +18,9 @@
 	<?php if ($results): ?>
 		<h2>Tested on <?= View::e($version) ?> <a href="/pack?what=plugin" role="button" class="secondary">Pack</a></h2>
 		<table>
-			<thead><tr><th>Set</th><th>Result</th><th>Date</th><th></th></tr></thead>
+			<thead><tr><?= View::heading('set', 'Set') ?><?= View::heading('result', 'Result') ?><?= View::heading('date', 'Date') ?><th></th></tr></thead>
 			<tbody>
-				<?php foreach ($results as $row): ?>
+				<?php foreach (View::page(View::sort($results)) as $row): ?>
 					<tr><td><a href="<?= View::e(View::set($row['set'])) ?>"><?= View::e($row['set']) ?></a><?php if (isset($titles[$row['set']])): ?><br><small><?= View::e($titles[$row['set']]) ?></small><?php endif ?></td>
 						<td class="<?= $row['result'] === 'pass' ? 'pass' : 'problem' ?>"><?= $row['result'] ?></td><td><?= $row['date'] ?><?= $row['by'] === 'auto' ? ' <small>(auto)</small>' : '' ?></td>
 						<td><details><summary role="button" class="secondary outline">Details</summary>
@@ -38,6 +38,7 @@
 				<?php endforeach ?>
 			</tbody>
 		</table>
+		<?= View::pager(count($results)) ?>
 	<?php endif ?>
 <?php else: ?>
 	<?php $state = $test->state() ?>

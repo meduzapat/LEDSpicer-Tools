@@ -141,9 +141,10 @@
 	<?php endif ?>
 	<h2>Saved for Discovery <a href="/pack?what=seeds" role="button" class="secondary" data-tooltip="The review outcomes and the ignore list">Pack</a></h2>
 	<table>
-		<thead><tr><th>Set</th><th class="number">NVRAM bytes</th><th>CFG</th><th>Saved</th><th></th></tr></thead>
+		<thead><tr><?= View::heading('set', 'Set') ?><?= View::heading('nvram', 'NVRAM bytes', 'class="number"') ?><?= View::heading('cfg', 'CFG') ?><?= View::heading('date', 'Saved') ?><th></th></tr></thead>
 		<tbody>
-			<?php foreach ($seeder->seeds() as $name => $seed): ?>
+			<?php $files = $seeder->seeds() ?>
+			<?php foreach (View::page(View::sort($files)) as $name => $seed): ?>
 				<tr>
 					<td><a href="<?= View::e(View::set((string) $name)) ?>"><?= View::e($name) ?></a><?php if (isset($titles[$name])): ?><br><small><?= View::e($titles[$name]) ?></small><?php endif ?></td>
 					<td class="number"><?= $seed['nvram'] ?? '-' ?></td>
@@ -163,4 +164,5 @@
 			<?php endforeach ?>
 		</tbody>
 	</table>
+	<?= View::pager(count($files)) ?>
 <?php endif ?>

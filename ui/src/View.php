@@ -127,27 +127,55 @@ final class View {
 	}
 
 	/**
-	 * Page links under a long table; nothing when it fits one page.
+	 * Page links under a long table, the page number in ?<key>; nothing when it fits one page.
 	 */
-	public static function pager(int $total, int $page): string {
+	public static function pager(int $total, string $key = 'page'): string {
 		$pages = (int) ceil($total / self::$rows);
 		if ($pages < 2)
 			return '';
-		$link = fn(int $to, string $label): string => '<a href="' . self::e(self::here(['page' => $to])) . "\">$label</a>";
+		$page = (int) ($_GET[$key] ?? 1);
+		$link = fn(int $to, string $label): string => '<a href="' . self::e(self::here([$key => $to])) . "\">$label</a>";
 		return '<p class="inline">Page ' . $page . ' of ' . $pages
 			. ($page > 1 ? ' · ' . $link(1, 'First') . ' · ' . $link($page - 1, 'Previous') : '')
 			. ($page < $pages ? ' · ' . $link($page + 1, 'Next') . ' · ' . $link($pages, 'Last') : '') . '</p>';
 	}
 
 	/**
-	 * The rows of a page, keys kept (numeric set names).
+	 * The rows of the page in ?<key>, keys kept (numeric set names).
 	 *
 	 * @template T
 	 * @param array<array-key, T> $rows
 	 * @return array<array-key, T>
 	 */
-	public static function page(array $rows, int $page): array {
-		return array_slice($rows, ($page - 1) * self::$rows, self::$rows, true);
+	public static function page(array $rows, string $key = 'page'): array {
+		return array_slice($rows, ((int) ($_GET[$key] ?? 1) - 1) * self::$rows, self::$rows, true);
+	}
+
+	/**
+	 * The rows sorted as ?sort asks: "column", or "-column" for descending, natural order. A column a row lacks is
+	 * its key: tables of rows by set.
+	 *
+	 * @template T of array
+	 * @param array<array-key, T> $rows
+	 * @return array<array-key, T>
+	 */
+	public static function sort(array $rows): array {
+		$sort = $_GET['sort'] ?? '';
+		if ($sort === '')
+			return $rows;
+		$column = ltrim($sort, '-');
+		$value  = fn(int|string $key): string => (string) (array_key_exists($column, $rows[$key]) ? $rows[$key][$column] : $key);
+		uksort($rows, fn(int|string $a, int|string $b): int => strnatcasecmp($value($a), $value($b)) * ($sort[0] === '-' ? -1 : 1));
+		return $rows;
+	}
+
+	/**
+	 * A sortable column's heading: ascending first, then descending; the arrow marks the sorted one. Back to page 1.
+	 */
+	public static function heading(string $column, string $label, string $attributes = ''): string {
+		$sort = $_GET['sort'] ?? '';
+		return "<th $attributes><a href=\"" . self::e(self::here(['sort' => $sort === $column ? "-$column" : $column, 'page' => null])) . '">' . self::e($label) . '</a>'
+			. match ($sort) { $column => ' ▲', "-$column" => ' ▼', default => '' } . '</th>';
 	}
 
 	public static function redirect(string $location): void {

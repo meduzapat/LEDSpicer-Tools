@@ -88,7 +88,7 @@
 		<?php endif ?></p>
 	<div class="overflow-auto">
 		<table class="striped">
-			<thead><tr><th>Set</th><th>Now</th><th>Factory</th><th>MAME's cfg</th><?= $filter === 'unmapped' ? '<th>Not in the map</th>' : '' ?></tr></thead>
+			<thead><tr><?= View::heading('set', 'Set') ?><th>Now</th><th>Factory</th><th>MAME's cfg</th><?= $filter === 'unmapped' ? '<th>Not in the map</th>' : '' ?></tr></thead>
 			<tbody>
 				<?php foreach ($sets as $row): ?>
 					<?php [$current, $factory, $cfg] = [$machines->current($row), $machines->factory($row), $machines->inCfg($row)] ?>
@@ -103,5 +103,5 @@
 			</tbody>
 		</table>
 	</div>
-	<?= View::pager($total, $page) ?>
+	<?= View::pager($total) ?>
 <?php endif ?>

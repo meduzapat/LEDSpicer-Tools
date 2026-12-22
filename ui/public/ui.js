@@ -196,3 +196,44 @@ for (const field of document.querySelectorAll('input[data-sets]')) {
 		}, 200);
 	});
 }
+
+// Wide tables: a Columns menu over the headings marked data-column (others always show), those marked data-hidden
+// off at first, and Expand to the window's width; both kept per table in this browser.
+for (const table of document.querySelectorAll('table[data-columns]')) {
+	const wrap     = table.parentElement;
+	const key      = `table:${table.dataset.columns}`;
+	const headings = [...table.tHead.rows[0].cells];
+	const columns  = headings.filter((th) => th.dataset.column);
+	const state    = JSON.parse(localStorage.getItem(key)) ?? {shown: columns.filter((th) => !('hidden' in th.dataset)).map((th) => th.dataset.column), expanded: false};
+	const style    = document.head.appendChild(document.createElement('style'));
+	const apply    = () => {
+		style.textContent = headings.map((th, index) => !th.dataset.column || state.shown.includes(th.dataset.column) ? ''
+			: `table[data-columns="${table.dataset.columns}"] tr > :nth-child(${index + 1}) { display: none; }`).join('\n');
+		wrap.classList.toggle('expanded', state.expanded);
+		expand.textContent = state.expanded ? 'Shrink' : 'Expand';
+		localStorage.setItem(key, JSON.stringify(state));
+	};
+	const tools  = document.createElement('div');
+	tools.className = 'table-tools';
+	tools.innerHTML = '<details class="dropdown"><summary role="button" class="secondary outline">Columns</summary><ul></ul></details>'
+		+ '<button type="button" class="secondary outline"></button>';
+	const expand = tools.querySelector('button');
+	for (const th of columns) {
+		const item = document.createElement('li');
+		item.innerHTML = '<label><input type="checkbox"> </label>';
+		item.querySelector('label').append(th.dataset.column);
+		const box = item.querySelector('input');
+		box.checked  = state.shown.includes(th.dataset.column);
+		box.onchange = () => {
+			state.shown = columns.map((heading) => heading.dataset.column).filter((column) => column === th.dataset.column ? box.checked : state.shown.includes(column));
+			apply();
+		};
+		tools.querySelector('ul').append(item);
+	}
+	expand.onclick = () => {
+		state.expanded = !state.expanded;
+		apply();
+	};
+	wrap.before(tools);
+	apply();
+}

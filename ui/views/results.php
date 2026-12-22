@@ -25,11 +25,12 @@
 	</form>
 	<p class="inline"><?= $total ?> sets.
 		<a href="/pack?what=results" role="button" class="secondary" data-tooltip="results.tsv and credits.dat of <?= View::e($folder) ?>">Pack</a></p>
+	<?php // Columns shown until the Columns menu says otherwise. ?>
+	<?php $shown = ['status', 'reason', 'method', 'driver_status', 'coins_per_credit', 'profile', 'start_field', 'start_cost', 'freeplay', 'verified'] ?>
 	<div class="overflow-auto">
-		<table class="striped">
+		<table class="striped" data-columns="results">
 			<thead><tr><?php foreach ($table->columns as $column): ?>
-				<?php // A column sorts ascending first, then descending; the arrow marks the sorted one. ?>
-				<th><a href="<?= View::e(View::here(['sort' => $sort === $column ? "-$column" : $column, 'page' => null])) ?>"><?= View::e($column) ?></a><?= match ($sort) { $column => ' ▲', "-$column" => ' ▼', default => '' } ?></th>
+				<?= View::heading($column, $column, $column === 'set' ? '' : 'data-column="' . $column . '"' . (in_array($column, $shown, true) ? '' : ' data-hidden')) ?>
 			<?php endforeach ?></tr></thead>
 			<tbody>
 				<?php foreach ($rows as $set => $row): ?>
@@ -41,5 +42,5 @@
 			</tbody>
 		</table>
 	</div>
-	<?= View::pager($total, $page) ?>
+	<?= View::pager($total) ?>
 <?php endif ?>

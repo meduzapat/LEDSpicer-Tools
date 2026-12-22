@@ -16,11 +16,12 @@
 			<table class="striped">
 				<thead><tr><th>Set</th><th class="number">Results</th><th class="number">gameData</th></tr></thead>
 				<tbody>
-					<?php foreach ($short as $set => [$proven, $published]): ?>
+					<?php foreach (View::page($short, 'short') as $set => [$proven, $published]): ?>
 						<tr><td><a href="<?= View::e(View::set((string) $set)) ?>"><?= View::e((string) $set) ?></a></td><td class="number"><?= $proven ?></td><td class="number"><?= $published ?></td></tr>
 					<?php endforeach ?>
 				</tbody>
 			</table>
+			<?= View::pager(count($short), 'short') ?>
 		</details>
 	<?php endif ?>
 	<?php if ($cfgDiffer): ?>
@@ -48,10 +49,11 @@
 		<?php if ($rows): ?>
 			<h3><?= View::e($reason) ?></h3>
 			<table class="striped">
-				<?php foreach ($rows as [$set, , $detail]): ?>
+				<?php foreach (View::page($rows) as [$set, , $detail]): ?>
 					<tr><td><?= View::e($set) ?></td><td><?= View::e($detail) ?></td></tr>
 				<?php endforeach ?>
 			</table>
+			<?= View::pager(count($rows)) ?>
 		<?php endif ?>
 	<?php endif ?>
 <?php endif ?>
