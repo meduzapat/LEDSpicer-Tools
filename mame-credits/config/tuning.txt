@@ -6,6 +6,7 @@
 #   timeout     wall clock seconds per run (default --timeout)
 #   boot        emulated seconds coins go in while looking for the counter (default 90)
 #   quiet_boot  emulated seconds booting without coins before the search (default only on a power cycle, 30)
+#   reset       emulated seconds after a soft reset before the game takes starts (default 1)
 #   timer       emulated seconds --plugin-test waits for a press_timer game to start by itself (default 60)
 #   drc         0 runs MAME with -nodrc, the CPU interpreters instead of the recompilers (default 1)
 #   dip         <switch>:<setting>, "_" for spaces: a DIP setting to profile with, on top of lua/patterns.lua's
@@ -18,9 +19,11 @@ konami/djmain.cpp    seconds=900 timeout=1800 boot=300
 # Seeded, they still load for a minute or more after every reset before taking coins (seed review 0.289).
 sony/taitogn.cpp     seconds=900 timeout=1800 boot=300
 itech/iteagle.cpp    seconds=900 timeout=1800 boot=300
-# Shows "Stand by" for about 3 emulated minutes before it takes coins.
-fax                  seconds=900 timeout=1800 boot=300
+# Shows "Stand by" for about 3 emulated minutes after every boot and reset: it takes coins, not starts.
+fax                  seconds=3600 timeout=3600 boot=300 reset=180
 dataeast/decocass.cpp seconds=1500 quiet_boot=180
+# Takes coins 38 s after each reset; its button start is retested from two more resets.
+yukon                seconds=600
 
 # Coins during boot push credits to the limit, kept through a soft reset (altbeast, shdancer):
 # skip the first search that is known to fail.

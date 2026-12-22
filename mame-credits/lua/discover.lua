@@ -29,6 +29,7 @@ local COIN_LATE    = 3.0  -- more for a coin that credited nothing yet
 local START_HOLD   = 0.5  -- start button pressed; shorter presses are missed (tmnt)
 local START_SETTLE = 3.0  -- after the start button, before reading the result
 local BOOT_MAX     = tuning.boot or 90 -- coins inserted until a counter is confirmed, also after a reset
+local RESET        = tuning.reset or SETTLE -- after a soft reset: a game loading after it takes coins, not starts (fax)
 -- Boot without coins on a power cycled run, or on every run when tuned: games counting coins during boot
 -- may sit at their credit limit when it ends and take no more, even after a soft reset (altbeast).
 local QUIET_BOOT = tuning.quiet_boot or 30
@@ -212,7 +213,7 @@ end
 
 local function softReset()
 	machine:soft_reset()
-	wait(SETTLE)
+	wait(RESET)
 end
 
 local function isDigit(byte)
@@ -592,17 +593,37 @@ local function ready(counters, coin, wanted, boot, excluded)
 	return false
 end
 
+-- Whether `inputs`, pressed in order, take credits from any of `paid`.
+local function spends(paid, inputs)
+	local before = {}
+	for index, found in ipairs(paid) do
+		before[index] = mark(found)
+	end
+	for _, input in ipairs(inputs) do
+		press(input, START_HOLD)
+		wait(START_SETTLE)
+	end
+	for index, found in ipairs(paid) do
+		if change(found, before[index]) < 0 then
+			return true
+		end
+	end
+	return false
+end
+
 -- Presses each of `player`'s start inputs, in up to START_ROUNDS rounds, until counters lose credits; returns
 -- {token, cost, paid} (the input, the credits it took, the counters that paid) or nil, and whether any press
 -- changed a counter. A press adds no credits: a counter that rises follows the inputs (sound, coin totals) and
--- is `excluded`.
-local function start(counters, player, excluded)
+-- is `excluded`. A button that pays may answer the menus Start opened (pspikes: players, fax: category then level):
+-- from resets by `again`, the round's presses spending only with Start make Start the input.
+local function start(counters, player, excluded, again)
 	local inputs, changed = startInputs(player), false
+	local menu            = field("START" .. player)
 	for round = 1, START_ROUNDS do
 		if round > 1 then
 			wait(START_PAUSE)
 		end
-		for _, input in ipairs(inputs) do
+		for step, input in ipairs(inputs) do
 			local before = {}
 			for index, found in ipairs(counters) do
 				before[index] = mark(found)
@@ -634,6 +655,11 @@ local function start(counters, player, excluded)
 			if cost then
 				for _, found in ipairs(paid) do
 					found.proven = true
+				end
+				local pressed = {table.unpack(inputs, 1, step)}
+				if menu and step > 1 and again(paid) and not spends(paid, {table.unpack(pressed, 2)})
+					and again(paid) and spends(paid, pressed) then
+					input = menu
 				end
 				return {token = token(input[1]), cost = cost, paid = paid}, true
 			end
@@ -746,6 +772,14 @@ local function locate(run, result)
 	return true
 end
 
+-- start()'s reset, then `coin` up to START_CREDITS.
+local function recoin(run, coin)
+	return function(paid)
+		softReset()
+		return ready(paid, coin, START_CREDITS, run.boot, run.excluded)
+	end
+end
+
 -- Starts player 1, see start(): right after the coins, then from a reset when the leader starts by itself or
 -- missed: a coin, then Start at once, before a start countdown runs out (PGM: 6 s). Counters that rose on a
 -- press are gone, a new leader starts over; when none is left (hharry: coin totals confirm before the credits),
@@ -758,7 +792,7 @@ local function startFirst(run)
 			softReset()
 			ready({leader}, run.coin, 1, run.boot, run.excluded)
 		end
-		started, changed = start(run.counters, 1, run.excluded)
+		started, changed = start(run.counters, 1, run.excluded, recoin(run, run.coin))
 		run.counters     = kept(run.counters, run.excluded)
 		if #run.counters == 0 and again then
 			softReset()
@@ -850,13 +884,13 @@ local function startOthers(run, result, chosen, coins, first)
 		softReset()
 		local coin    = counters[1] == chosen and run.coin or coins[player]
 		local started = ready(counters, coin, START_CREDITS, run.boot, run.excluded)
-			and start(counters, player, run.excluded)
+			and start(counters, player, run.excluded, recoin(run, coin))
 		local counter = started and started.paid[1] or counters[1]
 		-- A dead slot (avsp's default 2 players, 1 chute: COIN2 credits nothing): player 1's counter and coin.
 		if not started and counter ~= chosen then
 			softReset()
 			started = ready({chosen}, run.coin, START_CREDITS, run.boot, run.excluded)
-				and start({chosen}, player, run.excluded)
+				and start({chosen}, player, run.excluded, recoin(run, run.coin))
 			counter = started and chosen or counter
 		end
 		if not started then

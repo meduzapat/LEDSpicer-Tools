@@ -79,6 +79,9 @@ One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search
 5. **Start**: player 1's start input, then its buttons 1 to 8, then its pedal, in up to 3 rounds; the
    counter must lose credits. Counters that rise on a press are dropped and the search runs once more
    without them. A game that starts by itself is started again from a reset, coin then Start at once.
+   A button that spends after Start may answer Start's menu (pspikes: players, fax: category then level):
+   from two resets, the round's presses without Start spending nothing and with Start spending make Start
+   the start input.
 6. **Second player**: shared credits, or its own counter fed by its own coin slot, then its start input.
 7. A set with no reaction, no credit spent or no start runs once more after a **power cycle** (the NVRAM the
    first run saved, booting without coins first); still deaf, it is `needs_setup`.
