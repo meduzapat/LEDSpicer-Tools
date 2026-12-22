@@ -23,19 +23,23 @@
 			<button>Save these <?= $total ?> sets as a list</button>
 		</fieldset>
 	</form>
-	<p class="inline"><?= $total ?> sets<?= $total > count($rows) ? ', first ' . count($rows) . ' shown' : '' ?>.
+	<p class="inline"><?= $total ?> sets.
 		<a href="/pack?what=results" role="button" class="secondary" data-tooltip="results.tsv and credits.dat of <?= View::e($folder) ?>">Pack</a></p>
 	<div class="overflow-auto">
 		<table class="striped">
-			<thead><tr><?php foreach ($table->columns as $column): ?><th><?= View::e($column) ?></th><?php endforeach ?></tr></thead>
+			<thead><tr><?php foreach ($table->columns as $column): ?>
+				<?php // A column sorts ascending first, then descending; the arrow marks the sorted one. ?>
+				<th><a href="<?= View::e(View::here(['sort' => $sort === $column ? "-$column" : $column, 'page' => null])) ?>"><?= View::e($column) ?></a><?= match ($sort) { $column => ' ▲', "-$column" => ' ▼', default => '' } ?></th>
+			<?php endforeach ?></tr></thead>
 			<tbody>
 				<?php foreach ($rows as $set => $row): ?>
 					<tr>
-						<td><a href="/set?set=<?= urlencode((string) $set) ?>"><?= View::e((string) $set) ?></a><?php if (isset($titles[$set])): ?><br><small><?= View::e($titles[$set]) ?></small><?php endif ?></td>
+						<td><a href="<?= View::e(View::set((string) $set)) ?>"><?= View::e((string) $set) ?></a><?php if (isset($titles[$set])): ?><br><small><?= View::e($titles[$set]) ?></small><?php endif ?></td>
 						<?php foreach (array_slice($row, 1) as $value): ?><td><?= View::e($value) ?></td><?php endforeach ?>
 					</tr>
 				<?php endforeach ?>
 			</tbody>
 		</table>
 	</div>
+	<?= View::pager($total, $page) ?>
 <?php endif ?>

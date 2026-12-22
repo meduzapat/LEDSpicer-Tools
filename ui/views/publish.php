@@ -17,7 +17,7 @@
 				<thead><tr><th>Set</th><th class="number">Results</th><th class="number">gameData</th></tr></thead>
 				<tbody>
 					<?php foreach ($short as $set => [$proven, $published]): ?>
-						<tr><td><a href="/set?set=<?= urlencode((string) $set) ?>"><?= View::e((string) $set) ?></a></td><td class="number"><?= $proven ?></td><td class="number"><?= $published ?></td></tr>
+						<tr><td><a href="<?= View::e(View::set((string) $set)) ?>"><?= View::e((string) $set) ?></a></td><td class="number"><?= $proven ?></td><td class="number"><?= $published ?></td></tr>
 					<?php endforeach ?>
 				</tbody>
 			</table>

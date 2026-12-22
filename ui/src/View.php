@@ -14,6 +14,9 @@ final class View {
 	/// Log lines the run page shows.
 	public const TAIL = 20;
 
+	/// Rows per page of a long table.
+	public const ROWS = 500;
+
 	/// Navigation: label and icon (ui/public/icons/<icon>.png) by path.
 	public const NAV = [
 		'/'         => ['Dashboard', 'dashboard'],
@@ -71,6 +74,80 @@ final class View {
 	 */
 	public static function duration(int $seconds): string {
 		return sprintf('%d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds, 60) % 60, $seconds % 60);
+	}
+
+	/**
+	 * A machine shape as "cocktail, 2 players, 1 slots"; a value the DIPs leave out comes from -listxml.
+	 *
+	 * @param array<string, string> $shape
+	 */
+	public static function shape(array $shape): string {
+		return implode(', ', array_filter([
+			$shape['layout'] ?? null,
+			isset($shape['ps']) ? "$shape[ps] players" : null,
+			isset($shape['cs']) ? "$shape[cs] slots" : null,
+			isset($shape['panels']) ? "$shape[panels] panels" : null,
+			isset($shape['pm']) ? "pm $shape[pm]" : null,
+		])) ?: '-';
+	}
+
+	/**
+	 * This page's address with some query values changed; null removes one.
+	 *
+	 * @param array<string, string|int|null> $changes
+	 */
+	public static function here(array $changes = []): string {
+		$query = array_filter([...$_GET, ...$changes], fn($value): bool => $value !== null);
+		return parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) . ($query ? '?' . http_build_query($query) : '');
+	}
+
+	/**
+	 * A set's page, with the way back to this one.
+	 */
+	public static function set(string $set): string {
+		return '/set?' . http_build_query(['set' => $set, 'from' => self::here()]);
+	}
+
+	/**
+	 * The page a flow came from (a set's page, a run), carried as "from"; null without one.
+	 */
+	public static function from(): ?string {
+		$from = $_GET['from'] ?? null;
+		if ($from !== null && !preg_match('#^/(?!/)#', $from))
+			throw new \InvalidArgumentException("Not a page of this interface: $from");
+		return $from;
+	}
+
+	/**
+	 * "Back to <page>" for a page address: its navigation label, or the set a set's page shows.
+	 */
+	public static function back(string $from): string {
+		parse_str((string) parse_url($from, PHP_URL_QUERY), $query);
+		return 'Back to ' . (self::NAV[parse_url($from, PHP_URL_PATH)][0] ?? $query['set']);
+	}
+
+	/**
+	 * Page links under a long table; nothing when it fits one page.
+	 */
+	public static function pager(int $total, int $page): string {
+		$pages = (int) ceil($total / self::ROWS);
+		if ($pages < 2)
+			return '';
+		$link = fn(int $to, string $label): string => '<a href="' . self::e(self::here(['page' => $to])) . "\">$label</a>";
+		return '<p class="inline">Page ' . $page . ' of ' . $pages
+			. ($page > 1 ? ' · ' . $link(1, 'First') . ' · ' . $link($page - 1, 'Previous') : '')
+			. ($page < $pages ? ' · ' . $link($page + 1, 'Next') . ' · ' . $link($pages, 'Last') : '') . '</p>';
+	}
+
+	/**
+	 * The rows of a page, keys kept (numeric set names).
+	 *
+	 * @template T
+	 * @param array<array-key, T> $rows
+	 * @return array<array-key, T>
+	 */
+	public static function page(array $rows, int $page): array {
+		return array_slice($rows, ($page - 1) * self::ROWS, self::ROWS, true);
 	}
 
 	public static function redirect(string $location): void {

@@ -1,5 +1,6 @@
 <?php use LEDSpicerTools\Ui\View; ?>
 <?php $state = $run->state()->value ?>
+<p><a href="<?= View::e($run->from()) ?>"><?= View::e(View::back($run->from())) ?></a></p>
 <p>Started <?= date('Y-m-d H:i', $run->started()) ?>, <strong id="state"><?= $state ?></strong><?= $run->exitCode() !== null ? ', exit ' . $run->exitCode() : '' ?>.</p>
 <form method="post" class="inline">
 	<input type="hidden" name="name" value="<?= View::e($run->name()) ?>">

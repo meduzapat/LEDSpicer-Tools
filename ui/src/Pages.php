@@ -17,9 +17,6 @@ use LEDSpicerTools\MameCredits\Machine;
  */
 final class Pages {
 
-	/// Most rows a results page shows; filters narrow the rest.
-	private const MAX_ROWS = 500;
-
 	private readonly Runs $runs;
 
 	private readonly Lists $lists;
@@ -88,7 +85,7 @@ final class Pages {
 			$form = $_POST;
 			if ($form['list'] !== '')
 				$form['sets'] .= "\n" . implode("\n", $this->lists->get($form['list']));
-			$this->profile(new ProfilerCommand($form, $this->folder(), $this->settings->mame));
+			$this->profile(new ProfilerCommand($form, $this->folder(), $this->settings->mame), '/profiler');
 			View::redirect('/run?name=current');
 			return;
 		}
@@ -110,7 +107,7 @@ final class Pages {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			match ($_POST['action']) {
 				'stop'   => $run->stop(),
-				'rerun'  => $this->runs->start($run->title(), $run->script(), $run->files()),
+				'rerun'  => $this->runs->start($run->title(), $run->script(), $run->from(), $run->files()),
 				'delete' => $this->runs->delete($run->name()),
 			};
 			View::redirect($_POST['action'] === 'delete' ? '/' : '/run?name=current');
@@ -225,27 +222,55 @@ final class Pages {
 			View::redirect('/list?name=' . urlencode($_POST['name']));
 			return;
 		}
+		// "column", or "-column" for descending.
+		$sort = $_GET['sort'] ?? '';
+		if ($sort !== '') {
+			$column = ltrim($sort, '-');
+			uasort($rows, fn(array $a, array $b): int => strnatcasecmp($a[$column], $b[$column]) * ($sort[0] === '-' ? -1 : 1));
+		}
+		$page = (int) ($_GET['page'] ?? 1);
 		View::render('results', 'Results', [
 			'folder'  => $folder,
 			'table'   => $table,
 			'status'  => $status,
 			'search'  => $search,
+			'sort'    => $sort,
+			'page'    => $page,
 			'total'   => count($rows),
-			'rows'    => array_slice($rows, 0, self::MAX_ROWS, true),
+			'rows'    => View::page($rows, $page),
 			'titles'  => $titles,
 		]);
 	}
 
+	/**
+	 * One set at a glance: its result, plugin test, seed and machine profile, with the ways to act on each, and back to
+	 * the page it was opened from. A POST profiles it again.
+	 */
 	public function set(): void {
 		$folder = $this->folder();
-		$set    = $_GET['set'];
-		$log    = "{$this->settings->work}/results/$folder/logs/$set.log";
-		$title  = $this->titles($folder)[$set] ?? null;
-		$table  = $this->table($folder);
+		$set    = $_REQUEST['set'];
+		$from   = View::from();
+		$here   = '/set?' . http_build_query(['set' => $set] + ($from === null ? [] : ['from' => $from]));
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$this->profileNow($set, $folder, $here);
+			View::redirect('/run?name=current');
+			return;
+		}
+		$log      = "{$this->settings->work}/results/$folder/logs/$set.log";
+		$title    = $this->titles($folder)[$set] ?? null;
+		$seeder   = new Seeder($this->settings->work);
+		$machines = $this->profiles();
 		View::render('set', $title === null ? $set : "$set: $title", [
-			'folder' => $folder,
-			'row'    => $table->rows[$set] ?? throw new \InvalidArgumentException("No result for $set"),
-			'log'    => is_file($log) ? file_get_contents($log) : null,
+			'set'      => $set,
+			'folder'   => $folder,
+			'from'     => $from,
+			'row'      => $this->table($folder)?->rows[$set] ?? null,
+			'log'      => is_file($log) ? file_get_contents($log) : null,
+			'test'     => (new PluginTest($this->settings->work))->results($folder)[$set] ?? null,
+			'seed'     => $seeder->seeds()[$set] ?? null,
+			'review'   => $seeder->reviewed()[$set] ?? null,
+			'machines' => isset($machines->sets[$set]) ? $machines : null,
+			'busy'     => $this->runs->current()?->state() === RunState::Running,
 		]);
 	}
 
@@ -272,7 +297,7 @@ final class Pages {
 				. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/mame-credits/discover.php")
 				. ' --data ' . escapeshellarg($this->settings->work) . ' --dat --gamedata ' . escapeshellarg($_POST['gamedata']) . "\n"
 				. 'mkdir -p ' . escapeshellarg(dirname($_POST['dat'])) . "\n"
-				. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($_POST['dat']) . "\n");
+				. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($_POST['dat']) . "\n", '/publish');
 			View::redirect('/run?name=current');
 			return;
 		}
@@ -364,9 +389,7 @@ final class Pages {
 				'test'       => $seeder->test($set, $this->settings->mame),
 				'delete'     => $seeder->delete($set),
 				'delete_cfg' => $seeder->deleteCfg($set),
-				'profile'    => $this->profile(
-					new ProfilerCommand(['sets' => $set, 'force' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + array_fill_keys(ProfilerCommand::VALUES, ''), $version, $this->settings->mame)
-				),
+				'profile'    => $this->profileNow($set, $version, $back),
 			};
 			View::redirect(match (true) {
 				$_POST['action'] === 'abort'   => '/seeds?tab=queue',
@@ -528,7 +551,8 @@ final class Pages {
 		$machines = $this->profiles();
 		$filter   = $_REQUEST['filter'] ?? '';
 		$search   = $_REQUEST['search'] ?? '';
-		$back     = '/machines?' . http_build_query(['filter' => $filter, 'search' => $search]);
+		$page     = (int) ($_GET['page'] ?? 1);
+		$back     = '/machines?' . http_build_query(['filter' => $filter, 'search' => $search, 'page' => $page]);
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$set = $_POST['set'] ?? '';
 			match ($_POST['action']) {
@@ -554,7 +578,8 @@ final class Pages {
 			'search'   => $search,
 			'back'     => $back,
 			'total'    => count($sets),
-			'sets'     => array_slice($sets, 0, self::MAX_ROWS),
+			'page'     => $page,
+			'sets'     => View::page($sets, $page),
 			'set'      => $_GET['set'] ?? null,
 			'opened'   => $machines->opened(),
 			'titles'   => $titles,
@@ -615,8 +640,21 @@ final class Pages {
 		return array_map('strval', array_keys(array_filter($rows, fn(array $row): bool => "$row[status]:$row[reason]" === 'found:needs_setup')));
 	}
 
-	private function profile(ProfilerCommand $command): void {
-		$this->runs->start($command->title(), $command->script($this->settings->work), $command->files());
+	/**
+	 * @param string $from the page the run goes back to.
+	 */
+	private function profile(ProfilerCommand $command, string $from): void {
+		$this->runs->start($command->title(), $command->script($this->settings->work), $from, $command->files());
+	}
+
+	/**
+	 * Profiles one set again, e.g. after seeding it.
+	 */
+	private function profileNow(string $set, string $version, string $from): void {
+		$this->profile(
+			new ProfilerCommand(['sets' => $set, 'force' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + array_fill_keys(ProfilerCommand::VALUES, ''), $version, $this->settings->mame),
+			$from
+		);
 	}
 
 	/**

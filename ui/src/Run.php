@@ -34,11 +34,13 @@ final class Run {
 	/**
 	 * Writes the script, its files and starts it; the script's second line is "# <title>".
 	 *
+	 * @param string $from the page that started it, which the run page goes back to.
 	 * @param array<string, string> $files extra files by name, read by the script from its directory.
 	 */
-	public static function start(string $path, string $title, string $script, array $files = []): self {
+	public static function start(string $path, string $title, string $script, string $from, array $files = []): self {
 		mkdir($path);
 		file_put_contents("$path/" . self::SCRIPT, "#!/bin/sh\n# $title\nset -e\n$script");
+		file_put_contents("$path/from", $from);
 		foreach ($files as $name => $content)
 			file_put_contents("$path/$name", $content);
 		Detached::start($path, 'sh ' . self::SCRIPT . ' > log 2>&1; echo $? > exit');
@@ -65,9 +67,16 @@ final class Run {
 	 */
 	public function files(): array {
 		$files = [];
-		foreach (array_diff(scandir($this->path), ['.', '..', self::SCRIPT, 'pid', 'log', 'exit', 'stopped']) as $name)
+		foreach (array_diff(scandir($this->path), ['.', '..', self::SCRIPT, 'from', 'pid', 'log', 'exit', 'stopped']) as $name)
 			$files[$name] = file_get_contents("$this->path/$name");
 		return $files;
+	}
+
+	/**
+	 * The page that started the run; the Dashboard for runs older than this record.
+	 */
+	public function from(): string {
+		return is_file("$this->path/from") ? file_get_contents("$this->path/from") : '/';
 	}
 
 	public function started(): int {

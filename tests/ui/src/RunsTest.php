@@ -28,8 +28,8 @@ final class RunsTest extends TestCase {
 
 	public function testRunEndsWithItsExitCodeAndProgress(): void {
 		$runs = new Runs($this->temp, 20);
-		$run  = $this->finish($runs->start('Title', self::OUTPUT . "exit 3\n", ['sets.txt' => "x\n"]));
-		$this->assertSame([RunState::Finished, 3, 'Title'], [$run->state(), $run->exitCode(), $run->title()]);
+		$run  = $this->finish($runs->start('Title', self::OUTPUT . "exit 3\n", '/profiler', ['sets.txt' => "x\n"]));
+		$this->assertSame([RunState::Finished, 3, 'Title', '/profiler', ['sets.txt' => "x\n"]], [$run->state(), $run->exitCode(), $run->title(), $run->from(), $run->files()]);
 		$progress = $run->progress();
 		$this->assertGreaterThan(0, $progress['mame_0289:verify']['elapsed']);
 		$progress['mame_0289:verify']['elapsed'] = 0;
@@ -47,7 +47,7 @@ final class RunsTest extends TestCase {
 
 	public function testStopEndsTheWholeSession(): void {
 		$runs = new Runs($this->temp, 20);
-		$run  = $runs->start('Long', 'echo "== v $(($(date +%s) - 10))"' . "\necho '[1/3] a success: 1.0s'\nsleep 30\n");
+		$run  = $runs->start('Long', 'echo "== v $(($(date +%s) - 10))"' . "\necho '[1/3] a success: 1.0s'\nsleep 30\n", '/');
 		usleep(200000);
 		$this->assertSame(RunState::Running, $run->state());
 		// 10 s for the first of 3 sets: 20 s left.
@@ -59,7 +59,7 @@ final class RunsTest extends TestCase {
 	public function testRunLeavesTheServerPortFree(): void {
 		$address = 'tcp://127.0.0.1:' . random_int(20000, 60000);
 		$server  = stream_socket_server($address);
-		$run     = (new Runs($this->temp, 20))->start('Long', "sleep 30\n");
+		$run     = (new Runs($this->temp, 20))->start('Long', "sleep 30\n", '/');
 		usleep(200000);
 		fclose($server);
 		try {
@@ -73,10 +73,10 @@ final class RunsTest extends TestCase {
 
 	public function testOneRunAtATime(): void {
 		$runs = new Runs($this->temp, 20);
-		$run  = $runs->start('Long', "sleep 30\n");
+		$run  = $runs->start('Long', "sleep 30\n", '/');
 		try {
 			$this->expectException(\LogicException::class);
-			$runs->start('Second', "true\n");
+			$runs->start('Second', "true\n", '/');
 		}
 		finally {
 			$run->stop();
@@ -86,7 +86,7 @@ final class RunsTest extends TestCase {
 	public function testStartArchivesTheEndedRunAndPrunes(): void {
 		$runs = new Runs($this->temp, 2);
 		foreach (['one', 'two', 'three'] as $title) {
-			$this->finish($runs->start($title, "true\n", ['sets.txt' => "$title\n"]));
+			$this->finish($runs->start($title, "true\n", '/', ['sets.txt' => "$title\n"]));
 			sleep(1);
 		}
 		$this->assertNotNull($runs->archive());
@@ -99,12 +99,12 @@ final class RunsTest extends TestCase {
 
 	public function testHistoryByStartNotName(): void {
 		$runs = new Runs($this->temp, 1);
-		$this->finish($runs->start('old', "true\n"));
+		$this->finish($runs->start('old', "true\n", '/'));
 		$runs->archive();
 		// Named in another time zone: later than the next run's name.
 		rename($runs->history()[0]->path, "$this->temp/runs/20991231-000000");
 		sleep(1);
-		$this->finish($runs->start('new', "true\n"));
+		$this->finish($runs->start('new', "true\n", '/'));
 		$this->assertSame('new', $runs->archive()->title());
 		$this->assertSame(['new'], array_map(fn(Run $run): string => $run->title(), $runs->history()));
 	}

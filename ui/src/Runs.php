@@ -28,11 +28,11 @@ final class Runs {
 	 *
 	 * @param array<string, string> $files
 	 */
-	public function start(string $title, string $script, array $files = []): Run {
+	public function start(string $title, string $script, string $from, array $files = []): Run {
 		$this->archive();
 		if ($this->current())
 			throw new \LogicException('A run is in progress');
-		return Run::start("$this->directory/" . self::CURRENT, $title, $script, $files);
+		return Run::start("$this->directory/" . self::CURRENT, $title, $script, $from, $files);
 	}
 
 	/**

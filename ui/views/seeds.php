@@ -49,7 +49,7 @@
 	<?php if ($set !== null): ?>
 		<?php $session = $seeder->session($set) ?>
 		<article>
-			<header><strong><?= View::e($set) ?></strong><?= isset($titles[$set]) ? ': ' . View::e($titles[$set]) : '' ?><?php if ($tab === 'queue' && $source === ''): ?> <a href="/set?set=<?= urlencode($set) ?>">result</a><?php endif ?></header>
+			<header><strong><?= View::e($set) ?></strong><?= isset($titles[$set]) ? ': ' . View::e($titles[$set]) : '' ?> <a href="<?= View::e(View::set($set)) ?>">overview</a></header>
 			<?php $notes = $guide($set) ?>
 			<?php if ($notes): ?>
 				<ul><?php foreach ($notes as [$kind, $text]): ?><li <?= $kind === 'must' ? 'class="problem"' : '' ?>><strong><?= $kind ?></strong> <?= View::e($text) ?></li><?php endforeach ?></ul>
@@ -127,7 +127,7 @@
 		<tbody>
 			<?php foreach ($seeder->seeds() as $name => $seed): ?>
 				<tr>
-					<td><?= View::e($name) ?><?php if (isset($titles[$name])): ?><br><small><?= View::e($titles[$name]) ?></small><?php endif ?></td>
+					<td><a href="<?= View::e(View::set((string) $name)) ?>"><?= View::e($name) ?></a><?php if (isset($titles[$name])): ?><br><small><?= View::e($titles[$name]) ?></small><?php endif ?></td>
 					<td class="number"><?= $seed['nvram'] ?? '-' ?></td>
 					<td><?= $seed['cfg'] ? 'yes' : '' ?></td>
 					<td><?= date('Y-m-d H:i', $seed['date']) ?></td>

@@ -23,7 +23,7 @@
 			<thead><tr><th>Set</th><th>Result</th><th>Date</th><th></th></tr></thead>
 			<tbody>
 				<?php foreach ($results as $row): ?>
-					<tr><td><?= View::e($row['set']) ?><?php if (isset($titles[$row['set']])): ?><br><small><?= View::e($titles[$row['set']]) ?></small><?php endif ?></td>
+					<tr><td><a href="<?= View::e(View::set($row['set'])) ?>"><?= View::e($row['set']) ?></a><?php if (isset($titles[$row['set']])): ?><br><small><?= View::e($titles[$row['set']]) ?></small><?php endif ?></td>
 						<td class="<?= $row['result'] === 'pass' ? 'pass' : 'problem' ?>"><?= $row['result'] ?></td><td><?= $row['date'] ?><?= $row['by'] === 'auto' ? ' <small>(auto)</small>' : '' ?></td>
 						<td><details><summary role="button" class="secondary outline">Details</summary>
 							<ul>
