@@ -22,7 +22,7 @@ final class ViewTest extends TestCase {
 	}
 
 	public function testBackNamesThePageOrTheSet(): void {
-		$this->assertSame('Back to Seeds', View::back('/seeds?tab=queue'));
+		$this->assertSame('Back to Prepare', View::back('/seeds?tab=queue'));
 		$this->assertSame('Back to mk', View::back('/set?set=mk&from=%2Fresults'));
 	}
 

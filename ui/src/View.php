@@ -23,7 +23,7 @@ final class View {
 		'/profiler' => ['Profiler', 'profiler'],
 		'/results'  => ['Results', 'results'],
 		'/lists'    => ['Set lists', 'lists'],
-		'/seeds'    => ['Seeds', 'seeds'],
+		'/seeds'    => ['Prepare', 'seeds'],
 		'/plugin'   => ['Plugin test', 'plugin'],
 		'/machines' => ['Machines', 'machines'],
 		'/publish'  => ['Publish', 'publish'],

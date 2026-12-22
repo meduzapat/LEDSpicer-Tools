@@ -9,8 +9,9 @@
 		: '');
 	$seeded = $set !== null && $seeder->seeded((string) $set);
 	?>
-	<p>A seed is a set's NVRAM, and its CFG when kept, saved right after its first-boot setup by hand, with no coins.
-		Every profiler run starts that set from a copy of it. MAME opens on this computer's display.</p>
+	<p>Sets the profiler cannot fully prepare itself get their discovery seed here: a set's NVRAM, and its CFG when kept,
+		saved right after a setup by hand (first boot, most players, 1 coin / 1 credit), with no coins. Every profiler run
+		starts that set from a copy of it. MAME opens on this computer's display.</p>
 	<div class="tabs">
 		<a href="/seeds?tab=queue" role="button" class="<?= $tab === 'queue' ? '' : 'secondary outline' ?>">Queue</a>
 		<a href="/seeds?tab=set" role="button" class="<?= $tab === 'set' ? '' : 'secondary outline' ?>">Single set</a>
@@ -21,7 +22,9 @@
 				<input type="hidden" name="tab" value="queue">
 				<label>Queue
 					<select name="source">
-						<option value="">Results found:needs_setup</option>
+						<?php foreach ($queues as $result => $label): ?>
+							<option value="<?= $result ?>"><?= $label ?> (<?= $result ?>)</option>
+						<?php endforeach ?>
 						<?php foreach ($lists as $name): ?>
 							<option value="<?= View::e($name) ?>">List <?= View::e($name) ?></option>
 						<?php endforeach ?>
@@ -33,7 +36,7 @@
 		<?php else: ?>
 			<form method="post" class="inline">
 				<?= $hidden ?>
-				<p><?= $source === '' ? 'Results found:needs_setup' : 'List ' . View::e($source) ?>: <?= count($queue) ?> sets<?= $all ? '' : ' without an outcome' ?>.
+				<p><?= View::e($queues[$source] ?? "List $source") ?>: <?= count($queue) ?> sets<?= $all ? '' : ' without an outcome' ?>.
 					<button name="action" value="abort" class="danger" data-tooltip="End the queue: outcomes given stay saved<?= $active !== null ? '; MAME stops and this recording is dropped' : '' ?>">Abort queue</button></p>
 			</form>
 		<?php endif ?>

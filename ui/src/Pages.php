@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\Ui;
 
+use LEDSpicerTools\Common\Coinage;
 use LEDSpicerTools\Common\CreditsDat;
 use LEDSpicerTools\Common\GameDataFile;
 use LEDSpicerTools\Common\ShapeDip;
@@ -16,6 +17,12 @@ use LEDSpicerTools\MameCredits\Machine;
  * One method per page; a POST does its action and redirects (post/redirect/get).
  */
 final class Pages {
+
+	/// Seeding queues from results, by "status:reason".
+	private const QUEUES = [
+		'found:needs_setup'     => 'Needs a first-boot setup',
+		'success:fewer_players' => 'Fewer players than the game offers',
+	];
 
 	private readonly Runs $runs;
 
@@ -401,10 +408,10 @@ final class Pages {
 			});
 			return;
 		}
-		$sets    = !$running ? [] : ($source === '' ? $this->needsSetup($version) : $this->lists->get($source));
+		$sets    = !$running ? [] : (isset(self::QUEUES[$source]) ? $this->resultSets($version, $source) : $this->lists->get($source));
 		$queue   = $all ? $sets : $seeder->queue($sets);
 		$after   = array_search($_GET['after'] ?? null, $queue, true);
-		View::render('seeds', 'Seeds', [
+		View::render('seeds', 'Prepare for Discovery', [
 			'version'  => $version,
 			'tab'      => $tab,
 			'running'  => $running,
@@ -418,7 +425,8 @@ final class Pages {
 			'seeder'   => $seeder,
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
 			'titles'   => $this->titles($version),
-			'guide'    => fn(string $set): array => $this->guide()->notes($this->ruleKeys($version, $set)),
+			'queues'   => self::QUEUES,
+			'guide'    => fn(string $set): array => [...$this->preparation($version, $set), ...$this->guide()->notes($this->ruleKeys($version, $set))],
 		]);
 	}
 
@@ -629,15 +637,33 @@ final class Pages {
 	}
 
 	/**
-	 * The version's sets whose result is found:needs_setup; none before its first results.
+	 * The version's sets with a result; none before its first results.
 	 *
+	 * @param string $result "status:reason"
 	 * @return string[]
 	 */
-	private function needsSetup(?string $version): array {
+	private function resultSets(?string $version, string $result): array {
 		if (!in_array($version, ResultsTable::folders($this->settings->work), true))
 			return [];
 		$rows = ResultsTable::open($this->settings->work, $version)->rows;
-		return array_map('strval', array_keys(array_filter($rows, fn(array $row): bool => "$row[status]:$row[reason]" === 'found:needs_setup')));
+		return array_map('strval', array_keys(array_filter($rows, fn(array $row): bool => "$row[status]:$row[reason]" === $result)));
+	}
+
+	/**
+	 * What a set needs before discovery, as seeding guide notes: the most players when the profiler proved fewer, and
+	 * 1 coin 1 credit when the profiler cannot set it.
+	 *
+	 * @return list<array{string, string}> kind and text.
+	 */
+	private function preparation(string $version, string $set): array {
+		$row      = $this->table($version)?->rows[$set] ?? null;
+		$coinage  = Coinage::cached($this->mame()->mame, "{$this->settings->work}/cache/$version/coinage.tsv")[$set] ?? Coinage::NONE;
+		$notes    = [];
+		if ($row !== null && "$row[status]:$row[reason]" === 'success:fewer_players')
+			$notes[] = ['must', 'Set the most players the game offers in its own menu: the profiler proved fewer than MAME lists'];
+		if ($coinage !== Coinage::AUTOMATIC)
+			$notes[] = ['hint', 'Set 1 coin / 1 credit in the game\'s own menu, if it has one: the profiler cannot set it by DIP switch'];
+		return $notes;
 	}
 
 	/**
