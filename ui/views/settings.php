@@ -1,4 +1,4 @@
-<?php use LEDSpicerTools\Ui\MameDirectory, LEDSpicerTools\Ui\Settings, LEDSpicerTools\Ui\View; ?>
+<?php use LEDSpicerTools\Ui\MameDirectory, LEDSpicerTools\Ui\Resources, LEDSpicerTools\Ui\Settings, LEDSpicerTools\Ui\View; ?>
 <form method="post">
 	<label for="mame" data-tooltip="The directory holding the mame binary and its mame.ini; a missing mame.ini is created with mame -createconfig">MAME directory</label>
 	<fieldset role="group">
@@ -25,6 +25,29 @@
 	</div>
 	<p><small>Working directory: <code><?= View::e($settings->work) ?></code>. Address and port apply on the next start of serve.php.</small></p>
 	<button>Save</button>
+</form>
+<h2 id="deploy">Deploy</h2>
+<form method="post" action="/settings/deploy">
+	<label for="deploy-directory">Deploy directory</label>
+	<fieldset role="group">
+		<input name="deploy" id="deploy-directory" value="<?= View::e($settings->deploy) ?>" required data-pick="dir">
+		<button name="action" value="save">Save</button>
+	</fieldset>
+	<p><small>Resources: for each set and type, Deploy copies <code>&lt;set&gt;.*</code> and <code>&lt;set&gt;/</code> from the
+		first source holding any. A source missing when Deploy runs is skipped.</small></p>
+	<?php foreach ([...$resources, ['', '']] as $index => [$type, $source]): ?>
+		<fieldset role="group">
+			<select name="type[]" aria-label="Resource type">
+				<?php foreach (Resources::TYPES as $option): ?><option <?= $option === $type ? 'selected' : '' ?>><?= $option ?></option><?php endforeach ?>
+			</select>
+			<input name="source[]" value="<?= View::e($source) ?>" data-pick="dir" placeholder="Source directory" aria-label="Source">
+			<?php if ($source === ''): ?>
+				<button name="action" value="add" class="secondary">Add</button>
+			<?php else: ?>
+				<button name="action" value="delete:<?= $index ?>" class="danger outline">Delete</button>
+			<?php endif ?>
+		</fieldset>
+	<?php endforeach ?>
 </form>
 <?php if ($mame !== null): ?>
 	<h2><?= View::e($folder) ?> <small><code><?= View::e($mame->path) ?></code></small></h2>

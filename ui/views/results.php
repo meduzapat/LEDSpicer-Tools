@@ -20,7 +20,8 @@
 		<input type="hidden" name="search" value="<?= View::e($search) ?>">
 		<fieldset role="group">
 			<input name="name" pattern="[\w.\-]+" placeholder="List name" required>
-			<button>Save these <?= $total ?> sets as a list</button>
+			<button name="action" value="save">Save these <?= $total ?> sets as a list</button>
+			<button name="action" value="deploy" class="secondary" formnovalidate data-tooltip="Add them to the Deploy list">Add to Deploy</button>
 		</fieldset>
 	</form>
 	<p class="inline"><?= $total ?> sets.

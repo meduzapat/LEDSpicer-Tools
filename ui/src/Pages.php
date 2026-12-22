@@ -77,7 +77,50 @@ final class Pages {
 			View::redirect('/settings');
 			return;
 		}
-		View::render('settings', 'Settings', ['settings' => $this->settings, 'mame' => $this->mame(), 'folder' => $this->folder()]);
+		View::render('settings', 'Settings', [
+			'settings'  => $this->settings,
+			'mame'      => $this->mame(),
+			'folder'    => $this->folder(),
+			'resources' => (new Resources($this->settings->work))->rows(),
+		]);
+	}
+
+	/**
+	 * Deploy's settings: its directory and the resource sources. Add and Delete save the rows as they stand.
+	 */
+	public function deploySettings(): void {
+		$deploy = rtrim($_POST['deploy'], '/');
+		if (!str_starts_with($deploy, '/'))
+			throw new \InvalidArgumentException("The deploy directory must be an absolute path: $deploy");
+		$this->settings->deploy = $deploy;
+		$this->settings->save();
+		$rows = array_map(fn(string $type, string $source): array => [$type, $source], $_POST['type'], $_POST['source']);
+		if (str_starts_with($_POST['action'], 'delete:'))
+			unset($rows[(int) substr($_POST['action'], strlen('delete:'))]);
+		(new Resources($this->settings->work))->save(array_values($rows));
+		View::redirect('/settings#deploy');
+	}
+
+	/**
+	 * The Deploy list and what to copy of it; a POST starts the copy as a run.
+	 */
+	public function deploy(): void {
+		$sets = array_key_exists(Lists::DEPLOY, $this->lists->all()) ? $this->lists->get(Lists::DEPLOY) : [];
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$parts = array_intersect(array_keys(Deployer::PARTS), array_keys($_POST['parts']));
+			$this->runs->start('Deploy ' . count($sets) . ' sets', 'cd ' . escapeshellarg($this->settings->mame) . "\n"
+				. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/deploy.php') . ' --work ' . escapeshellarg($this->settings->work)
+				. ' --parts ' . implode(',', $parts) . (isset($_POST['only']) ? ' --only' : '') . "\n", '/deploy');
+			View::redirect('/run?name=current');
+			return;
+		}
+		$missing = "{$this->settings->deploy}/missing-resources.tsv";
+		View::render('deploy', 'Deploy', [
+			'sets'     => $sets,
+			'settings' => $this->settings,
+			'missing'  => is_file($missing) ? ['path' => $missing, 'count' => count(file($missing)) - 1] : null,
+			'busy'     => $this->runs->current()?->state() === RunState::Running,
+		]);
 	}
 
 	/**
@@ -229,8 +272,12 @@ final class Pages {
 				&& ($search === '' || stripos("$row[set] $row[family] " . ($titles[$row['set']] ?? ''), $search) !== false)
 		) : [];
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$this->lists->save($_POST['name'], array_map('strval', array_keys($rows)));
-			View::redirect('/list?name=' . urlencode($_POST['name']));
+			$name = $_POST['action'] === 'deploy' ? Lists::DEPLOY : $_POST['name'];
+			if ($_POST['action'] === 'deploy')
+				$this->lists->mark($name, array_map('strval', array_keys($rows)), true);
+			else
+				$this->lists->save($name, array_map('strval', array_keys($rows)));
+			View::redirect('/list?name=' . urlencode($name));
 			return;
 		}
 		View::render('results', 'Results', [
@@ -254,8 +301,12 @@ final class Pages {
 		$from   = View::from();
 		$here   = '/set?' . http_build_query(['set' => $set] + ($from === null ? [] : ['from' => $from]));
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$this->profileNow($set, $folder, $here);
-			View::redirect('/run?name=current');
+			match ($_POST['action']) {
+				'profile'  => $this->profileNow($set, $folder, $here),
+				'deploy'   => $this->lists->mark(Lists::DEPLOY, [$set], true),
+				'undeploy' => $this->lists->mark(Lists::DEPLOY, [$set], false),
+			};
+			View::redirect($_POST['action'] === 'profile' ? '/run?name=current' : $here);
 			return;
 		}
 		$log      = "{$this->settings->work}/results/$folder/logs/$set.log";
@@ -272,6 +323,7 @@ final class Pages {
 			'seed'     => $seeder->seeds()[$set] ?? null,
 			'review'   => $seeder->reviewed()[$set] ?? null,
 			'machines' => isset($machines->sets[$set]) ? $machines : null,
+			'deploy'   => array_key_exists(Lists::DEPLOY, $this->lists->all()) && in_array($set, $this->lists->get(Lists::DEPLOY), true),
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
 		]);
 	}

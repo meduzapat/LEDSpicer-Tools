@@ -23,6 +23,7 @@ final class SettingsTest extends TestCase {
 		$settings->rows     = 50;
 		$settings->jobs     = '8';
 		$settings->gameData = '/g/gameData.xml';
+		$settings->deploy   = '/d/deploy';
 		$settings->mame     = '/home/a b/$HOME;mame';
 		$settings->save();
 		$read = new Settings($this->temp);
@@ -30,6 +31,7 @@ final class SettingsTest extends TestCase {
 			['0.0.0.0', 16164, 5, 50, '8', '/g/gameData.xml', '/home/a b/$HOME;mame'],
 			[$read->host, $read->port, $read->keepRuns, $read->rows, $read->jobs, $read->gameData, $read->mame]
 		);
+		$this->assertSame('/d/deploy', $read->deploy);
 		$this->assertSame("$this->temp/output/credits-0289.dat", $read->dat('mame_0289'));
 		$read->dat = '/p/coinop/credits.dat';
 		$this->assertSame('/p/coinop/credits.dat', $read->dat('mame_0289'));

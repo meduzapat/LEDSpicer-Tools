@@ -19,7 +19,9 @@ final class Settings {
 		$mame     = '',
 		// Where Publish copies credits.dat; empty = <work>/output/credits-<version>.dat.
 		$dat      = '',
-		$gameData;
+		$gameData,
+		// Where Deploy copies the Deploy list's files, one directory per part.
+		$deploy;
 
 	public int
 		$port     = 16164,
@@ -32,6 +34,7 @@ final class Settings {
 	public function __construct(public readonly string $work) {
 		$this->path     = "$work/settings.ini";
 		$this->gameData = "$work/output/gameData.xml";
+		$this->deploy   = "$work/deploy";
 		if (!is_file($this->path))
 			return;
 		$ini            = parse_ini_file($this->path, true, INI_SCANNER_RAW);
@@ -45,6 +48,7 @@ final class Settings {
 		$this->gameData = $ini['gamedata'] ?? $this->gameData;
 		$this->mame     = $ini['mame'] ?? '';
 		$this->dat      = $ini['dat'] ?? '';
+		$this->deploy   = $ini['deploy'] ?? $this->deploy;
 	}
 
 	/**
@@ -71,7 +75,7 @@ final class Settings {
 	public function save(): void {
 		$content = '';
 		foreach (['host' => $this->host, 'port' => $this->port, 'keep_runs' => $this->keepRuns, 'rows' => $this->rows, 'jobs' => $this->jobs, 'user' => $this->user,
-			'password' => $this->password, 'mame' => $this->mame, 'dat' => $this->dat, 'gamedata' => $this->gameData] as $key => $value)
+			'password' => $this->password, 'mame' => $this->mame, 'dat' => $this->dat, 'gamedata' => $this->gameData, 'deploy' => $this->deploy] as $key => $value)
 			$content .= is_int($value) ? "$key = $value\n" : "$key = \"$value\"\n";
 		file_put_contents("$this->path.tmp", $content);
 		rename("$this->path.tmp", $this->path);

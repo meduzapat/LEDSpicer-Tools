@@ -44,4 +44,13 @@ final class ListsTest extends TestCase {
 		$this->assertSame(['sf2', 'sf2ce'], Lists::family("$this->temp/index.tsv", 'capcom/cps1.cpp'));
 		$this->assertSame(['mslug'], Lists::family("$this->temp/index.tsv", 'neogeo'));
 	}
+
+	public function testMarkAddsOnceAndRemoves(): void {
+		$lists = new Lists($this->temp);
+		$lists->mark(Lists::DEPLOY, ['kod', 'mk'], true);
+		$lists->mark(Lists::DEPLOY, ['mk', 'robby'], true);
+		$this->assertSame(['kod', 'mk', 'robby'], $lists->get(Lists::DEPLOY));
+		$lists->mark(Lists::DEPLOY, ['mk'], false);
+		$this->assertSame(['kod', 'robby'], $lists->get(Lists::DEPLOY));
+	}
 }

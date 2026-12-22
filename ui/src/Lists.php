@@ -12,6 +12,9 @@ use LEDSpicerTools\MameCredits\Machine;
  */
 final class Lists {
 
+	/// The list the Deploy page copies: a set's Deploy mark.
+	public const DEPLOY = 'deploy';
+
 	private const NAME = '/^[\w.-]+$/';
 
 	private readonly string $directory;
@@ -46,6 +49,16 @@ final class Lists {
 		if (!preg_match(self::NAME, $name))
 			throw new \InvalidArgumentException("List names are letters, digits, '_', '-' and '.': $name");
 		file_put_contents("$this->directory/$name.txt", implode("\n", array_unique($sets)) . "\n");
+	}
+
+	/**
+	 * Adds the sets missing from the list, creating it, or removes them.
+	 *
+	 * @param string[] $sets
+	 */
+	public function mark(string $name, array $sets, bool $on): void {
+		$listed = array_key_exists($name, $this->all()) ? $this->get($name) : [];
+		$this->save($name, $on ? [...$listed, ...$sets] : array_diff($listed, $sets));
 	}
 
 	public function delete(string $name): void {

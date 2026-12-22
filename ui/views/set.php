@@ -12,7 +12,8 @@
 		<?php endif ?>
 		<form method="post" class="inline">
 			<input type="hidden" name="set" value="<?= View::e($set) ?>">
-			<button class="secondary" <?= $busy ? 'disabled' : '' ?> data-tooltip="Run the profiler on this set, replacing its result">Profile now</button>
+			<button name="action" value="profile" class="secondary" <?= $busy ? 'disabled' : '' ?> data-tooltip="Run the profiler on this set, replacing its result">Profile now</button>
+			<button name="action" value="<?= $deploy ? 'undeploy' : 'deploy' ?>" class="secondary outline" data-tooltip="The Deploy list: the sets the Deploy page copies"><?= $deploy ? 'Remove from Deploy' : 'Add to Deploy' ?></button>
 		</form>
 	</article>
 	<article>

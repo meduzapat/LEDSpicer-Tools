@@ -27,6 +27,7 @@ final class View {
 		'/plugin'   => ['Plugin test', 'plugin'],
 		'/machines' => ['Machines', 'machines'],
 		'/publish'  => ['Publish', 'publish'],
+		'/deploy'   => ['Deploy', 'publish'],
 		'/settings' => ['Settings', 'settings'],
 	];
 
@@ -44,6 +45,7 @@ final class View {
 		'plugin'    => ['Plugin-test', 'plugin'],
 		'machines'  => ['Machines', 'machines'],
 		'publish'   => ['Publish', 'publish'],
+		'deploy'    => ['Deploy', 'publish'],
 	];
 
 	/**

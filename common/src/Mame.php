@@ -56,10 +56,12 @@ final class Mame {
 	}
 
 	/**
-	 * Writes the complete -listxml output to a file.
+	 * Writes the -listxml output to a file: complete, or these machines with the devices they use.
+	 *
+	 * @param string[] $machines
 	 */
-	public function writeListXml(string $path): void {
-		self::run([$this->binary, '-listxml'], ['file', $path, 'w']);
+	public function writeListXml(string $path, array $machines = []): void {
+		self::run([$this->binary, '-listxml', ...$machines], ['file', $path, 'w']);
 	}
 
 	/**

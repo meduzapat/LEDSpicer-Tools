@@ -24,6 +24,10 @@ final class CreditsDatTest extends TestCase {
 		profile=press
 		start1=START1,1
 
+		kof98:
+		family=neogeo
+		profile=press
+
 		DAT;
 
 	public function testEntryOfASetSharingIt(): void {
@@ -33,6 +37,18 @@ final class CreditsDatTest extends TestCase {
 			CreditsDat::entry("$this->temp/credits.dat", 'robbya')
 		);
 		$this->assertNull(CreditsDat::entry("$this->temp/credits.dat", 'set'));
-		$this->assertSame(['robby', 'robbya'], CreditsDat::sets("$this->temp/credits.dat"));
+		$this->assertSame(['robby', 'robbya', 'kof98'], CreditsDat::sets("$this->temp/credits.dat"));
+	}
+
+	public function testOnlyKeepsTheSetsAndTheFamiliesTheyUse(): void {
+		file_put_contents("$this->temp/credits.dat", self::DAT);
+		$this->assertSame(
+			"; credits.dat\n; set: comments are not entries\n\nrobbya:\ncredits=:maincpu,program,e1fa,1,any\nprofile=press\nstart1=START1,1\n\n",
+			CreditsDat::only("$this->temp/credits.dat", ['robbya'])
+		);
+		$this->assertStringStartsWith(
+			"; credits.dat\n; set: comments are not entries\n\n@neogeo:\ncredits=:maincpu,program,10fdb6,1,bcd\n\nkof98:\n",
+			CreditsDat::only("$this->temp/credits.dat", ['kof98'])
+		);
 	}
 }
