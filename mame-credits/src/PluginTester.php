@@ -13,9 +13,10 @@ use LEDSpicerTools\Common\Rules;
  * --plugin-test: tests the coinop plugin on the sets of its credits.dat, in parallel through MAME with tester.lua,
  * and records each set's outcomes in plugin-tests.tsv as an auto test. A set runs once per player: tester.lua's
  * first run tests the coins and player 1, each other player starts from its own power up; a press_timer game has one
- * more run for its timer. A set the profiler power cycled (power_cycle=yes) boots once first and every run starts
- * from the NVRAM that boot saved, as the cabinet's would be. A failed set keeps its evidence (events, MAME's log, the
- * screens) in plugin-tests/<set>/.
+ * more run for its timer. Every run starts from a copy of the set's Deployment files (MAME's own NVRAM and CFG, the
+ * cabinet's setup), which stay untouched. A set not deployed yet that the profiler power cycled (power_cycle=yes)
+ * boots once first and every run starts from the NVRAM that boot saved. A failed set keeps its evidence (events,
+ * MAME's log, the screens) in plugin-tests/<set>/.
  */
 final class PluginTester {
 
@@ -24,7 +25,9 @@ final class PluginTester {
 
 	private bool $interrupted = false;
 
-	private readonly Seeds $seeds;
+	private readonly Seeds
+		$discovery,
+		$deployment;
 
 	private readonly PluginTests $tests;
 
@@ -45,7 +48,8 @@ final class PluginTester {
 	) {
 		$this->resultsDir = "{$options->data}/results/{$mame->folder}";
 		$this->tempRoot   = sys_get_temp_dir() . '/mame-credits-' . getmypid();
-		$this->seeds      = new Seeds($options->data);
+		$this->discovery  = new Seeds("{$options->data}/seeds/nvram", "{$options->data}/seeds/cfg");
+		$this->deployment = new Seeds($mame->nvram, $mame->cfg);
 		$this->tests      = new PluginTests("$this->resultsDir/plugin-tests.tsv");
 		// The plugin's own data: MAME loads the plugin from the first plugins path holding it.
 		$plugin           = current(array_filter(explode(';', $mame->pluginspath), fn(string $path): bool => is_dir("$path/coinop")))
@@ -158,14 +162,14 @@ final class PluginTester {
 	}
 
 	/**
-	 * The set's runs: "boot" for a power cycled set, one per player of the header ("1,2"), then "timer" for a
+	 * The set's runs: "boot" for a power cycled set not deployed yet, one per player of the header ("1,2"), then "timer" for a
 	 * press_timer game.
 	 *
 	 * @return string[]
 	 */
 	private function runs(Machine $machine, string $players): array {
 		return [
-			...(isset($this->powerCycled[$machine->name]) ? ['boot'] : []),
+			...(isset($this->powerCycled[$machine->name]) && !$this->deployment->has($machine) ? ['boot'] : []),
 			...explode(',', $players),
 			...($this->profile($machine) === 'press_timer' ? ['timer'] : []),
 		];
@@ -176,8 +180,8 @@ final class PluginTester {
 	}
 
 	/**
-	 * Runs one of the set's tests ("boot", a player's number, or "timer") from a fresh copy of its seed, or of what its
-	 * boot saved, on a port of its own.
+	 * Runs one of the set's tests ("boot", a player's number, or "timer") from a fresh copy of its Deployment files, or
+	 * of what its boot saved, on a port of its own.
 	 *
 	 * @param string[] $runs all of the set's, known after the first player's.
 	 * @return array{Job, string[]}
@@ -202,7 +206,7 @@ final class PluginTester {
 				Seeds::copy("$booted/$saved", "$tempDir/$saved");
 		}
 		else {
-			$this->seeds->place($machine, $tempDir);
+			$this->deployment->place($machine, $tempDir);
 		}
 		$port = self::freePort();
 		file_put_contents("$tempDir/home/coinop/plugin.cfg", json_encode(['port' => $port]));
@@ -239,9 +243,9 @@ final class PluginTester {
 		if ($row['status'] === 'done') {
 			[$outcomes, $notes] = PluginJudge::judge(file_get_contents("$job->tempDir/events"), CreditsDat::entry($this->dat, $set), $job->machine);
 			$passed = !array_diff($outcomes, ['pass']);
-			// A set waiting for its first-boot setup fails everything: the first thing to check.
-			if (!$passed && !$this->seeds->has($job->machine))
-				$notes = trim("no seed; $notes", '; ');
+			// A set with a seed (a first-boot setup) but no Deployment files waits for its setup and fails everything.
+			if (!$passed && $this->discovery->has($job->machine) && !$this->deployment->has($job->machine))
+				$notes = trim("not deployed; $notes", '; ');
 			$this->tests->put($set, 'auto', $outcomes, $notes);
 			if ($passed)
 				return 'pass';

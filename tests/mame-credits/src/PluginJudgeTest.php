@@ -94,12 +94,10 @@ final class PluginJudgeTest extends TestCase {
 		$this->assertStringStartsWith('boot: credits 0 -> 3;', $notes);
 	}
 
-	public function testTextLabelCountsTooMuch(): void {
-		// mk's credits label: the coin moved the byte from blank to '1'.
-		$events = str_replace('23.25 credits 1', '23.25 credits 49', self::ROBBY_EVENTS);
-		[$outcomes, $notes] = PluginJudge::judge($events, self::ROBBY, self::machine(2, 3));
-		$this->assertSame('wrong_amount', $outcomes['coin1']);
-		$this->assertStringStartsWith('coin1: 1 coins +49 credits, coinage 1/1', $notes);
+	public function testCabinetPricingIsItsOwn(): void {
+		// Deployed at 2 coins 1 credit, the dat's coinage is the profiler's 1/1.
+		$events = str_replace("23.10 coin 1\n23.25 credits 1\n27.23 @start1", "23.10 coin 1\n24.20 coin 1\n24.35 credits 1\n27.23 @start1", self::ROBBY_EVENTS);
+		$this->assertSame('pass', PluginJudge::judge($events, self::ROBBY, self::machine(2, 3))[0]['coin1']);
 	}
 
 	public function testCoinWithoutFact(): void {

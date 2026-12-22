@@ -59,20 +59,18 @@ final class PluginJudge {
 			};
 		}
 
-		$coinage = explode('|', $entry['coinage'] ?? '');
-		foreach ($slots as $index => [$input, $player]) {
-			$slot = $index + 1;
-			$step = $steps["coin$slot"];
+		// A slot only has to credit something: the cabinet's pricing (2C1C) is its own, the dat's coinage is the
+		// profiler's 1C1C, and the plugin uses it only to list the slots.
+		foreach ($slots as $index => [, $player]) {
+			$slot  = $index + 1;
+			$step  = $steps["coin$slot"];
 			$coins = count(array_keys($step['facts'], ['coin', (string) $slot]));
 			$rise  = self::count($step['after'], $player) - self::count($step['before'], $player);
-			[$coinsPer, $credits] = array_map('intval', explode('/', $coinage[(int) substr($input, 4) - 1]));
 			[$outcomes["coin$slot"], $notes["coin$slot"]] = match (true) {
-				$coins === 0                               => ['no_coin', ''],
-				$profile === 'extend'                      => ['pass', ''],
-				$profile === 'coin' && ($rise > 0 || self::started($step, 1)) => ['pass', ''],
-				$rise <= 0                                 => ['no_rise', "$coins coins"],
-				$coins !== $coinsPer || $rise !== $credits => ['wrong_amount', "$coins coins +$rise credits, coinage $coinsPer/$credits"],
-				default                                    => ['pass', ''],
+				$coins === 0                                                => ['no_coin', ''],
+				$profile === 'extend'                                       => ['pass', ''],
+				$rise > 0 || $profile === 'coin' && self::started($step, 1) => ['pass', ''],
+				default                                                     => ['no_rise', "$coins coins"],
 			};
 		}
 

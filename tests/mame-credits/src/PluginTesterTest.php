@@ -55,6 +55,8 @@ final class PluginTesterTest extends TestCase {
 			...getenv(),
 			'PATH'             => realpath(__DIR__ . '/../../mocks') . ':' . getenv('PATH'),
 			'MOCK_PLUGINSPATH' => "/nowhere;$this->temp/plugins",
+			'MOCK_NVRAM'       => "$this->temp/nvram",
+			'MOCK_CFG'         => "$this->temp/cfg",
 		]);
 		stream_get_contents($pipes[1]);
 		$this->assertSame(0, proc_close($process));
@@ -77,7 +79,7 @@ final class PluginTesterTest extends TestCase {
 		);
 		$this->assertSame('fail', $rows['okclone']['result']);
 		$this->assertSame('no_rise', $rows['okclone']['outcomes']['coin1']);
-		$this->assertStringStartsWith('no seed; ', $rows['okclone']['notes']);
+		$this->assertStringStartsNotWith('not deployed', $rows['okclone']['notes']);
 	}
 
 	public function testPowerCycledSetsRunFromTheirBoot(): void {
@@ -85,6 +87,18 @@ final class PluginTesterTest extends TestCase {
 		$results = new Results("$this->temp/results/mame_0999/results.tsv");
 		$results->add(['set' => 'okclone', 'status' => 'success', 'power_cycle' => 'yes']);
 		$this->assertSame('pass', $this->test('--sets', 'okclone')['okclone']['result']);
+	}
+
+	public function testSeededSetWithoutDeploymentSaysSo(): void {
+		mkdir("$this->temp/seeds/nvram/okclone", 0777, true);
+		$this->assertStringStartsWith('not deployed; ', $this->test('--sets', 'okclone')['okclone']['notes']);
+	}
+
+	public function testPlaysTheDeployment(): void {
+		// The mock credits okclone's coins once its NVRAM exists: here, the cabinet's.
+		mkdir("$this->temp/nvram/okclone", 0777, true);
+		$this->assertSame('pass', $this->test('--sets', 'okclone')['okclone']['result']);
+		$this->assertDirectoryExists("$this->temp/nvram/okclone");
 	}
 
 	public function testEvidenceStaysForFailuresAndErrorsOnly(): void {

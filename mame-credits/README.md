@@ -117,23 +117,29 @@ played from attract mode:
 
 `--plugin-test` does what the Tools UI's Plugin test asks a person to do, with MAME's own coinop plugin (the first
 plugins path holding `coinop`, its `credits.dat` is the data under test). `lua/tester.lua` connects to the plugin
-as its client on a port of the run's own and logs every line it sends:
+as its client on a port of the run's own and logs every line it sends. Every run starts from a copy of the set's
+Deployment files, MAME's own `nvram_directory/<set>` and `cfg_directory/<set>.cfg` (the cabinet's setup, from the
+Tools UI's Machines page), which stay untouched. A set not deployed yet that the profiler power cycled
+(`power_cycle=yes` in its results) boots once by itself first, and its runs start from the NVRAM that boot saved.
 
 1. Boot (20 s, or the set's `boot` tuning), then until no `credits` line came for 3 s.
 2. Each coin slot of the header in turn, coined until the credits change (12 coins at most).
 3. Player 1's price bought on its slot (its own, else the shared slot in its position, else the first), then its
-   start input, pressed again once when nothing started.
+   start input, pressed again every 2.5 s (8 presses at most) until the game starts: a press may open a menu.
 4. Profile `pool`: one coin on player 1's slot during play (5 s after the start).
 5. Every other player of the header from a power up of its own: a game in play takes no other start in many games,
-   and a soft reset does not always end it (robby). Each run starts from a fresh copy of the seed.
+   and a soft reset does not always end it (robby). Each run starts from a fresh copy.
 6. Profile `press_timer`: one more run buys player 1's start and waits for the game to start by itself (60 s, or the
    set's `timer` tuning).
 
-`PluginJudge` turns the lines into the Plugin test page's rows and outcome codes, checked against the dat entry
-and `-listxml` (players, coin slots); a test replaces the set's last one as `by=auto`. A pool game whose player 1
-never started has no `pool` row. A failed set keeps its evidence in
-`plugin-tests/<set>/`: the events, MAME's output and a screen per step. A run that ends in error (`no_plugin`,
-`no_header`, MAME errors, `timeout`) records no test and keeps its evidence.
+`PluginJudge` turns the lines into the Plugin test page's rows and outcome codes, checked against the dat entry and
+the machine (coin slots from `-listxml`; players from a players DIP when there is one, else the start inputs or
+`-listxml`; a coin slot only has to credit something, the cabinet's pricing is its own); a test replaces the set's
+last one as `by=auto`. A pool game whose player 1 never started has no `pool` row. Credits that change at boot pass
+with a note when they settle to 0 (self tests write patterns like 85 = 0x55 first). A failed set with a seed but no
+Deployment files says `not deployed` first. A failed set keeps its evidence in `plugin-tests/<set>/`: the events,
+MAME's output and a screen per step. A run that ends in error (`no_plugin`, `no_header`, MAME errors, `timeout`)
+records no test and keeps its evidence.
 
 ## Results
 

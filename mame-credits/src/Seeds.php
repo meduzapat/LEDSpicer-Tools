@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace LEDSpicerTools\MameCredits;
 
 /**
- * Sets' seeds, <data>/seeds: NVRAM and CFG saved right after a first-boot setup by hand (calibration, settings,
- * jumpers: G-NET rewrites its flash on every boot until JP1 is off), put in a run's directory before MAME starts.
+ * Sets' starting NVRAM and CFG, put in a run's directory before MAME starts: the seeds (<data>/seeds, Discovery: saved
+ * right after a first-boot setup by hand: calibration, settings, jumpers: G-NET rewrites its flash on every boot until
+ * JP1 is off) for the profiler, MAME's own (Deployment: the cabinet's setup) for the plugin test.
  */
 final class Seeds {
 
-	public function __construct(private readonly string $data) {}
+	public function __construct(
+		private readonly string $nvram,
+		private readonly string $cfg,
+	) {}
 
 	/**
 	 * Puts the set's seed in place in `$tempDir`, over what an earlier run left there.
 	 */
 	public function place(Machine $machine, string $tempDir): void {
-		$seed  = "$this->data/seeds/nvram/{$machine->name}";
-		$cfg   = "$this->data/seeds/cfg/{$machine->name}.cfg";
+		$seed  = "$this->nvram/{$machine->name}";
+		$cfg   = "$this->cfg/{$machine->name}.cfg";
 		$nvram = "$tempDir/nvram/{$machine->name}";
 		if (is_dir($seed)) {
 			if (is_dir($nvram))
@@ -32,7 +36,7 @@ final class Seeds {
 	}
 
 	public function has(Machine $machine): bool {
-		return is_dir("$this->data/seeds/nvram/{$machine->name}") || is_file("$this->data/seeds/cfg/{$machine->name}.cfg");
+		return is_dir("$this->nvram/{$machine->name}") || is_file("$this->cfg/{$machine->name}.cfg");
 	}
 
 	public static function copy(string $from, string $to): void {

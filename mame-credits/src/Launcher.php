@@ -48,7 +48,7 @@ final class Launcher {
 	) {
 		$this->resultsDir = "{$options->data}/results/{$mame->folder}";
 		$this->tempRoot   = sys_get_temp_dir() . '/mame-credits-' . getmypid();
-		$this->seeds      = new Seeds($options->data);
+		$this->seeds      = new Seeds("{$options->data}/seeds/nvram", "{$options->data}/seeds/cfg");
 	}
 
 	/**
