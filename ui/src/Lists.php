@@ -61,6 +61,15 @@ final class Lists {
 		$this->save($name, $on ? [...$listed, ...$sets] : array_diff($listed, $sets));
 	}
 
+	/**
+	 * Set names from pasted or imported text: separated by spaces, commas or lines; "#" starts a comment.
+	 *
+	 * @return string[]
+	 */
+	public static function parse(string $text): array {
+		return preg_split('/[\s,]+/', preg_replace('/#.*/', '', $text), -1, PREG_SPLIT_NO_EMPTY);
+	}
+
 	public function delete(string $name): void {
 		unlink($this->path($name));
 	}

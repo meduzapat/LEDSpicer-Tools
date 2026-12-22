@@ -53,4 +53,8 @@ final class ListsTest extends TestCase {
 		$lists->mark(Lists::DEPLOY, ['mk'], false);
 		$this->assertSame(['kod', 'robby'], $lists->get(Lists::DEPLOY));
 	}
+
+	public function testParseSkipsCommentsAndSplitsOnSpacesCommasAndLines(): void {
+		$this->assertSame(['pacman', 'robby', '1942', 'galaga'], Lists::parse("# picks\npacman\nrobby  # free\n1942, galaga\n\n"));
+	}
 }

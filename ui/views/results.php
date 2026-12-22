@@ -54,8 +54,11 @@
 	</form>
 	<form method="post">
 		<fieldset role="group">
-			<input name="name" pattern="[\w.\-]+" placeholder="List name" required>
-			<button name="action" value="save">Save these <?= $total ?> sets as a list</button>
+			<input name="name" list="list-names" pattern="[\w.\-]+" placeholder="List name" required>
+			<datalist id="list-names"><?php foreach ($lists as $name => $count): ?><option value="<?= View::e($name) ?>"><?php endforeach ?></datalist>
+			<button name="action" value="replace" data-tooltip="The list becomes these <?= $total ?> sets">Replace</button>
+			<button name="action" value="add" data-tooltip="Adds these <?= $total ?> sets to the list, creating it">Add to</button>
+			<button name="action" value="remove" data-tooltip="Removes these <?= $total ?> sets from the list">Remove from</button>
 			<button name="action" value="deploy" class="secondary" formnovalidate data-tooltip="Add them to the Deploy list">Add to Deploy</button>
 		</fieldset>
 	</form>

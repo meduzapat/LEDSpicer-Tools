@@ -341,10 +341,12 @@ final class Pages {
 		}
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$name = $_POST['action'] === 'deploy' ? Lists::DEPLOY : $_POST['name'];
-			if ($_POST['action'] === 'deploy')
-				$this->lists->mark($name, array_map('strval', array_keys($rows)), true);
-			else
-				$this->lists->save($name, array_map('strval', array_keys($rows)));
+			$sets = array_map('strval', array_keys($rows));
+			match ($_POST['action']) {
+				'replace'       => $this->lists->save($name, $sets),
+				'add', 'deploy' => $this->lists->mark($name, $sets, true),
+				'remove'        => $this->lists->mark($name, $sets, false),
+			};
 			View::redirect('/list?name=' . urlencode($name));
 			return;
 		}
@@ -462,13 +464,17 @@ final class Pages {
 
 	public function lists(): void {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$sets = $_POST['source'] === 'family'
-				? Lists::family("{$this->settings->work}/cache/{$this->folder()}/index.tsv", trim($_POST['key']))
-				: preg_split('/[\s,]+/', $_POST['sets'], -1, PREG_SPLIT_NO_EMPTY);
+			$sets = match ($_POST['source']) {
+				'family' => Lists::family("{$this->settings->work}/cache/{$this->folder()}/index.tsv", trim($_POST['key'])),
+				'file'   => Lists::parse(file_get_contents($_FILES['file']['tmp_name'])),
+				'sets'   => Lists::parse($_POST['sets']),
+			};
 			if (!$sets)
 				throw new \InvalidArgumentException('The list would be empty');
-			$this->lists->save($_POST['name'], $sets);
-			View::redirect('/list?name=' . urlencode($_POST['name']));
+			// An imported list is named after its file unless a name is given.
+			$name = $_POST['name'] !== '' ? $_POST['name'] : pathinfo($_FILES['file']['name'], PATHINFO_FILENAME);
+			$this->lists->save($name, $sets);
+			View::redirect('/list?name=' . urlencode($name));
 			return;
 		}
 		View::render('lists', 'Set lists', [
@@ -483,11 +489,19 @@ final class Pages {
 			if ($_POST['action'] === 'delete')
 				$this->lists->delete($name);
 			else
-				$this->lists->save($name, preg_split('/[\s,]+/', $_POST['sets'], -1, PREG_SPLIT_NO_EMPTY));
+				$this->lists->save($name, Lists::parse($_POST['sets']));
 			View::redirect($_POST['action'] === 'delete' ? '/lists' : '/list?name=' . urlencode($name));
 			return;
 		}
-		View::render('list', $name, ['name' => $name, 'sets' => $this->lists->get($name)]);
+		$sets   = $this->lists->get($name);
+		$folder = $this->folder();
+		View::render('list', $name, [
+			'name'    => $name,
+			'sets'    => $sets,
+			'folder'  => $folder,
+			// Lists outlive MAME versions: names this one lacks are kept, shown apart.
+			'unknown' => $folder === null ? [] : array_values(array_diff($sets, array_map('strval', array_keys($this->titles($folder))))),
+		]);
 	}
 
 	/**
