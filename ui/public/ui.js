@@ -241,3 +241,12 @@ for (const table of document.querySelectorAll('table[data-columns]')) {
 // Cache page: stands in for the page asked for while MAME's cache is rebuilt; reloading opens that page once it is ready.
 if (document.querySelector('[data-reload]'))
 	setTimeout(() => location.reload(), 1000);
+
+// Prune page: Open in MAME posts in the background, so the ticks not saved yet stay.
+for (const button of document.querySelectorAll('button[data-open]'))
+	button.addEventListener('click', event => {
+		event.preventDefault();
+		const body = new FormData();
+		body.set('action', button.value);
+		fetch(location.href, { method: 'POST', body });
+	});

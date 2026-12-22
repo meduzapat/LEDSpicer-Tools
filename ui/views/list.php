@@ -1,5 +1,5 @@
 <?php use LEDSpicerTools\Ui\View; ?>
-<p><?= count($sets) ?> sets. <a href="/profiler?list=<?= urlencode($name) ?>">Profile this list</a></p>
+<p><?= count($sets) ?> sets. <a href="/profiler?list=<?= urlencode($name) ?>">Profile this list</a> · <a href="/list/prune?name=<?= urlencode($name) ?>">Prune clones</a></p>
 <?php if ($unknown): ?>
 	<p><small><?= count($unknown) ?> not in <?= View::e($folder) ?>, kept for other versions: <?= View::e(implode(', ', $unknown)) ?></small></p>
 <?php endif ?>

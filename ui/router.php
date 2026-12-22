@@ -54,7 +54,7 @@ if (is_file(__DIR__ . "/public$path"))
 try {
 	$pages = new Pages($settings);
 	// The URL stays the page's own: the cache page reloads it until the page opens. Settings, runs and JSON calls go on.
-	if ($_SERVER['REQUEST_METHOD'] === 'GET' && !in_array($path, ['/settings', '/mame', '/browse', '/run', '/run/log', '/run/full', '/sets', '/plugin/live'], true) && $pages->stale())
+	if ($_SERVER['REQUEST_METHOD'] === 'GET' && !in_array($path, ['/settings', '/mame', '/browse', '/run', '/run/log', '/run/full', '/sets', '/plugin/live', '/preview'], true) && $pages->stale())
 		$path = '/cache';
 	match ($path) {
 		'/'                => $pages->dashboard(),
@@ -76,6 +76,8 @@ try {
 		'/plugin'          => $pages->pluginTest(),
 		'/plugin/live'     => $pages->pluginLive(),
 		'/list'            => $pages->list(),
+		'/list/prune'      => $pages->prune(),
+		'/preview'         => $pages->preview(),
 		'/sets'            => $pages->setSearch(),
 		'/deploy'          => $pages->deploy(),
 		'/settings/deploy' => $pages->deploySettings(),

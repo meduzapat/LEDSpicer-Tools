@@ -505,6 +505,58 @@ final class Pages {
 	}
 
 	/**
+	 * Prunes a list's families: the members of each, kept or dropped by hand after a look in MAME, or by another
+	 * list of picks. A family is a parent and its clones present in the list.
+	 */
+	public function prune(): void {
+		$name     = $_REQUEST['name'];
+		$folder   = $this->folder();
+		$mame     = $this->mame()->mame;
+		$machines = Index::load($mame, "{$this->settings->work}/cache/$folder");
+		$sets     = $this->lists->get($name);
+		$back     = '/list/prune?' . http_build_query(array_intersect_key($_GET, array_flip(['name', 'picks', 'page'])));
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			// Test buttons name their set: "test:<set>".
+			[$action, $set] = explode(':', $_POST['action'], 2) + [1 => ''];
+			match ($action) {
+				// Unticked members of the families on this page leave the list.
+				'save'  => $this->lists->save($name, array_diff($sets, array_diff($_POST['shown'], $_POST['keep'] ?? []))),
+				'picks' => $this->lists->save($name, Pruner::keepPicks($sets, $this->lists->get($_POST['picks']), $machines)),
+				'test'  => $this->profiles()->test($set, $this->settings->mame),
+			};
+			View::redirect($back);
+			return;
+		}
+		$picks    = $_GET['picks'] ?? '';
+		$families = Pruner::families($sets, $machines);
+		$shown    = View::page($families);
+		$sources  = (new Resources($this->settings->work))->sources();
+		$table    = $this->table($folder);
+		View::render('prune', "Prune $name", [
+			'name'     => $name,
+			'lists'    => array_diff(array_keys($this->lists->all()), [$name]),
+			'picks'    => $picks,
+			'leaving'  => $picks === '' ? null : count($sets) - count(Pruner::keepPicks($sets, $this->lists->get($picks), $machines)),
+			'total'    => count($families),
+			'families' => $shown,
+			'machines' => $machines,
+			'known'    => Index::titles($mame, "{$this->settings->work}/cache/$folder"),
+			'results'  => $table?->rows ?? [],
+			'previews' => array_filter(array_map(fn(string $set): ?string => Pruner::preview($set, $sources), array_combine($members = array_merge(...array_values($shown)), $members))),
+			'opened'   => $this->profiles()->opened(),
+		]);
+	}
+
+	/**
+	 * A set's preview image, found as the Prune page found it.
+	 */
+	public function preview(): void {
+		$path = Pruner::preview($_GET['set'], (new Resources($this->settings->work))->sources());
+		header('Content-Type: ' . mime_content_type($path));
+		readfile($path);
+	}
+
+	/**
 	 * Seeding at the MAME window, in two tabs: a queue (one version's needs_setup sets or a list) and a single set picked
 	 * by name; each shows the current set's session and its outcome. The seed list goes under both. A POST acts on a
 	 * set and returns to its tab.
