@@ -241,12 +241,12 @@ final class PluginTest {
 		$rows    = ['header' => ['Header matches the game', 'the sentences under Plugin are true for this game', false]];
 		if ($profile !== 'extend')
 			$rows['boot'] = ['Boot shows credits 0', 'before any coin, the plugin reports 0 credits once the game settles', $boot !== null && !array_filter(explode(',', $boot))];
-		foreach (explode(',', $entries['coin']) as $slot => $input) {
-			$slot++;
-			// A game with a counter reports credits only, never the coin: the tester marks the slot.
-			$rows["coin$slot"] = ["Coin slot $slot", 'press ' . self::key(strtok($input, ':')) . ': credits go up by the coinage'
-				. ($boot !== null ? '; mark it, the plugin reports credits, not coins' : ''), isset($coins[$slot])];
-		}
+		// A game with a counter reports credits, never the coin: slots are checked only on games without one.
+		if ($boot === null)
+			foreach (explode(',', $entries['coin']) as $slot => $input) {
+				$slot++;
+				$rows["coin$slot"] = ["Coin slot $slot", 'press ' . self::key(strtok($input, ':')) . ': credits go up by the coinage', isset($coins[$slot])];
+			}
 		$inputs = [];
 		if ($entries['begin'] !== 'coin')
 			foreach (explode(',', $entries['begin']) as $begin) {

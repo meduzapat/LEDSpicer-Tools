@@ -2,7 +2,7 @@
 <p><?= count($sets) ?> sets. <a href="/profiler?list=<?= urlencode($name) ?>">Profile this list</a> · <a href="/list/prune?name=<?= urlencode($name) ?>">Prune clones</a></p>
 <?php if ($candidates): ?>
 	<article>
-		<header><strong><?= count($candidates) ?> not in <?= View::e($folder) ?></strong>: renamed, removed or misspelled. Keep a name for another MAME version, replace it or remove it.</header>
+		<header><strong><?= count($candidates) ?> not in <?= View::e($folder) ?></strong>: renamed, removed or misspelled. Replace or remove each; a name left unpicked stays as it is.</header>
 		<form method="post">
 			<input type="hidden" name="name" value="<?= View::e($name) ?>">
 			<table>
@@ -12,7 +12,6 @@
 							<th class="fit"><?= View::e((string) $set) ?></th>
 							<td class="choices">
 								<?php $field = 'choice[' . View::e((string) $set) . ']' ?>
-								<label><input type="radio" name="<?= $field ?>" value="keep" checked> Keep</label>
 								<?php foreach ($close as $candidate): ?>
 									<label data-tooltip="<?= View::e($titles[$candidate]) ?>"><input type="radio" name="<?= $field ?>" value="<?= View::e($candidate) ?>"> <?= View::e($candidate) ?></label>
 								<?php endforeach ?>

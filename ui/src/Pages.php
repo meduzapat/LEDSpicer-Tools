@@ -471,8 +471,8 @@ final class Pages {
 			};
 			if (!$sets)
 				throw new \InvalidArgumentException('The list would be empty');
-			// An imported list is named after its file unless a name is given.
-			$name = $_POST['name'] !== '' ? $_POST['name'] : pathinfo($_FILES['file']['name'], PATHINFO_FILENAME);
+			// An imported list is named after its file unless a name is given: "My Favorites (old)" -> "My-Favorites-old".
+			$name = $_POST['name'] !== '' ? $_POST['name'] : trim(preg_replace('/[^\w.\-]+/', '-', pathinfo($_FILES['file']['name'], PATHINFO_FILENAME)), '-');
 			$this->lists->save($name, $sets);
 			View::redirect('/list?name=' . urlencode($name));
 			return;
@@ -489,11 +489,11 @@ final class Pages {
 			match ($_POST['action']) {
 				'delete' => $this->lists->delete($name),
 				'save'   => $this->lists->save($name, Lists::parse($_POST['sets'])),
-				// Each unknown name is kept, removed, or replaced by a candidate or a set typed in.
-				'review' => $this->lists->save($name, array_merge(...array_map(fn(string $set): array => match ($choice = $_POST['choice'][$set] ?? 'keep') {
-					'keep'   => [$set],
+				// Each unknown name picked is removed or replaced by a candidate or a set typed in; the rest stay.
+				'review' => $this->lists->save($name, array_merge(...array_map(fn(string $set): array => match ($choice = $_POST['choice'][$set] ?? null) {
+					null     => [$set],
 					'remove' => [],
-					'other'  => Lists::parse($_POST['other'][$set]),
+					'other'  => Lists::parse($_POST['other'][$set]) ?: [$set],
 					default  => [$choice],
 				}, $this->lists->get($name)))),
 			};

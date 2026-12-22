@@ -250,3 +250,7 @@ for (const button of document.querySelectorAll('button[data-open]'))
 		body.set('action', button.value);
 		fetch(location.href, { method: 'POST', body });
 	});
+
+// Every form: a field the browser refuses on submit gets Pico's red border until it is edited again.
+document.addEventListener('invalid', (event) => event.target.setAttribute('aria-invalid', 'true'), true);
+document.addEventListener('input', (event) => event.target.removeAttribute?.('aria-invalid'), true);
