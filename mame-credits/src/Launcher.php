@@ -185,29 +185,13 @@ final class Launcher {
 				printf("Not in MAME %s, skipped: %s\n", $mame->version, implode(', ', $unknown));
 		}
 		if ($options->present) {
-			$present  = self::presentSets($mame);
+			$present  = $mame->present();
 			$machines = array_filter(
 				$machines,
 				fn(Machine $m): bool => isset($present[$m->name]) || isset($present[$m->cloneof])
 			);
 		}
 		return array_values($machines);
-	}
-
-	/**
-	 * Names found in the rompath as archives or directories; clones of merged sets live in the parent's.
-	 *
-	 * @return array<string, true>
-	 */
-	private static function presentSets(Mame $mame): array {
-		$present = [];
-		foreach ($mame->rompathDirectories() as $directory) {
-			if (!is_dir($directory))
-				continue;
-			foreach (array_diff(scandir($directory), ['.', '..']) as $entry)
-				$present[pathinfo($entry, PATHINFO_FILENAME)] = true;
-		}
-		return $present;
 	}
 
 	/**

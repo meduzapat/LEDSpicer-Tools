@@ -72,6 +72,22 @@ final class Mame {
 	}
 
 	/**
+	 * Names found in the rompath as archives or directories; clones of merged sets live in the parent's.
+	 *
+	 * @return array<string, true>
+	 */
+	public function present(): array {
+		$present = [];
+		foreach ($this->rompathDirectories() as $directory) {
+			if (!is_dir($directory))
+				continue;
+			foreach (array_diff(scandir($directory), ['.', '..']) as $entry)
+				$present[pathinfo($entry, PATHINFO_FILENAME)] = true;
+		}
+		return $present;
+	}
+
+	/**
 	 * A -showconfig value, environment variables expanded.
 	 */
 	private static function setting(string $config, string $key): string {

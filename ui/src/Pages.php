@@ -12,6 +12,7 @@ use LEDSpicerTools\Common\ShapeDip;
 use LEDSpicerTools\Common\ShapeMap;
 use LEDSpicerTools\Common\Tsv;
 use LEDSpicerTools\GameData\Builder;
+use LEDSpicerTools\GameData\Catver;
 use LEDSpicerTools\GameData\Nplayers;
 use LEDSpicerTools\MameCredits\Index;
 use LEDSpicerTools\MameCredits\Machine;
@@ -295,16 +296,49 @@ final class Pages {
 	 * A POST saves the filtered sets as a list.
 	 */
 	public function results(): void {
-		$folder  = $this->folder();
-		$table   = $this->table($folder);
-		$status  = $_REQUEST['status'] ?? '';
-		$search  = $_REQUEST['search'] ?? '';
-		$titles  = $this->titles($folder);
-		$rows    = $table ? array_filter(
-			$table->rows,
-			fn(array $row): bool => ($status === '' || "$row[status]:$row[reason]" === $status)
-				&& ($search === '' || stripos("$row[set] $row[family] " . ($titles[$row['set']] ?? ''), $search) !== false)
-		) : [];
+		$folder = $this->folder();
+		if ($folder === null) {
+			View::render('results', 'Results', ['folder' => null]);
+			return;
+		}
+		$mame     = $this->mame()->mame;
+		$cache    = "{$this->settings->work}/cache/$folder";
+		$table    = $this->table($folder);
+		$lists    = $this->lists->all();
+		$source   = $_REQUEST['source'] ?? ($table ? 'results' : 'romset');
+		$status   = $_REQUEST['status'] ?? '';
+		$search   = $_REQUEST['search'] ?? '';
+		$filter   = new SetFilter($_REQUEST);
+		$machines = Index::load($mame, $cache);
+		$known    = Index::titles($mame, $cache);
+		$catver   = is_file($mame->catver) ? new Catver($mame->catver) : null;
+		$listed   = $filter->values['list'] === '' ? [] : array_fill_keys($this->lists->get($filter->values['list']), true);
+		$sets     = match ($source) {
+			'results' => array_map('strval', array_keys($table?->rows ?? [])),
+			'romset'  => SetFilter::romSet($machines, $mame->present(), new Rules(
+				array_filter([dirname(__DIR__, 2) . '/mame-credits/config/ignore.txt', "{$this->settings->work}/config/ignore.txt"], 'is_file'),
+				false,
+				$mame->version
+			)),
+			default   => $this->lists->get($source),
+		};
+		$columns = [...$table?->columns ?? ['set', 'status', 'reason'], 'year', 'manufacturer', 'category'];
+		$blank   = array_fill_keys($columns, '');
+		$rows    = [];
+		foreach ($sets as $set) {
+			$extra = [
+				'year'         => $known[$set]['year'] ?? '',
+				'manufacturer' => $known[$set]['manufacturer'] ?? '',
+				'category'     => $catver?->category($set) ?? '',
+			];
+			$row = [...$blank, ...$table?->rows[$set] ?? ['set' => $set], ...$extra];
+			if (
+				($status === '' || "$row[status]:$row[reason]" === $status)
+				&& ($search === '' || stripos("$set " . ($row['family'] ?? '') . " " . ($known[$set]['title'] ?? ''), $search) !== false)
+				&& $filter->passes($machines[$set] ?? null, $extra, $listed, $set)
+			)
+				$rows[$set] = $row;
+		}
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$name = $_POST['action'] === 'deploy' ? Lists::DEPLOY : $_POST['name'];
 			if ($_POST['action'] === 'deploy')
@@ -315,13 +349,18 @@ final class Pages {
 			return;
 		}
 		View::render('results', 'Results', [
-			'folder'  => $folder,
-			'table'   => $table,
-			'status'  => $status,
-			'search'  => $search,
-			'total'   => count($rows),
-			'rows'    => View::page(View::sort($rows)),
-			'titles'  => $titles,
+			'folder'     => $folder,
+			'table'      => $table,
+			'lists'      => $lists,
+			'source'     => $source,
+			'status'     => $status,
+			'search'     => $search,
+			'filter'     => $filter,
+			'categories' => $catver?->categories() ?? [],
+			'columns'    => $columns,
+			'total'      => count($rows),
+			'rows'       => View::page(View::sort($rows)),
+			'titles'     => array_map(fn(array $t): string => $t['title'], $known),
 		]);
 	}
 

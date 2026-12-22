@@ -35,4 +35,13 @@ final class Catver {
 	public function category(string $name): ?string {
 		return $this->categories[$name] ?? null;
 	}
+
+	/**
+	 * @return list<string> every category once, sorted.
+	 */
+	public function categories(): array {
+		$categories = array_unique($this->categories);
+		sort($categories);
+		return $categories;
+	}
 }
