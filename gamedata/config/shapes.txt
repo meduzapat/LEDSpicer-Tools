@@ -1,6 +1,7 @@
 # Shape DIP settings and what they mean for gameData: <kind><TAB><setting><TAB><name>=<value> ...
 # Kinds: cabinet, players, coin_slots (see LEDSpicerTools\Common\ShapeDip::KINDS).
-# layout=upright|cocktail, panels=1|2 (control panels for players taking turns), ps (players), cs (coin slots).
+# layout=upright|cocktail and panels=1|2 only name cabinet settings (the play mode comes from nplayers.ini, the overrides
+# and the user), ps (players), cs (coin slots).
 # Names match in any case.
 # A players or coin slots setting that is a plain count ("2", "3 Players", "4P", "2 Chutes") needs no line.
 # A line without values marks a setting that changes nothing; the Tools UI lists the settings in neither.

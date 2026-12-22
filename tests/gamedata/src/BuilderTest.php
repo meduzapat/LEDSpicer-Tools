@@ -109,17 +109,20 @@ final class BuilderTest extends TestCase {
 		$this->assertContains('<M n="robotron" ps="2" cs="1" c="5,5"/>', $this->build()->lines);
 	}
 
-	public function testMachineProfilesGoOverOverridesAndCocktailTakesTurnsOnOwnControls(): void {
+	public function testMachineProfilesGoOverOverridesAndTheCabinetLeavesTurnsAlone(): void {
 		$lines = $this->build("puckman pm=shared\nrobotron cs=3\n", null, "puckman layout=cocktail\nrobotron cs=2\n")->lines;
-		$this->assertContains('<M n="puckman" ps="2" cs="2" c="1,1" pm="alt"/>', $lines);
+		$this->assertContains('<M n="puckman" ps="2" cs="2" c="1,1" pm="shared"/>', $lines);
 		$this->assertContains('<K n="pacman"/>', $lines);
 		$this->assertContains('<M n="robotron" ps="2" cs="2" c="5,5"/>', $lines);
 	}
 
-	public function testOnePanelMakesTurnsShared(): void {
-		$lines = $this->build("puckman pm=alt\nrobotron pm=sim\n", null, "puckman panels=1\nrobotron panels=1\n")->lines;
+	public function testTheUsersPlayModeWins(): void {
+		$lines = $this->build("puckman pm=alt\n", null, "puckman pm=shared\n")->lines;
 		$this->assertContains('<M n="puckman" ps="2" cs="2" c="1,1" pm="shared"/>', $lines);
-		$this->assertContains('<M n="robotron" ps="2" cs="1" c="5,5" pm="sim"/>', $lines);
+	}
+
+	public function testOnePlayerHasNoPlayMode(): void {
+		$this->assertContains('<M n="puckman" ps="1" cs="2" c="3"/>', $this->build("puckman pm=alt\n", null, "puckman ps=1\n")->lines);
 	}
 
 	public function testUnknownCloneModeUnderAKnownParentFails(): void {

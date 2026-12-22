@@ -7,16 +7,29 @@ namespace LEDSpicerTools\Ui;
 use LEDSpicerTools\Common\Rules;
 use LEDSpicerTools\Common\ShapeDip;
 use LEDSpicerTools\Common\ShapeMap;
+use LEDSpicerTools\GameData\Nplayers;
+use LEDSpicerTools\MameCredits\Machine;
 
 /**
- * Machine profiles: each set's shape (layout, panels, ps, cs) as the cabinet is set up, its factory one from the default
- * DIP settings plus the deviations in <work>/config/machines.txt, in the overrides line format: a bare set name covers
- * its clones, "=<set>" that set alone. MAME's cfg holds what MAME runs; it is read, never written.
+ * Machine profiles, the Deployment side: each set's shape (ps, cs, pm; layout and panels name cabinet DIP settings) as
+ * the cabinet is set up. Its factory one comes from -listxml, the default DIP settings, the gameData overrides and
+ * nplayers.ini; the deviations are in <work>/config/machines.txt, in the overrides line format: a bare set name covers
+ * its clones, "=<set>" that set alone. MAME's own nvram and cfg are the Deployment files: started from the Discovery
+ * seed, they take the shape DIPs saved here.
  */
 final class Machines {
 
-	/** @var array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> */
+	/// Play modes and their names.
+	public const MODES = ['sim' => 'Simultaneous', 'alt' => 'Alternating', 'shared' => 'Shared'];
+
+	/// Values a gameData override gives the shape.
+	private const SHAPE = ['ps' => true, 'cs' => true, 'pm' => true];
+
+	/** @var array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> every set with shape DIPs or players to choose */
 	public readonly array $sets;
+
+	/** @var array<string, Machine> -listxml machines by name. */
+	private readonly array $machines;
 
 	private readonly Rules $rules;
 
@@ -25,20 +38,35 @@ final class Machines {
 
 	/**
 	 * @param string $cfg MAME's cfg directory.
+	 * @param string $nvram MAME's nvram directory.
 	 * @param string $version MAME release, e.g. "0.264".
 	 * @param array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> $sets shape DIPs by set.
-	 * @param string $session where the MAME opened to set a set's DIPs keeps its pid and set name.
+	 * @param array<string, Machine> $machines -listxml machines by name.
+	 * @param Rules $overrides gameData's overrides.
+	 * @param ?Nplayers $nplayers play modes, none without nplayers.ini.
+	 * @param string $session where the MAME opened for a set keeps its pid and set name.
 	 */
 	public function __construct(
 		public readonly string $file,
 		private readonly string $cfg,
+		private readonly string $nvram,
 		string $version,
 		public readonly ShapeMap $map,
 		array $sets,
+		array $machines,
+		private readonly Rules $overrides,
+		private readonly ?Nplayers $nplayers,
 		private readonly string $session,
 	) {
-		$this->rules = new Rules(is_file($file) ? [$file] : [], true, $version);
-		$this->sets  = $sets;
+		$this->rules    = new Rules(is_file($file) ? [$file] : [], true, $version);
+		$this->machines = $machines;
+		// Sets without shape DIPs still choose their players when they have more than one.
+		foreach ($machines as $name => $machine) {
+			if ($machine->players > 1 && $machine->isRunnable && !$machine->isBios && !$machine->isDevice)
+				$sets[$name] ??= ['cloneof' => $machine->cloneof, 'sourcefile' => $machine->sourcefile, 'dips' => []];
+		}
+		ksort($sets, SORT_STRING);
+		$this->sets = $sets;
 	}
 
 	/**
@@ -51,10 +79,44 @@ final class Machines {
 	}
 
 	/**
+	 * The shape gameData gets with nothing changed, built as gameData builds it: -listxml, the default DIP settings,
+	 * the overrides, then the play mode of nplayers.ini.
+	 *
 	 * @return array<string, string>
 	 */
 	public function factory(string $set): array {
-		return $this->map->shape($this->sets[$set]['dips']);
+		$machine = $this->machines[$set];
+		$values  = [
+			'ps' => (string) $machine->players,
+			'cs' => (string) $machine->coins,
+			...$this->map->shape($this->sets[$set]['dips']),
+			...array_intersect_key($this->overrides->lookup(...$this->keys($set)), self::SHAPE),
+		];
+		$mode    = $this->nplayers?->mode($set) ?? $this->nplayers?->mode($machine->cloneof);
+		return $mode === null ? $values : $values + ['pm' => $mode];
+	}
+
+	/**
+	 * The values chosen without a DIP in the set's profile: its play mode, and its players when no DIP sets them.
+	 *
+	 * @return array<string, string>
+	 */
+	public function chosen(string $set): array {
+		return array_intersect_key($this->current($set), $this->playersDip($set) ? ['pm' => true] : ['pm' => true, 'ps' => true]);
+	}
+
+	/**
+	 * Whether a DIP sets the set's players: else they are set in the game's own menu, if at all.
+	 */
+	public function playersDip(string $set): bool {
+		return (bool) array_filter($this->sets[$set]['dips'], fn(ShapeDip $dip): bool => $dip->kind === 'players');
+	}
+
+	/**
+	 * Most players the set has.
+	 */
+	public function players(string $set): int {
+		return $this->machines[$set]->players;
 	}
 
 	/**
@@ -63,16 +125,20 @@ final class Machines {
 	 * @return array<string, string>
 	 */
 	public function current(string $set): array {
-		return [...$this->factory($set), ...$this->rules->lookup(...$this->keys($set))];
+		$values = [...$this->factory($set), ...$this->rules->lookup(...$this->keys($set))];
+		// One player neither takes turns nor plays with others, as in gameData.
+		if ($values['ps'] === '1')
+			unset($values['pm']);
+		return $values;
 	}
 
 	/**
-	 * The shape MAME runs, from its cfg; DIPs the cfg leaves out are at their default.
+	 * The shape MAME runs: the profile with the DIPs of MAME's cfg; DIPs the cfg leaves out are at their default.
 	 *
 	 * @return array<string, string>
 	 */
 	public function inCfg(string $set): array {
-		return $this->map->shape($this->sets[$set]['dips'], $this->cfgValues($set));
+		return [...$this->current($set), ...$this->map->shape($this->sets[$set]['dips'], $this->cfgValues($set))];
 	}
 
 	/**
@@ -118,19 +184,47 @@ final class Machines {
 	}
 
 	/**
-	 * Keeps the shape of the DIP settings for the set, under its bare name or, with $only, for it alone: the line
-	 * holds what differs from the factory and the less specific lines; none when nothing does. Under the bare name the
-	 * set's own "=<set>" line goes: it would win.
+	 * Keeps the shape of the DIP settings and the chosen values for the set, under its bare name or, with $only, for it
+	 * alone: the line holds what differs from the factory and the less specific lines; none when nothing does. Under
+	 * the bare name the set's own "=<set>" line goes: it would win. MAME's cfg of the set takes the DIP settings.
 	 *
 	 * @param array<string, int> $settings setting value by DIP key.
+	 * @param array<string, string> $values ps and pm when chosen without a DIP.
 	 */
-	public function save(string $set, array $settings, bool $only): void {
+	public function save(string $set, array $settings, array $values, bool $only): void {
 		$keys = $this->keys($set);
 		$key  = $only ? "=$set" : $set;
 		$base = [...$this->factory($set), ...$this->rules->lookup(...array_slice($keys, 0, array_search($key, $keys, true)))];
 		if (!$only)
 			$this->write("=$set", []);
-		$this->write($key, array_diff_assoc($this->map->shape($this->sets[$set]['dips'], $settings), $base));
+		$this->write($key, array_diff_assoc([...$this->map->shape($this->sets[$set]['dips'], $settings), ...$values], $base));
+		if ($this->sets[$set]['dips'])
+			$this->writeCfg($set, $settings);
+	}
+
+	/**
+	 * Starts the set's Deployment files from its Discovery seed: MAME's own nvram and cfg take the seed's, then the
+	 * profile's DIP settings. Files MAME has already are replaced only when asked.
+	 */
+	public function fromDiscovery(string $set, string $seeds, bool $replace): void {
+		$this->idle();
+		$files = ["$this->nvram/$set", "$this->cfg/$set.cfg"];
+		if (!$replace && array_filter($files, 'file_exists'))
+			throw new \LogicException("MAME has its own files for $set already: tick Replace to start over");
+		exec('rm -rf ' . implode(' ', array_map('escapeshellarg', $files)));
+		if (is_dir("$seeds/nvram/$set")) {
+			if (!is_dir($this->nvram))
+				mkdir($this->nvram, 0777, true);
+			exec('cp -a ' . escapeshellarg("$seeds/nvram/$set") . ' ' . escapeshellarg("$this->nvram/"));
+		}
+		if (is_file("$seeds/cfg/$set.cfg")) {
+			if (!is_dir($this->cfg))
+				mkdir($this->cfg, 0777, true);
+			copy("$seeds/cfg/$set.cfg", "$this->cfg/$set.cfg");
+		}
+		unset($this->cfgValues[$set]);
+		if ($this->sets[$set]['dips'])
+			$this->writeCfg($set, $this->settings($set));
 	}
 
 	/**
@@ -147,7 +241,48 @@ final class Machines {
 	 * @return string[]
 	 */
 	public function mismatches(): array {
-		return array_values(array_filter(array_keys($this->sets), fn(string|int $set): bool => $this->inCfg((string) $set) != $this->current((string) $set)));
+		// Only DIPs make MAME's cfg differ.
+		return array_values(array_filter(
+			array_keys($this->sets),
+			fn(string|int $set): bool => $this->sets[$set]['dips'] && $this->inCfg((string) $set) != $this->current((string) $set)
+		));
+	}
+
+	/**
+	 * Sets the shape DIPs in the set's MAME cfg: a port per setting away from its default, as MAME writes them; the
+	 * rest of the cfg stays.
+	 *
+	 * @param array<string, int> $settings setting value by DIP key.
+	 */
+	private function writeCfg(string $set, array $settings): void {
+		$path     = "$this->cfg/$set.cfg";
+		$document = new \DOMDocument();
+		$document->preserveWhiteSpace = false;
+		$document->formatOutput       = true;
+		if (is_file($path))
+			$document->load($path);
+		else
+			$document->loadXML('<?xml version="1.0"?><mameconfig version="10"><system name="' . htmlspecialchars($set) . '"/></mameconfig>');
+		$xpath  = new \DOMXPath($document);
+		$system = $xpath->query('/mameconfig/system')->item(0);
+		$input  = $xpath->query('input', $system)->item(0) ?? $system->appendChild($document->createElement('input'));
+		foreach ($this->sets[$set]['dips'] as $dip) {
+			foreach ($xpath->query('port', $input) as $port) {
+				if ($port->getAttribute('tag') . '/' . $port->getAttribute('mask') === $dip->key())
+					$input->removeChild($port);
+			}
+			// Settings left out are at their default, as in MAME's cfg.
+			$value = $settings[$dip->key()] ?? $dip->default;
+			if ($value === $dip->default)
+				continue;
+			$port = $input->appendChild($document->createElement('port'));
+			foreach (['tag' => ":$dip->tag", 'type' => $dip->type, 'mask' => $dip->mask, 'defvalue' => $dip->default, 'value' => $value] as $name => $value)
+				$port->setAttribute($name, (string) $value);
+		}
+		if (!is_dir($this->cfg))
+			mkdir($this->cfg, 0777, true);
+		$document->save($path);
+		unset($this->cfgValues[$set]);
 	}
 
 	/**
@@ -167,16 +302,44 @@ final class Machines {
 	}
 
 	/**
-	 * Opens the set in MAME, from its own directory with its own cfg, to set the DIPs by hand; MAME writes them to its
-	 * cfg on quit. One at a time.
+	 * Launches the set in MAME with its Deployment files, MAME's own nvram and cfg, which keep what changes: DIPs set
+	 * in MAME's menu, settings of the game's own menu. One at a time.
 	 */
 	public function open(string $set, string $mame): void {
-		if ($this->opened()['open'] ?? false)
-			throw new \LogicException('MAME is open: quit it first');
+		$this->begin($set);
+		Detached::start($this->session, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window) > /dev/null 2>&1');
+	}
+
+	/**
+	 * Plays the set from a throwaway copy of its Deployment files, deleted when MAME quits.
+	 */
+	public function test(string $set, string $mame): void {
+		$this->begin($set);
+		$copy = "$this->session/test";
+		exec('rm -rf ' . escapeshellarg($copy));
+		mkdir("$copy/nvram", 0777, true);
+		mkdir("$copy/cfg");
+		if (is_dir("$this->nvram/$set"))
+			exec('cp -a ' . escapeshellarg("$this->nvram/$set") . ' ' . escapeshellarg("$copy/nvram/"));
+		if (is_file("$this->cfg/$set.cfg"))
+			copy("$this->cfg/$set.cfg", "$copy/cfg/$set.cfg");
+		Detached::start($this->session, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window'
+			. ' -nvram_directory ' . escapeshellarg("$copy/nvram") . ' -cfg_directory ' . escapeshellarg("$copy/cfg") . ') > /dev/null 2>&1; rm -rf ' . escapeshellarg($copy));
+	}
+
+	/**
+	 * Records the set MAME opens; one at a time.
+	 */
+	private function begin(string $set): void {
+		$this->idle();
 		if (!is_dir($this->session))
 			mkdir($this->session, 0777, true);
 		file_put_contents("$this->session/set", $set);
-		Detached::start($this->session, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window) > /dev/null 2>&1');
+	}
+
+	private function idle(): void {
+		if ($this->opened()['open'] ?? false)
+			throw new \LogicException('MAME is open: quit it first');
 	}
 
 	/**

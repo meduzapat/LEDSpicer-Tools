@@ -84,10 +84,10 @@ final class View {
 	public static function shape(array $shape): string {
 		return implode(', ', array_filter([
 			$shape['layout'] ?? null,
-			isset($shape['ps']) ? "$shape[ps] players" : null,
+			isset($shape['ps']) ? "$shape[ps] player" . ($shape['ps'] === '1' ? '' : 's') : null,
 			isset($shape['cs']) ? "$shape[cs] slots" : null,
 			isset($shape['panels']) ? "$shape[panels] panels" : null,
-			isset($shape['pm']) ? "pm $shape[pm]" : null,
+			isset($shape['pm']) ? Machines::MODES[$shape['pm']] : null,
 		])) ?: '-';
 	}
 

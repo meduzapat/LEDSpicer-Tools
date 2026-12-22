@@ -16,7 +16,7 @@ final class MameDirectoryTest extends TestCase {
 		#!/bin/sh
 		case "$1" in
 			-version)      echo "0.264 (mock)" ;;
-			-createconfig) printf 'rompath roms;/missing/abs\npluginspath plugins\ninipath .\ncfg_directory cfg\n' > mame.ini; printf 'categorypath folders\n' > ui.ini ;;
+			-createconfig) printf 'rompath roms;/missing/abs\npluginspath plugins\ninipath .\ncfg_directory cfg\nnvram_directory nvram\n' > mame.ini; printf 'categorypath folders\n' > ui.ini ;;
 			-showconfig)   cat mame.ini ;;
 			-listfull)     printf 'Name:             Description:\n1942              "1942 (Revision B)"\nrobby             "The Adventures of Robby Roto!"\n' ;;
 		esac

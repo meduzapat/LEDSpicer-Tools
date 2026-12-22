@@ -7,10 +7,13 @@ namespace LEDSpicerTools\Ui;
 use LEDSpicerTools\Common\Coinage;
 use LEDSpicerTools\Common\CreditsDat;
 use LEDSpicerTools\Common\GameDataFile;
+use LEDSpicerTools\Common\Rules;
 use LEDSpicerTools\Common\ShapeDip;
 use LEDSpicerTools\Common\ShapeMap;
 use LEDSpicerTools\Common\Tsv;
 use LEDSpicerTools\GameData\Builder;
+use LEDSpicerTools\GameData\Nplayers;
+use LEDSpicerTools\MameCredits\Index;
 use LEDSpicerTools\MameCredits\Machine;
 
 /**
@@ -543,7 +546,8 @@ final class Pages {
 			(CreditsDat::entry($mame->plugin() . '/credits.dat', $set) ?? throw new \InvalidArgumentException("$set is not in the plugin's credits.dat"))['profile'],
 			$mame->path,
 			PluginTest::port($mame->homepath()),
-			"{$this->settings->work}/seeds"
+			$mame->nvram(),
+			$mame->cfg()
 		);
 	}
 
@@ -564,11 +568,13 @@ final class Pages {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$set = $_POST['set'] ?? '';
 			match ($_POST['action']) {
-				'save'  => $machines->save($set, array_map('intval', $_POST['settings']), isset($_POST['only'])),
+				'save'  => $machines->save($set, array_map('intval', $_POST['settings'] ?? []), $_POST['values'] ?? [], isset($_POST['only'])),
 				'reset' => $machines->reset($set),
+				'start' => $machines->fromDiscovery($set, "{$this->settings->work}/seeds", isset($_POST['replace'])),
 				'open'  => $machines->open($set, $this->settings->mame),
-				'use'   => $machines->save($set, $machines->cfgValues($set), false),
-				'all'   => array_map(fn(string $set) => $machines->save($set, $machines->cfgValues($set), false), $machines->mismatches()),
+				'test'  => $machines->test($set, $this->settings->mame),
+				'use'   => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false),
+				'all'   => array_map(fn(string $set) => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false), $machines->mismatches()),
 			};
 			View::redirect($back . ($set === '' ? '' : '&set=' . urlencode($set)));
 			return;
@@ -596,12 +602,18 @@ final class Pages {
 
 	private function profiles(): Machines {
 		$mame = $this->mame();
+		$cache = "{$this->settings->work}/cache/{$this->folder()}";
+		$tools = dirname(__DIR__, 2);
 		return new Machines(
 			"{$this->settings->work}/config/machines.txt",
 			$mame->cfg(),
+			$mame->nvram(),
 			$mame->mame->version,
-			new ShapeMap(dirname(__DIR__, 2) . '/gamedata/config/shapes.txt'),
-			ShapeDip::cached($mame->mame, "{$this->settings->work}/cache/{$this->folder()}/shapes.tsv"),
+			new ShapeMap("$tools/gamedata/config/shapes.txt"),
+			ShapeDip::cached($mame->mame, "$cache/shapes.tsv"),
+			Index::load($mame->mame, $cache),
+			new Rules(["$tools/gamedata/config/overrides.txt"], true, $mame->mame->version),
+			is_file($mame->mame->nplayers) ? new Nplayers($mame->mame->nplayers) : null,
 			"{$this->settings->work}/machines"
 		);
 	}

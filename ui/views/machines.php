@@ -5,8 +5,9 @@
 	<?php
 	$hidden = '<input type="hidden" name="filter" value="' . View::e($filter) . '"><input type="hidden" name="search" value="' . View::e($search) . '">';
 	?>
-	<p>How each set's cabinet is set up: its factory shape from the default DIP switches, and what you changed. Publish
-		writes it into gameData. MAME's own settings are in its cfg; they are read, never written.</p>
+	<p>The Deployment profile: how each set's cabinet is set up, its factory shape and what you changed. Publish writes
+		it into gameData. MAME's own nvram and cfg are the set's Deployment files: start them from the Discovery seed,
+		and Save sets the DIP switches in MAME's cfg.</p>
 	<?php if ($set !== null): ?>
 		<?php $set = (string) $set ?>
 		<article>
@@ -25,7 +26,29 @@
 							</select>
 						</label>
 					<?php endforeach ?>
+					<?php $shape = $machines->current($set) ?>
+					<?php if (!$machines->playersDip($set)): ?>
+						<label data-tooltip="No DIP switch sets the players: set the same in the game's own menu, then Launch">Players
+							<select name="values[ps]">
+								<?php for ($players = 1; $players <= $machines->players($set); $players++): ?>
+									<option <?= (string) $players === $shape['ps'] ? 'selected' : '' ?>><?= $players ?></option>
+								<?php endfor ?>
+							</select>
+						</label>
+					<?php endif ?>
+					<?php if (in_array($machines->factory($set)['pm'] ?? '', ['alt', 'shared'], true) && $shape['ps'] !== '1'): ?>
+						<label data-tooltip="Players taking turns: one set of controls shared, or their own">Controllers
+							<select name="values[pm]">
+								<?php foreach ($machines::MODES as $mode => $label): ?>
+									<option value="<?= $mode ?>" <?= $mode === $shape['pm'] ? 'selected' : '' ?>><?= $label ?></option>
+								<?php endforeach ?>
+							</select>
+						</label>
+					<?php endif ?>
 				</div>
+				<?php if (!$machines->playersDip($set)): ?>
+					<p><small>Players are not set by a DIP switch: set the same number in the game's own menu, if it has one, with Launch.</small></p>
+				<?php endif ?>
 				<label data-tooltip="Without it, the set's clones take this too"><input type="checkbox" name="only"> This set only</label>
 				<button name="action" value="save">Save</button>
 				<button name="action" value="reset" class="secondary" data-tooltip="Remove this set's own lines">Reset to factory</button>
@@ -33,12 +56,15 @@
 			<p>Now: <?= View::e(View::shape($machines->current($set))) ?>. Factory: <?= View::e(View::shape($machines->factory($set))) ?>.
 				MAME's cfg: <?= View::e(View::shape($machines->inCfg($set))) ?>.</p>
 			<?php if ($opened !== null && $opened['open']): ?>
-				<p id="reload" aria-busy="true">MAME is open with <?= View::e($opened['set']) ?>. Press <kbd>Tab</kbd>, set the DIP switches
-					(or Machine Configuration), then quit with <kbd>Esc</kbd>: MAME saves them to its cfg.</p>
+				<p id="reload" aria-busy="true">MAME is open with <?= View::e($opened['set']) ?>. Press <kbd>Tab</kbd> for the DIP switches
+					(or Machine Configuration), use the game's own menu for the rest, then quit with <kbd>Esc</kbd>.</p>
 			<?php else: ?>
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
-					<button name="action" value="open" class="secondary" data-tooltip="Set the DIPs in MAME's own menu; its cfg keeps them">Open in MAME</button>
+					<button name="action" value="start" class="secondary" data-tooltip="Copy the Discovery seed into MAME's own nvram and cfg, then set the DIPs saved here">Start from Discovery</button>
+					<label data-tooltip="MAME has its own files for this set: start them over"><input type="checkbox" name="replace"> Replace what MAME has</label>
+					<button name="action" value="open" class="secondary" data-tooltip="MAME with the Deployment files: what you change stays, and this run tests nothing">Launch</button>
+					<button name="action" value="test" class="secondary" data-tooltip="MAME with a throwaway copy of the Deployment files">Test</button>
 					<?php if ($machines->inCfg($set) != $machines->current($set)): ?>
 						<button name="action" value="use" data-tooltip="Save the shape MAME's cfg has">Use MAME's settings</button>
 					<?php endif ?>
@@ -49,7 +75,7 @@
 	<form method="get">
 		<div class="grid">
 			<select name="filter" onchange="this.form.submit()">
-				<?php foreach (['' => 'Every set with shape DIPs', 'factory' => 'Differs from factory', 'cfg' => "Differs from MAME's cfg", 'unmapped' => 'Has settings the shape map lacks'] as $value => $label): ?>
+				<?php foreach (['' => 'Every set with shape DIPs or players to choose', 'factory' => 'Differs from factory', 'cfg' => "Differs from MAME's cfg", 'unmapped' => 'Has settings the shape map lacks'] as $value => $label): ?>
 					<option value="<?= $value ?>" <?= $value === $filter ? 'selected' : '' ?>><?= $label ?></option>
 				<?php endforeach ?>
 			</select>

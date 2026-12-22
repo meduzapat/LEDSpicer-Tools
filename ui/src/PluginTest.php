@@ -85,10 +85,11 @@ final class PluginTest {
 	}
 
 	/**
-	 * Opens the set in a MAME window with the coinop plugin, playing a fresh copy of the set's seed; tap.php connects
-	 * to the plugin, reconnecting after a reset, until MAME quits. The session keeps its events across launches.
+	 * Opens the set in a MAME window with the coinop plugin, playing a fresh copy of the set's Deployment files (MAME's
+	 * own nvram and cfg), so the test plays what the cabinet runs without changing it; tap.php connects to the plugin,
+	 * reconnecting after a reset, until MAME quits. The session keeps its events across launches.
 	 */
-	public function launch(string $set, string $version, string $profile, string $mame, int $port, string $seeds): void {
+	public function launch(string $set, string $version, string $profile, string $mame, int $port, string $nvram, string $cfg): void {
 		$active = $this->active();
 		if ($active !== null && ($active['set'] !== $set || $active['open']))
 			throw new \LogicException("Testing $active[set]: save or skip it first");
@@ -97,10 +98,10 @@ final class PluginTest {
 		exec('rm -rf ' . escapeshellarg("$this->session/nvram") . ' ' . escapeshellarg("$this->session/cfg"));
 		mkdir("$this->session/nvram", 0777, true);
 		mkdir("$this->session/cfg");
-		if (is_dir("$seeds/nvram/$set"))
-			exec('cp -a ' . escapeshellarg("$seeds/nvram/$set") . ' ' . escapeshellarg("$this->session/nvram/"));
-		if (is_file("$seeds/cfg/$set.cfg"))
-			copy("$seeds/cfg/$set.cfg", "$this->session/cfg/$set.cfg");
+		if (is_dir("$nvram/$set"))
+			exec('cp -a ' . escapeshellarg("$nvram/$set") . ' ' . escapeshellarg("$this->session/nvram/"));
+		if (is_file("$cfg/$set.cfg"))
+			copy("$cfg/$set.cfg", "$this->session/cfg/$set.cfg");
 		file_put_contents("$this->session/test", "$set\n$version\n$profile");
 		Detached::start($this->session, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window -plugin coinop'
 			. ' -nvram_directory ' . escapeshellarg("$this->session/nvram") . ' -cfg_directory ' . escapeshellarg("$this->session/cfg") . ') > log 2>&1 &'

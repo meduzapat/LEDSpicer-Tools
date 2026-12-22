@@ -18,11 +18,16 @@ final class ShapeDip {
 	];
 
 	/// Cache columns: one row per setting.
-	public const COLUMNS = ['set', 'cloneof', 'sourcefile', 'kind', 'dip', 'tag', 'mask', 'value', 'setting', 'default'];
+	public const COLUMNS = ['set', 'cloneof', 'sourcefile', 'kind', 'dip', 'type', 'tag', 'mask', 'value', 'setting', 'default'];
+
+	/// MAME's cfg port type by -listxml element.
+	private const TYPES = ['dipswitch' => 'DIPSWITCH', 'configuration' => 'CONFIG'];
 
 	public function __construct(
 		public readonly string $kind,
 		public readonly string $name,
+		/** MAME's cfg port type: DIPSWITCH or CONFIG. */
+		public readonly string $type,
 		public readonly string $tag,
 		public readonly int $mask,
 		public readonly int $default,
@@ -58,7 +63,7 @@ final class ShapeDip {
 						$default = $value;
 				}
 				$dips[] = new self(
-					$kind, $node->getAttribute('name'), $node->getAttribute('tag'), (int) $node->getAttribute('mask'),
+					$kind, $node->getAttribute('name'), self::TYPES[$element], $node->getAttribute('tag'), (int) $node->getAttribute('mask'),
 					$default ?? throw new \UnexpectedValueException($machine->getAttribute('name') . ': ' . $node->getAttribute('name') . ' has no default'),
 					$settings
 				);
@@ -69,24 +74,24 @@ final class ShapeDip {
 
 	/**
 	 * Shape DIPs by set, with each set's parent and driver source file, from the cache; built from -listxml when
-	 * missing or older than the binary.
+	 * missing, older than the binary or of other columns.
 	 *
 	 * @return array<string, array{cloneof: string, sourcefile: string, dips: list<self>}>
 	 */
 	public static function cached(Mame $mame, string $path): array {
-		if (!is_file($path) || filemtime($path) < filemtime($mame->binary))
+		if (!is_file($path) || filemtime($path) < filemtime($mame->binary) || rtrim((new \SplFileObject($path))->fgets()) !== implode("\t", self::COLUMNS))
 			self::build($mame, $path);
 		$groups = [];
 		foreach (Tsv::read($path, self::COLUMNS) as $row)
-			$groups[$row[0]]["$row[3]\t$row[5]\t$row[6]"][] = $row;
+			$groups[$row[0]]["$row[3]\t$row[6]\t$row[7]"][] = $row;
 		$sets = [];
 		foreach ($groups as $set => $dips) {
 			$first      = current($dips)[0];
 			$sets[$set] = ['cloneof' => $first[1], 'sourcefile' => $first[2], 'dips' => []];
 			foreach ($dips as $rows) {
-				[, , , $kind, $name, $tag, $mask] = $rows[0];
-				$default = current(array_filter($rows, fn(array $row): bool => $row[9] === '1'))[7];
-				$sets[$set]['dips'][] = new self($kind, $name, $tag, (int) $mask, (int) $default, array_column($rows, 8, 7));
+				[, , , $kind, $name, $type, $tag, $mask] = $rows[0];
+				$default = current(array_filter($rows, fn(array $row): bool => $row[10] === '1'))[8];
+				$sets[$set]['dips'][] = new self($kind, $name, $type, $tag, (int) $mask, (int) $default, array_column($rows, 9, 8));
 			}
 		}
 		return $sets;
@@ -106,7 +111,7 @@ final class ShapeDip {
 				foreach ($dip->settings as $value => $setting) {
 					$rows[] = [
 						$node->getAttribute('name'), $node->getAttribute('cloneof'), $node->getAttribute('sourcefile'),
-						$dip->kind, $dip->name, $dip->tag, (string) $dip->mask, (string) $value, $setting,
+						$dip->kind, $dip->name, $dip->type, $dip->tag, (string) $dip->mask, (string) $value, $setting,
 						(string) (int) ($value === $dip->default),
 					];
 				}

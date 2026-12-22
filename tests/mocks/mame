@@ -2,7 +2,7 @@
 # Stand-in MAME binary: identity, configuration, -listxml and one behaviour per set name.
 case "$1" in
 	-version)    echo "0.999 (mock)"; exit 0 ;;
-	-showconfig) printf 'rompath                   %s\ninipath                   %s\npluginspath               %s\ncfg_directory             %s\n' "$MOCK_ROMPATH" "${MOCK_INIPATH:-/nowhere}" "${MOCK_PLUGINSPATH:-/nowhere}" "${MOCK_CFG:-cfg}"; exit 0 ;;
+	-showconfig) printf 'rompath                   %s\ninipath                   %s\npluginspath               %s\ncfg_directory             %s\nnvram_directory           %s\n' "$MOCK_ROMPATH" "${MOCK_INIPATH:-/nowhere}" "${MOCK_PLUGINSPATH:-/nowhere}" "${MOCK_CFG:-cfg}" "${MOCK_NVRAM:-nvram}"; exit 0 ;;
 	-listxml)    cat "$(dirname "$0")/listxml.xml"; exit 0 ;;
 esac
 echo "$@" > "$(dirname "$MAMECREDITS_OUT")/args"

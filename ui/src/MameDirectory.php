@@ -116,6 +116,13 @@ final class MameDirectory {
 	}
 
 	/**
+	 * Where MAME keeps each set's NVRAM.
+	 */
+	public function nvram(): string {
+		return $this->resolve($this->mame->nvram);
+	}
+
+	/**
 	 * Where plugins keep their settings: the first home path.
 	 */
 	public function homepath(): string {
