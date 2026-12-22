@@ -22,7 +22,7 @@
 			<tbody>
 				<?php foreach (View::page(View::sort($results)) as $row): ?>
 					<tr><td><a href="<?= View::e(View::set($row['set'])) ?>"><?= View::e($row['set']) ?></a><?php if (isset($titles[$row['set']])): ?><br><small><?= View::e($titles[$row['set']]) ?></small><?php endif ?></td>
-						<td class="<?= $row['result'] === 'pass' ? 'pass' : 'problem' ?>"><?= $row['result'] ?></td><td><?= $row['date'] ?><?= $row['by'] === 'auto' ? ' <small>(auto)</small>' : '' ?></td>
+						<td class="<?= $row['result'] === 'pass' ? 'pass' : 'problem' ?>"><?= $row['result'] ?></td><td class="fit"><?= $row['date'] ?><?= $row['by'] === 'auto' ? ' <small>(auto)</small>' : '' ?></td>
 						<td><details><summary role="button" class="secondary outline">Details</summary>
 							<ul>
 								<?php foreach ($row['outcomes'] as $key => $code): ?>

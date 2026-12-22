@@ -141,7 +141,7 @@
 	<?php endif ?>
 	<h2>Saved for Discovery <a href="/pack?what=seeds" role="button" class="secondary" data-tooltip="The review outcomes and the ignore list">Pack</a></h2>
 	<table>
-		<thead><tr><?= View::heading('set', 'Set') ?><?= View::heading('nvram', 'NVRAM bytes', 'class="number"') ?><?= View::heading('cfg', 'CFG') ?><?= View::heading('date', 'Saved') ?><th></th></tr></thead>
+		<thead><tr><?= View::heading('set', 'Set') ?><th class="number">NVRAM bytes</th><?= View::heading('cfg', 'CFG') ?><?= View::heading('date', 'Saved') ?><th></th></tr></thead>
 		<tbody>
 			<?php $files = $seeder->seeds() ?>
 			<?php foreach (View::page(View::sort($files)) as $name => $seed): ?>
@@ -149,8 +149,8 @@
 					<td><a href="<?= View::e(View::set((string) $name)) ?>"><?= View::e($name) ?></a><?php if (isset($titles[$name])): ?><br><small><?= View::e($titles[$name]) ?></small><?php endif ?></td>
 					<td class="number"><?= $seed['nvram'] ?? '-' ?></td>
 					<td><?= $seed['cfg'] ? 'yes' : '' ?></td>
-					<td><?= date('Y-m-d H:i', $seed['date']) ?></td>
-					<td>
+					<td class="fit"><?= date('Y-m-d H:i', $seed['date']) ?></td>
+					<td class="fit">
 						<form method="post" class="inline">
 							<input type="hidden" name="tab" value="set"><input type="hidden" name="set" value="<?= View::e($name) ?>">
 							<?php if ($active === null): ?>

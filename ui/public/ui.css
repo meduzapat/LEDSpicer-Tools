@@ -39,3 +39,5 @@ button.danger.outline { --pico-background-color: transparent; --pico-color: var(
 .table-tools details.dropdown summary { width: auto; }
 .table-tools ul { max-height: 60vh; overflow: auto; }
 .overflow-auto.expanded { width: 100vw; margin-left: calc(50% - 50vw); padding: 0 1rem; }
+/* Cells as wide as their content, on one line: dates, row actions. */
+td.fit { width: 1%; white-space: nowrap; }
