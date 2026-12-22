@@ -207,7 +207,7 @@ end
 
 local function test()
 	-- A seed in another mode booted in it: start over in the preferred one (mk's Coinage Source in CMOS).
-	if select(2, settings(tuning.dip)) then
+	if select(2, settings(tuning.dip, "", {})) then
 		machine:soft_reset()
 	end
 	-- A power cycled set boots once to set up its NVRAM, saved when MAME exits; the tests start from it.

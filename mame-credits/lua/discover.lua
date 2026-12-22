@@ -895,7 +895,8 @@ local function discover()
 	end
 	local result   = {status = "found", freeplay = "none", lockout_suspected = "no"}
 	local changed
-	result.requires, changed = settings(tuning.dip)
+	result.requires, changed = settings(tuning.dip, os.getenv("MAMECREDITS_SHAPE") or "",
+		os.getenv("MAMECREDITS_PRICING") == "coin2" and {patterns.coin2[1], patterns.coin1[1]} or patterns.coin1)
 	if changed then
 		softReset()
 	end

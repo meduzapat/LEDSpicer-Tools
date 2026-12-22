@@ -6,9 +6,10 @@
 #   find  what was seen
 #   note  anything else
 
-# Coinage in CMOS mode stops the boot for a key press.
-mk   must Coinage Source: Dipswitch (CMOS mode stops at boot for a key press)
-mk2  must Coinage Source: Dipswitch (CMOS mode stops at boot for a key press)
+# The boot stops for a key press when the NVRAM was not set up for the Coinage Source in use.
+mk   must Coinage Source: Dipswitch, the setting the profiler uses (boot stops for a key press on an NVRAM set up for CMOS)
+mk2  must Coinage Source: Dipswitch, the setting the profiler uses (boot stops for a key press on an NVRAM set up for CMOS)
 mk   find After switching CMOS to Dipswitch, COIN3 and COIN4 stop crediting
 term2 must Calibrate both guns once (factory CMOS opens the gun calibration at boot)
 term2 find Credits read from the on-screen CREDIT text, shown only on the attract credit screens
+midway/midwunit.cpp must Boot once to attract mode and quit: the first boot credits no coins

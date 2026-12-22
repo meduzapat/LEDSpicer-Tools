@@ -31,6 +31,3 @@ sega/segas18.cpp     quiet_boot=30
 # the interpreters reset fine and use the same RAM.
 konami/zr107.cpp@0.264 drc=0
 mausuke@0.264        drc=0
-
-# Dipswitch coinage keeps no readable credit count; CMOS coinage shows it as on-screen text (text/1).
-term2                dip=Coinage_Source:CMOS

@@ -7,6 +7,8 @@ namespace LEDSpicerTools\MameCredits;
 use LEDSpicerTools\Common\GameDataFile;
 use LEDSpicerTools\Common\Mame;
 use LEDSpicerTools\Common\Rules;
+use LEDSpicerTools\Common\ShapeDip;
+use LEDSpicerTools\Common\ShapeMap;
 
 /**
  * Selects sets, runs them in parallel through MAME and records every outcome: the credit search into results.tsv, or
@@ -27,6 +29,8 @@ final class Launcher {
 	private bool $interrupted = false;
 
 	private Hints $hints;
+
+	private MaxShape $shape;
 
 	private readonly Seeds $seeds;
 
@@ -76,6 +80,7 @@ final class Launcher {
 			return 0;
 		}
 		$this->hints = new Hints($machines, $this->options->hints, $results);
+		$this->shape = new MaxShape(ShapeDip::cached($this->mame, "$cache/shapes.tsv"), new ShapeMap(dirname(__DIR__, 2) . '/gamedata/config/shapes.txt'));
 		[$queue, $skipped, $left] = $this->queue($machines, $results, $written);
 		echo self::queueLine(count($queue), [...$skipped, ...$left]);
 
@@ -275,7 +280,7 @@ final class Launcher {
 		$this->seeds->place($machine, $tempDir);
 		$env   = match (true) {
 			$this->options->playing => self::playing($results->row($machine->name)),
-			$this->options->verify  => ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name))],
+			$this->options->verify  => ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name)), 'MAMECREDITS_PRICING' => self::pricing($results->row($machine->name))],
 			default                 => ['MAMECREDITS_HINTS' => $hinted ? $this->hints->for($machine, $results) : ''],
 		};
 		$blank = $this->options->playing
@@ -286,10 +291,21 @@ final class Launcher {
 			$machine,
 			$tempDir,
 			Job::command($this->mame, $machine, $tempDir, $this->script, $seconds, [...$this->tuning->arguments($machine), ...$this->options->extra]),
-			[...$env, 'MAMECREDITS_TUNING' => $this->tuning->lua($machine)],
+			[...$env, 'MAMECREDITS_TUNING' => $this->tuning->lua($machine), 'MAMECREDITS_SHAPE' => $this->shape->lua($machine->name)],
 			$blank,
 			$timeout
 		);
+	}
+
+	/**
+	 * The coinage a verify run boots with: 2 coins 1 credit when the counter steps whole credits on a start button
+	 * (a byte stepping with every coin event fails it), else the 1 coin 1 credit it was profiled with: a counter in
+	 * coin units (bin/N, text) or coins held per player (pool, extend, coin) steps on each coin.
+	 *
+	 * @param array<string, string> $row
+	 */
+	private static function pricing(array $row): string {
+		return !str_contains($row['encoding'], '/') && in_array($row['profile'], ['press', 'press_timer'], true) ? 'coin2' : 'coin1';
 	}
 
 	/**
@@ -336,6 +352,11 @@ final class Launcher {
 			'family'      => $family !== '' ? $family : $job->machine->cloneof,
 			'power_cycle' => $job->powerCycled ? 'yes' : 'no',
 		];
+		// Profiled on the widest machine, a success should prove every player listxml has: one that does not may need
+		// a seed with its players setting raised in NVRAM.
+		if ($row['status'] === Status::Success->value && $row['reason'] === ''
+			&& count(array_filter(explode('|', $row['start_field']))) < $job->machine->players)
+			$row['reason'] = 'fewer_players';
 		$this->hints->record($row);
 		$results->add($row);
 		$this->log($job, $row['set'], $row['status'] === Status::Error->value ? '' : null);

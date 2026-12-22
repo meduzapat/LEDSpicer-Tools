@@ -13,6 +13,7 @@ local here     = debug.getinfo(1, "S").source:match("^@(.-)[^/]*$")
 local Search   = dofile(here .. "search.lua")
 local Regions  = dofile(here .. "regions.lua")
 local settings = dofile(here .. "settings.lua")
+local patterns = dofile(here .. "patterns.lua")
 
 -- Per-set settings from config/tuning.txt, "name=value,...".
 local tuning = {}
@@ -232,7 +233,7 @@ end
 
 local function probe()
 	-- The settings the credit data was found with.
-	if select(2, settings(tuning.dip)) then
+	if select(2, settings(tuning.dip, os.getenv("MAMECREDITS_SHAPE") or "", patterns.coin1)) then
 		machine:soft_reset()
 	end
 	wait(BOOT)

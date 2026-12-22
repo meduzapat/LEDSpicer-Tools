@@ -53,6 +53,13 @@ One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search
 1. Preferred settings first (`prefer` in `lua/patterns.lua`, and a set's `dip=` tuning): Midway's Coinage Source
    goes to Dipswitch, as its CMOS mode complains at boot (mk, mk2). A set's `dip=` replaces a preferred setting on
    the same switch. The settings are stored as `requires`, and the plugin warns when the live ones differ.
+   Then the widest paid machine (`src/MaxShape.php`): every shape DIP (`common/src/ShapeDip.php`, mapped by
+   `gamedata/config/shapes.txt`) at its setting with the most players, then coin slots, the layout kept (gijoe,
+   rungun: 2 to 4 players). Not stored as `requires`: the counters do not depend on it, a smaller cabinet is trimmed
+   at publish.
+   Then the coinage switches at 1 coin 1 credit, the profiling base. A verify run of a whole credit counter started by
+   a button boots at 2 coins 1 credit instead: a byte stepping with every coin event fails it. Neither is stored as
+   `requires`: the plugin reads the credits the game counts, whatever its pricing.
    Then free play switches are turned off; a game with no paid setting ends as `freeplay_only`.
 2. **Hints** first: the set's own previous result, the parent, the BIOS family once 3 parents agree, then
    the set and its parent in the `--hints` file. A hint is confirmed by coins the way the search confirms a
@@ -135,6 +142,7 @@ never started has no `pool` row. A failed set keeps its evidence in
 | `success` | Counter found and a start spent credits. `verified` says whether a verify run confirmed it. |
 | `success:override` | Found, completed from `overrides.txt`. |
 | `success:partial` | A time limit ended the run: the players proven before it. |
+| `success:fewer_players` | Fewer players proven than listxml has: a players setting in NVRAM may need a seed. |
 | `found:no_spend` | Counter found, no input spent a credit: missed start, coins buying time, or a start by coin. |
 | `found:no_start` | Counter found, but presses only changed bytes that follow the inputs. |
 | `found:no_reaction` | Nothing stepped with the coins. |

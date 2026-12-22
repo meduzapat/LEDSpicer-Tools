@@ -27,7 +27,8 @@ if ($options->help) {
 }
 // The repository's config, then the user's own lines in <data>/config, which win on the same key.
 $config   = fn(string $name): array => [__DIR__ . "/config/$name", ...array_filter(["$options->data/config/$name"], 'is_file')];
-$mame     = new Mame('mame');
+// The first mame on PATH, by its full path: the shape cache is rebuilt when the binary is newer.
+$mame     = new Mame(current(array_filter(array_map(fn(string $directory): string => "$directory/mame", explode(':', getenv('PATH'))), 'is_executable')) ?: throw new \RuntimeException('No mame on PATH'));
 $ignore   = new Rules($config('ignore.txt'), false, $mame->version);
 $tuning   = new Tuning($config('tuning.txt'), $mame->version);
 $runner   = $options->pluginTest

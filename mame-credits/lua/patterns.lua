@@ -13,6 +13,7 @@ return {
 		{"^coinage source$", "^dipswitch$"},
 	},
 	coin1 = {"^1 coins?/1 credits?$"},
+	coin2 = {"^2 coins?/1 credits?$"},
 	-- Switches reported at launch, by kind; a capture in a pattern names the coin slot ("%1" in the kind).
 	dips = {
 		{kind = "coinage", "^coinage$"},
