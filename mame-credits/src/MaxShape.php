@@ -16,7 +16,7 @@ use LEDSpicerTools\Common\ShapeMap;
 final class MaxShape {
 
 	/**
-	 * @param array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> $sets ShapeDip::cached()
+	 * @param array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> $sets ShapeDip::read()
 	 */
 	public function __construct(private readonly array $sets, private readonly ShapeMap $map) {}
 

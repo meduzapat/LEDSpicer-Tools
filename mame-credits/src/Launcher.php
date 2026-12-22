@@ -80,7 +80,7 @@ final class Launcher {
 			return 0;
 		}
 		$this->hints = new Hints($machines, $this->options->hints, $results);
-		$this->shape = new MaxShape(ShapeDip::cached($this->mame, "$cache/shapes.tsv"), new ShapeMap(dirname(__DIR__, 2) . '/gamedata/config/shapes.txt'));
+		$this->shape = new MaxShape(ShapeDip::read("$cache/shapes.tsv"), new ShapeMap(dirname(__DIR__, 2) . '/gamedata/config/shapes.txt'));
 		[$queue, $skipped, $left] = $this->queue($machines, $results, $written);
 		echo self::queueLine(count($queue), [...$skipped, ...$left]);
 

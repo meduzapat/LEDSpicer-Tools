@@ -28,7 +28,7 @@ final class Tsv {
 	}
 
 	/**
-	 * Writes atomically: readers never see a partial file.
+	 * Writes atomically: readers never see a partial file, and two writers at once each write their own.
 	 *
 	 * @param string[] $columns
 	 * @param iterable<string[]> $rows
@@ -37,8 +37,10 @@ final class Tsv {
 		$content = self::line($columns);
 		foreach ($rows as $row)
 			$content .= self::line($row);
-		file_put_contents("$path.tmp", $content);
-		rename("$path.tmp", $path);
+		$temp = tempnam(dirname($path), basename($path) . '.');
+		file_put_contents($temp, $content);
+		chmod($temp, 0644);
+		rename($temp, $path);
 	}
 
 	/**

@@ -342,10 +342,14 @@ final class Pages {
 			$this->settings->save();
 			$directory = escapeshellarg($this->settings->mame);
 			$tools     = dirname(__DIR__, 2);
+			$mame      = $this->mame()->mame;
+			// The generator reads the cached -listxml dump instead of asking MAME again.
 			$this->runs->start("Publish $folder", "cd $directory\n"
 				. Run::section('gamedata')
 				. 'mkdir -p ' . escapeshellarg(dirname($_POST['gamedata'])) . "\n"
-				. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/gamedata/generate.php") . ' --mame ./mame'
+				. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/gamedata/generate.php")
+				. ' --listxml ' . escapeshellarg(Index::dump($mame, "{$this->settings->work}/cache/$folder")) . ' --catver ' . escapeshellarg($mame->catver)
+				. (is_file($mame->nplayers) ? ' --nplayers ' . escapeshellarg($mame->nplayers) : '')
 				. (is_file($machines) ? ' --machines ' . escapeshellarg($machines) : '') . ' --out ' . escapeshellarg($_POST['gamedata']) . "\n"
 				. Run::section($folder)
 				. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/mame-credits/discover.php")
@@ -671,17 +675,19 @@ final class Pages {
 	}
 
 	private function profiles(): Machines {
-		$mame = $this->mame();
-		$cache = "{$this->settings->work}/cache/{$this->folder()}";
-		$tools = dirname(__DIR__, 2);
+		$mame     = $this->mame();
+		$cache    = "{$this->settings->work}/cache/{$this->folder()}";
+		$tools    = dirname(__DIR__, 2);
+		// Index::load refreshes the shape cache too.
+		$machines = Index::load($mame->mame, $cache);
 		return new Machines(
 			"{$this->settings->work}/config/machines.txt",
 			$mame->cfg(),
 			$mame->nvram(),
 			$mame->mame->version,
 			new ShapeMap("$tools/gamedata/config/shapes.txt"),
-			ShapeDip::cached($mame->mame, "$cache/shapes.tsv"),
-			Index::load($mame->mame, $cache),
+			ShapeDip::read("$cache/shapes.tsv"),
+			$machines,
 			new Rules(["$tools/gamedata/config/overrides.txt"], true, $mame->mame->version),
 			is_file($mame->mame->nplayers) ? new Nplayers($mame->mame->nplayers) : null,
 			"{$this->settings->work}/machines"
@@ -715,7 +721,7 @@ final class Pages {
 	 * @return array<string, string>
 	 */
 	private function titles(?string $version): array {
-		return $version === null ? [] : MameDirectory::titles($this->settings->mame, "{$this->settings->work}/cache/$version/titles.tsv");
+		return $version === null ? [] : array_map(fn(array $machine): string => $machine['title'], Index::titles($this->mame()->mame, "{$this->settings->work}/cache/$version"));
 	}
 
 	/**
@@ -739,7 +745,8 @@ final class Pages {
 	 */
 	private function preparation(string $version, string $set): array {
 		$row      = $this->table($version)?->rows[$set] ?? null;
-		$coinage  = Coinage::cached($this->mame()->mame, "{$this->settings->work}/cache/$version/coinage.tsv")[$set] ?? Coinage::NONE;
+		Index::refresh($this->mame()->mame, "{$this->settings->work}/cache/$version");
+		$coinage  = Coinage::read("{$this->settings->work}/cache/$version/coinage.tsv")[$set] ?? Coinage::NONE;
 		$notes    = [];
 		if ($row !== null && "$row[status]:$row[reason]" === 'success:fewer_players')
 			$notes[] = ['must', 'Set the most players the game offers in its own menu: the profiler proved fewer than MAME lists'];

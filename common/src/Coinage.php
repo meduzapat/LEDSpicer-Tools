@@ -41,32 +41,12 @@ final class Coinage {
 	}
 
 	/**
-	 * Coinage by set from the cache; built from -listxml when missing or older than the binary.
+	 * Coinage by set, from the cache MameCredits\Index builds.
 	 *
 	 * @return array<string, string>
 	 */
-	public static function cached(Mame $mame, string $path): array {
-		if (!is_file($path) || filemtime($path) < filemtime($mame->binary))
-			self::build($mame, $path);
+	public static function read(string $path): array {
 		// Numeric set names ("1942") are integer keys: names stay as read.
 		return array_column(Tsv::read($path, self::COLUMNS), 1, 0);
-	}
-
-	private static function build(Mame $mame, string $path): void {
-		if (!is_dir(dirname($path)))
-			mkdir(dirname($path), 0777, true);
-		$xml = "$path.xml";
-		$mame->writeListXml($xml);
-		$reader = \XMLReader::open($xml);
-		$rows   = [];
-		while ($reader->read() && $reader->name !== 'machine');
-		while ($reader->name === 'machine') {
-			$node   = $reader->expand();
-			$rows[] = [$node->getAttribute('name'), self::fromXml($node)];
-			$reader->next('machine');
-		}
-		$reader->close();
-		unlink($xml);
-		Tsv::write($path, self::COLUMNS, $rows);
 	}
 }

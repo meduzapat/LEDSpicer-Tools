@@ -18,7 +18,6 @@ final class MameDirectoryTest extends TestCase {
 			-version)      echo "0.264 (mock)" ;;
 			-createconfig) printf 'rompath roms;/missing/abs\npluginspath plugins\ninipath .\ncfg_directory cfg\nnvram_directory nvram\n' > mame.ini; printf 'categorypath folders\n' > ui.ini ;;
 			-showconfig)   cat mame.ini ;;
-			-listfull)     printf 'Name:             Description:\n1942              "1942 (Revision B)"\nrobby             "The Adventures of Robby Roto!"\n' ;;
 		esac
 
 		SH;
@@ -46,18 +45,6 @@ final class MameDirectoryTest extends TestCase {
 			],
 			$directory->check()
 		);
-	}
-
-	public function testTitlesCachedUntilTheBinaryChanges(): void {
-		file_put_contents("$this->temp/mame", self::MAME);
-		chmod("$this->temp/mame", 0755);
-		$titles = ['1942' => '1942 (Revision B)', 'robby' => 'The Adventures of Robby Roto!'];
-		$this->assertSame($titles, MameDirectory::titles($this->temp, "$this->temp/cache/titles.tsv"));
-		file_put_contents("$this->temp/cache/titles.tsv", "set\ttitle\nrobby\tcached\n");
-		$this->assertSame(['robby' => 'cached'], MameDirectory::titles($this->temp, "$this->temp/cache/titles.tsv"));
-		touch("$this->temp/mame", time() + 1);
-		clearstatcache();
-		$this->assertSame($titles, MameDirectory::titles($this->temp, "$this->temp/cache/titles.tsv"));
 	}
 
 	public function testFetchKeepsOnlyTheFileItClaims(): void {

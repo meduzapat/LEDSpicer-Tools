@@ -200,7 +200,7 @@ cannot remove one.
 | `results/mame_<version>/plugin-tests/<set>/` | Events, MAME output and screens of a failed or errored `--plugin-test` set. |
 | `results/mame_<version>/credits.dat` | Verified entries only, consumed by the MAME plugin. |
 | `results/mame_<version>/logs/<set>.log` | MAME output of sets that ended in error (`<set>.playing.log` for `--playing`). |
-| `cache/mame_<version>/index.tsv` | Systems from `mame -listxml`, built once per version. |
+| `cache/mame_<version>/` | `listxml.xml.gz` (the `-listxml` dump) and the tables one pass over it builds: `index.tsv`, `shapes.tsv`, `coinage.tsv`, `titles.tsv`. Rebuilt together when one is missing, older than the binary or has other columns. |
 
 ## Known issues
 

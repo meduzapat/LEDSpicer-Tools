@@ -48,5 +48,6 @@ putenv('PHP_CLI_SERVER_WORKERS=4');
 // PHP ignores the system zone and falls back to UTC.
 $zone = getenv('TZ') ?: preg_replace('#^.*/zoneinfo/#', '', readlink('/etc/localtime'));
 echo "LEDSpicer Tools: http://$settings->host:$settings->port/ (working directory $work)\n";
-// -q: no line per request; errors still get one, from the router.
-pcntl_exec(PHP_BINARY, ['-q', '-d', "date.timezone=$zone", '-S', "$settings->host:$settings->port", '-t', __DIR__ . '/public', __DIR__ . '/router.php']);
+// -q: no line per request; errors still get one, from the router. No time limit: the first page after a MAME update
+// rebuilds the caches, longer than PHP's default 30 s.
+pcntl_exec(PHP_BINARY, ['-q', '-d', "date.timezone=$zone", '-d', 'max_execution_time=0', '-S', "$settings->host:$settings->port", '-t', __DIR__ . '/public', __DIR__ . '/router.php']);

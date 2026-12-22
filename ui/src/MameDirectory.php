@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace LEDSpicerTools\Ui;
 
 use LEDSpicerTools\Common\Mame;
-use LEDSpicerTools\Common\Tsv;
 use LEDSpicerTools\GameData\Catver;
 use LEDSpicerTools\GameData\Nplayers;
 
@@ -83,22 +82,6 @@ final class MameDirectory {
 			throw new \UnexpectedValueException("$source is not a $name: it has no " . self::SUPPORT[$name] . ' section');
 		}
 		rename("$target.tmp", $target);
-	}
-
-	/**
-	 * Title by set (mame -listfull) of the MAME in a directory, kept in the cache file until the binary changes.
-	 *
-	 * @return array<string, string>
-	 */
-	public static function titles(string $path, string $cache): array {
-		if (!is_file($cache) || filemtime($cache) < filemtime("$path/mame")) {
-			if (!is_dir(dirname($cache)))
-				mkdir(dirname($cache), 0777, true);
-			chdir($path);
-			preg_match_all('/^(\S+)\s+"(.*)"$/m', self::run(['./mame', '-listfull']), $titles);
-			Tsv::write($cache, ['set', 'title'], array_map(null, $titles[1], $titles[2]));
-		}
-		return array_column(Tsv::read($cache, ['set', 'title']), 1, 0);
 	}
 
 	/**

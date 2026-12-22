@@ -73,14 +73,11 @@ final class ShapeDip {
 	}
 
 	/**
-	 * Shape DIPs by set, with each set's parent and driver source file, from the cache; built from -listxml when
-	 * missing, older than the binary or of other columns.
+	 * Shape DIPs by set, with each set's parent and driver source file, from the cache MameCredits\Index builds.
 	 *
 	 * @return array<string, array{cloneof: string, sourcefile: string, dips: list<self>}>
 	 */
-	public static function cached(Mame $mame, string $path): array {
-		if (!is_file($path) || filemtime($path) < filemtime($mame->binary) || rtrim((new \SplFileObject($path))->fgets()) !== implode("\t", self::COLUMNS))
-			self::build($mame, $path);
+	public static function read(string $path): array {
 		$groups = [];
 		foreach (Tsv::read($path, self::COLUMNS) as $row)
 			$groups[$row[0]]["$row[3]\t$row[6]\t$row[7]"][] = $row;
@@ -97,30 +94,23 @@ final class ShapeDip {
 		return $sets;
 	}
 
-	private static function build(Mame $mame, string $path): void {
-		if (!is_dir(dirname($path)))
-			mkdir(dirname($path), 0777, true);
-		$xml = "$path.xml";
-		$mame->writeListXml($xml);
-		$reader = \XMLReader::open($xml);
-		$rows   = [];
-		while ($reader->read() && $reader->name !== 'machine');
-		while ($reader->name === 'machine') {
-			$node = $reader->expand();
-			foreach (self::fromXml($node) as $dip) {
-				foreach ($dip->settings as $value => $setting) {
-					$rows[] = [
-						$node->getAttribute('name'), $node->getAttribute('cloneof'), $node->getAttribute('sourcefile'),
-						$dip->kind, $dip->name, $dip->type, $dip->tag, (string) $dip->mask, (string) $value, $setting,
-						(string) (int) ($value === $dip->default),
-					];
-				}
+	/**
+	 * A `<machine>` element's cache rows: one per setting of each shape DIP.
+	 *
+	 * @return list<string[]>
+	 */
+	public static function rows(\DOMElement $machine): array {
+		$rows = [];
+		foreach (self::fromXml($machine) as $dip) {
+			foreach ($dip->settings as $value => $setting) {
+				$rows[] = [
+					$machine->getAttribute('name'), $machine->getAttribute('cloneof'), $machine->getAttribute('sourcefile'),
+					$dip->kind, $dip->name, $dip->type, $dip->tag, (string) $dip->mask, (string) $value, $setting,
+					(string) (int) ($value === $dip->default),
+				];
 			}
-			$reader->next('machine');
 		}
-		$reader->close();
-		unlink($xml);
-		Tsv::write($path, self::COLUMNS, $rows);
+		return $rows;
 	}
 
 	private static function kind(string $name): ?string {
