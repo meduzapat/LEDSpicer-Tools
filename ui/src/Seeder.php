@@ -73,7 +73,7 @@ final class Seeder {
 				copy("$this->directory/cfg/$set.cfg", "$scratch/cfg/$set.cfg");
 		}
 		Detached::start($scratch, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window'
-			. ' -nvram_directory ' . escapeshellarg("$scratch/nvram") . ' -cfg_directory ' . escapeshellarg("$scratch/cfg") . ') > log 2>&1');
+			. ' -nvram_directory ' . escapeshellarg("$scratch/nvram") . ' -cfg_directory ' . escapeshellarg("$scratch/cfg") . ') > log 2>&1; echo $? > exit');
 	}
 
 	/**
@@ -82,10 +82,9 @@ final class Seeder {
 	public function test(string $set, string $mame): void {
 		$scratch = $this->scratch($set);
 		$this->idle($set);
-		mkdir("$scratch/test");
+		mkdir("$scratch/test/cfg", 0777, true);
 		exec('cp -a ' . escapeshellarg("$scratch/nvram") . ' ' . escapeshellarg("$scratch/test/nvram"));
-		if (is_dir("$scratch/cfg"))
-			exec('cp -a ' . escapeshellarg("$scratch/cfg") . ' ' . escapeshellarg("$scratch/test/cfg"));
+		self::settings("$scratch/cfg/$set.cfg")?->save("$scratch/test/cfg/$set.cfg");
 		Detached::start("$scratch/test", '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window'
 			. ' -nvram_directory ' . escapeshellarg("$scratch/test/nvram") . ' -cfg_directory ' . escapeshellarg("$scratch/test/cfg") . ') > /dev/null 2>&1;'
 			. ' rm -rf ' . escapeshellarg("$scratch/test"));
@@ -93,9 +92,10 @@ final class Seeder {
 
 	/**
 	 * The set's session: null when not opened, else its MAME version, whether MAME is still open recording or
-	 * testing, the NVRAM files written with their sizes, whether a CFG was written and MAME's output.
+	 * testing, how it quit (null while open), the NVRAM files written with their sizes, the DIP switch and
+	 * configuration settings differing from the factory ones and MAME's output.
 	 *
-	 * @return ?array{version: string, from: string, open: bool, testing: bool, nvram: array<string, int>, cfg: bool, log: string}
+	 * @return ?array{version: string, from: string, open: bool, testing: bool, exit: ?int, nvram: array<string, int>, settings: int, log: string}
 	 */
 	public function session(string $set): ?array {
 		$scratch = $this->scratch($set);
@@ -106,34 +106,47 @@ final class Seeder {
 			foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$scratch/nvram/$set", \FilesystemIterator::SKIP_DOTS)) as $file)
 				$nvram[substr($file->getPathname(), strlen("$scratch/nvram/$set/"))] = $file->getSize();
 		return [
-			'version' => file_get_contents("$scratch/version"),
-			'from'    => file_get_contents("$scratch/from"),
-			'open'    => Detached::alive($scratch),
+			'version'  => file_get_contents("$scratch/version"),
+			'from'     => file_get_contents("$scratch/from"),
+			'open'     => Detached::alive($scratch),
 			// The copy's own rm -rf takes its pid file before the directory: testing until the directory is gone.
-			'testing' => is_dir("$scratch/test") && (!is_file("$scratch/test/pid") || Detached::alive("$scratch/test")),
-			'nvram'   => $nvram,
-			'cfg'     => is_file("$scratch/cfg/$set.cfg"),
-			'log'     => is_file("$scratch/log") ? file_get_contents("$scratch/log") : '',
+			'testing'  => is_dir("$scratch/test") && (!is_file("$scratch/test/pid") || Detached::alive("$scratch/test")),
+			'exit'     => is_file("$scratch/exit") ? (int) file_get_contents("$scratch/exit") : null,
+			'nvram'    => $nvram,
+			'settings' => is_file("$scratch/cfg/$set.cfg") ? self::settings("$scratch/cfg/$set.cfg")?->getElementsByTagName('port')->length ?? 0 : 0,
+			'log'      => is_file("$scratch/log") ? file_get_contents("$scratch/log") : '',
 		];
 	}
 
 	/**
-	 * The session's NVRAM, and its CFG when kept, replace the set's seed.
+	 * Gives the probe how the session's MAME quit, once it has.
 	 */
-	public function good(string $set, string $version, bool $keepCfg): void {
+	public function teach(string $set, NvramProbe $probe): void {
 		$scratch = $this->scratch($set);
-		if (!is_dir("$scratch/nvram/$set") && !$keepCfg)
-			throw new \LogicException("MAME wrote no NVRAM for $set: nothing to keep");
+		if (is_file("$scratch/exit"))
+			$probe->learn($set, (int) file_get_contents("$scratch/exit"), "$scratch/nvram", "$scratch/cfg");
+	}
+
+	/**
+	 * The session's NVRAM and DIP settings replace what the set had saved.
+	 */
+	public function good(string $set, string $version): void {
+		$scratch  = $this->scratch($set);
+		$settings = is_file("$scratch/cfg/$set.cfg") ? self::settings("$scratch/cfg/$set.cfg") : null;
+		if (!is_dir("$scratch/nvram/$set") && $settings === null)
+			throw new \LogicException("MAME wrote no NVRAM and no DIP settings for $set: nothing to keep");
 		if (is_dir("$scratch/nvram/$set")) {
 			exec('rm -rf ' . escapeshellarg("$this->directory/nvram/$set"));
 			if (!is_dir("$this->directory/nvram"))
 				mkdir("$this->directory/nvram");
 			rename("$scratch/nvram/$set", "$this->directory/nvram/$set");
 		}
-		if ($keepCfg) {
+		if (is_file("$this->directory/cfg/$set.cfg"))
+			unlink("$this->directory/cfg/$set.cfg");
+		if ($settings !== null) {
 			if (!is_dir("$this->directory/cfg"))
 				mkdir("$this->directory/cfg");
-			rename("$scratch/cfg/$set.cfg", "$this->directory/cfg/$set.cfg");
+			$settings->save("$this->directory/cfg/$set.cfg");
 		}
 		$this->record($set, $version, 'good', '');
 	}
@@ -230,6 +243,22 @@ final class Seeder {
 		else
 			Tsv::write($path, self::REVIEW, [$row]);
 		$this->discard($set);
+	}
+
+	/**
+	 * The CFG's DIP switch and configuration ports alone, MAME's way of keeping the settings differing from the
+	 * factory ones; null without any. Key maps, counters and video choices stay out.
+	 */
+	private static function settings(string $path): ?\DOMDocument {
+		$cfg = new \DOMDocument();
+		$cfg->load($path);
+		$xpath   = new \DOMXPath($cfg);
+		$setting = 'self::port[@type="DIPSWITCH" or @type="CONFIG"]';
+		if (!$xpath->query("/mameconfig/system/input/*[$setting]")->length)
+			return null;
+		foreach ($xpath->query("/mameconfig/system/*[not(self::input)] | /mameconfig/system/input/*[not($setting)]") as $node)
+			$node->parentNode->removeChild($node);
+		return $cfg;
 	}
 
 	private function scratch(string $set): string {

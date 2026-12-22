@@ -30,9 +30,9 @@
 		<a href="/plugin?<?= View::e(http_build_query(['set' => $set])) ?>" role="button" class="secondary">Test plugin</a>
 	</article>
 	<article>
-		<header><strong>Seed</strong></header>
-		<p><?= $seed === null ? 'None' : 'Saved ' . date('Y-m-d', $seed['date']) . ($seed['cfg'] ? ', with CFG' : '') ?><?= $review !== null ? '. Review: ' . View::e($review) : '' ?>.</p>
-		<a href="/seeds?<?= View::e(http_build_query(['tab' => 'set', 'set' => $set])) ?>" role="button" class="secondary"><?= $seed === null ? 'Create seed' : 'Edit seed' ?></a>
+		<header><strong>Discovery</strong></header>
+		<p><?= $seed === null ? 'Nothing saved' : 'Saved ' . date('Y-m-d', $seed['date']) . ': ' . implode(' and ', array_keys(array_filter(['NVRAM' => $seed['nvram'] !== null, 'DIP settings' => $seed['cfg']]))) ?><?= $review !== null ? '. Review: ' . View::e($review) : '' ?>.</p>
+		<a href="/seeds?<?= View::e(http_build_query(['tab' => 'set', 'set' => $set])) ?>" role="button" class="secondary">Prepare</a>
 	</article>
 	<?php if ($machines !== null): ?>
 		<article>

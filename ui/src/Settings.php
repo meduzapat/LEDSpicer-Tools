@@ -23,7 +23,9 @@ final class Settings {
 
 	public int
 		$port     = 16164,
-		$keepRuns = 10;
+		$keepRuns = 10,
+		// Rows on one page of a long list.
+		$rows     = 500;
 
 	private readonly string $path;
 
@@ -36,6 +38,7 @@ final class Settings {
 		$this->host     = $ini['host'];
 		$this->port     = (int) $ini['port'];
 		$this->keepRuns = (int) $ini['keep_runs'];
+		$this->rows     = (int) ($ini['rows'] ?? $this->rows);
 		$this->jobs     = $ini['jobs'] ?? '';
 		$this->user     = $ini['user'] ?? '';
 		$this->password = $ini['password'] ?? '';
@@ -67,7 +70,7 @@ final class Settings {
 
 	public function save(): void {
 		$content = '';
-		foreach (['host' => $this->host, 'port' => $this->port, 'keep_runs' => $this->keepRuns, 'jobs' => $this->jobs, 'user' => $this->user,
+		foreach (['host' => $this->host, 'port' => $this->port, 'keep_runs' => $this->keepRuns, 'rows' => $this->rows, 'jobs' => $this->jobs, 'user' => $this->user,
 			'password' => $this->password, 'mame' => $this->mame, 'dat' => $this->dat, 'gamedata' => $this->gameData] as $key => $value)
 			$content .= is_int($value) ? "$key = $value\n" : "$key = \"$value\"\n";
 		file_put_contents("$this->path.tmp", $content);

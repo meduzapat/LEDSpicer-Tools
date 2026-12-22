@@ -2,7 +2,7 @@
 <?php if ($version === null): ?>
 	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php elseif ($active === null): ?>
-	<p>Plays a set in a MAME window with the coinop plugin, from a fresh copy of its seed, and checks what the plugin
+	<p>Plays a set in a MAME window with the coinop plugin, from a fresh copy of its Deployment files, and checks what the plugin
 		reports. MAME opens on this computer's display.</p>
 	<?php foreach ($problems as [$message, $link, $blocking]): ?>
 		<p class="<?= $blocking ? 'problem' : 'warning' ?>"><?= View::e($message) ?>. <a href="<?= $link ?>">Fix it →</a></p>
@@ -10,9 +10,7 @@
 	<?php $launchable = !array_filter(array_column($problems, 2)) ?>
 	<?php if ($launchable): ?>
 		<form method="post" class="grid launch">
-			<input name="set" value="<?= View::e($set) ?>" list="sets" autocomplete="off" required aria-label="Set"
-				placeholder="Search <?= count($sets) ?> sets in credits.dat by set or title">
-			<datalist id="sets"><?php foreach ($sets as $option): ?><option value="<?= View::e($option) ?>"><?php endforeach ?></datalist>
+			<input name="set" value="<?= View::e($set) ?>" data-sets="dat" required aria-label="Set" placeholder="Search credits.dat by set or title">
 			<button name="action" value="launch">Launch</button>
 		</form>
 	<?php endif ?>

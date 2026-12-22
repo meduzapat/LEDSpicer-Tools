@@ -35,15 +35,15 @@ final class ViewTest extends TestCase {
 	}
 
 	public function testPagerLinksAroundThePage(): void {
-		$this->assertSame('', View::pager(View::ROWS, 1));
-		$pager = View::pager(View::ROWS * 3, 2);
+		$this->assertSame('', View::pager(View::$rows, 1));
+		$pager = View::pager(View::$rows * 3, 2);
 		$this->assertStringContainsString('Page 2 of 3', $pager);
 		$this->assertStringContainsString('page=1">Previous', $pager);
 		$this->assertStringContainsString('page=3">Next', $pager);
 	}
 
 	public function testPageKeepsNumericKeys(): void {
-		$rows = array_fill_keys(range(1, View::ROWS + 1), 'x');
-		$this->assertSame([View::ROWS + 1 => 'x'], View::page($rows, 2));
+		$rows = array_fill_keys(range(1, View::$rows + 1), 'x');
+		$this->assertSame([View::$rows + 1 => 'x'], View::page($rows, 2));
 	}
 }

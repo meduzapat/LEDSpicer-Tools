@@ -14,8 +14,8 @@ final class View {
 	/// Log lines the run page shows.
 	public const TAIL = 20;
 
-	/// Rows per page of a long table.
-	public const ROWS = 500;
+	/// Rows per page of a long table: the setting, set once per request.
+	public static int $rows = 500;
 
 	/// Navigation: label and icon (ui/public/icons/<icon>.png) by path.
 	public const NAV = [
@@ -130,7 +130,7 @@ final class View {
 	 * Page links under a long table; nothing when it fits one page.
 	 */
 	public static function pager(int $total, int $page): string {
-		$pages = (int) ceil($total / self::ROWS);
+		$pages = (int) ceil($total / self::$rows);
 		if ($pages < 2)
 			return '';
 		$link = fn(int $to, string $label): string => '<a href="' . self::e(self::here(['page' => $to])) . "\">$label</a>";
@@ -147,7 +147,7 @@ final class View {
 	 * @return array<array-key, T>
 	 */
 	public static function page(array $rows, int $page): array {
-		return array_slice($rows, ($page - 1) * self::ROWS, self::ROWS, true);
+		return array_slice($rows, ($page - 1) * self::$rows, self::$rows, true);
 	}
 
 	public static function redirect(string $location): void {

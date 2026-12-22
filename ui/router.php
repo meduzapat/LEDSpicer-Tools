@@ -21,7 +21,8 @@ spl_autoload_register(function (string $class): void {
 	require __DIR__ . $directories[$tool] . "$name.php";
 });
 
-$settings = new Settings(getenv('LEDSPICER_TOOLS_WORK'));
+$settings   = new Settings(getenv('LEDSPICER_TOOLS_WORK'));
+View::$rows = $settings->rows;
 
 // DNS rebinding reaches this server under an attacker's name: only IP addresses, localhost and the configured host are ours.
 // Cross-site forms: browsers send Origin on every POST, and pages cannot change it.
@@ -72,6 +73,7 @@ try {
 		'/plugin'      => $pages->pluginTest(),
 		'/plugin/live' => $pages->pluginLive(),
 		'/list'        => $pages->list(),
+		'/sets'        => $pages->setSearch(),
 		default        => throw new \InvalidArgumentException("No page $path"),
 	};
 }

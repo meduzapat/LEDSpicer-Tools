@@ -9,7 +9,7 @@
 		'Profile all again'    => [['force'], 'Every set again, replacing its result: after a profiler update', ''],
 		'Verify results'       => [['verify'], 'Checks new successes once more; only verified ones go to credits.dat', ''],
 		'Retry failed sets'    => [['retry-errors'], 'Sets whose last run ended in a timeout or crash', ''],
-		'Profile a list again' => [['force'], 'The sets of a list, replacing their results: rerun lists, freshly seeded sets', 'list'],
+		'Profile a list again' => [['force'], 'The sets of a list, replacing their results: rerun lists, freshly prepared sets', 'list'],
 	] ?>
 	<p class="inline">
 		<?php foreach ($presets as $name => [$flags, $tip, $focus]): ?>

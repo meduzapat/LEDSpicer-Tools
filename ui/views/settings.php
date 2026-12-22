@@ -20,6 +20,7 @@
 	</fieldset>
 	<div class="grid">
 		<label>Runs kept in the history <input name="keep_runs" type="number" min="1" value="<?= $settings->keepRuns ?>" required></label>
+		<label>Rows per page <input name="rows" type="number" min="1" value="<?= $settings->rows ?>" required></label>
 		<label>Profiler jobs <input name="jobs" type="number" min="1" value="<?= $settings->jobs ?>" placeholder="CPU count"></label>
 	</div>
 	<p><small>Working directory: <code><?= View::e($settings->work) ?></code>. Address and port apply on the next start of serve.php.</small></p>

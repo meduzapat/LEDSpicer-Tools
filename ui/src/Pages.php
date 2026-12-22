@@ -59,6 +59,7 @@ final class Pages {
 			$this->settings->host     = $_POST['host'];
 			$this->settings->port     = (int) $_POST['port'];
 			$this->settings->keepRuns = (int) $_POST['keep_runs'];
+			$this->settings->rows     = (int) $_POST['rows'];
 			$this->settings->jobs     = $_POST['jobs'];
 			$this->settings->mame     = $_POST['mame'] === '' ? '' : (realpath(rtrim($_POST['mame'], '/')) ?: throw new \InvalidArgumentException("No such directory: $_POST[mame]"));
 			// Login fields are disabled, so not sent, on a loopback address; an empty password keeps the saved one.
@@ -391,7 +392,7 @@ final class Pages {
 				'open'       => $seeder->open($set, $version, $this->settings->mame, false),
 				'open_seed'  => $seeder->open($set, $version, $this->settings->mame, true),
 				'guide'      => SeedingGuide::add("{$this->settings->work}/config/seeding.txt", trim($_POST['key']), $_POST['kind'], $_POST['text']),
-				'good'       => $seeder->good($set, $version, isset($_POST['cfg'])),
+				'good'       => $seeder->good($set, $version),
 				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
 				'ignore'     => $seeder->ignore($set, $version, $_POST['cause'], $_POST['note']),
 				'skip'       => $seeder->discard($set),
@@ -414,6 +415,14 @@ final class Pages {
 		$sets    = !$running ? [] : (isset(self::QUEUES[$source]) ? $this->resultSets($version, $source) : $this->lists->get($source));
 		$queue   = $all ? $sets : $seeder->queue($sets);
 		$after   = array_search($_GET['after'] ?? null, $queue, true);
+		$set     = $active ?? $_GET['set'] ?? ($tab === 'queue' ? $queue[$after === false ? 0 : $after + 1] ?? null : null);
+		// The set's kind: NVRAM, DIP settings alone, or MAME's output when it fails on the set.
+		$nvram   = null;
+		if ($version !== null && $set !== null) {
+			$probe = new NvramProbe("{$this->settings->work}/cache/$version/nvram.tsv", $this->settings->mame);
+			$seeder->teach($set, $probe);
+			$nvram = $probe->has($set);
+		}
 		View::render('seeds', 'Prepare for Discovery', [
 			'version'  => $version,
 			'tab'      => $tab,
@@ -423,7 +432,8 @@ final class Pages {
 			'back'     => $back,
 			'lists'    => array_keys($this->lists->all()),
 			'queue'    => $queue,
-			'set'      => $active ?? $_GET['set'] ?? ($tab === 'queue' ? $queue[$after === false ? 0 : $after + 1] ?? null : null),
+			'set'      => $set,
+			'nvram'    => $nvram,
 			'active'   => $active,
 			'seeder'   => $seeder,
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
@@ -481,7 +491,6 @@ final class Pages {
 			'active'   => $active,
 			'test'     => $test,
 			'problems' => $idle ? $this->pluginProblems($version) : [],
-			'sets'     => $idle ? $this->pluginSets($version) : [],
 			'titles'   => $this->titles($version),
 		]);
 	}
@@ -530,6 +539,24 @@ final class Pages {
 	 *
 	 * @return string[]
 	 */
+	/**
+	 * Set fields' suggestions: up to 50 "<set>: <title>" holding the text, of the version's machines or (scope dat) of
+	 * the plugin's credits.dat; sets starting with it first.
+	 */
+	public function setSearch(): void {
+		$version = $this->folder();
+		$text    = strtolower($_GET['q']);
+		$titles  = $this->titles($version);
+		$options = match ($_GET['scope']) {
+			'all' => array_map(fn(int|string $set, string $title): string => "$set: $title", array_keys($titles), $titles),
+			'dat' => $this->pluginSets($version),
+		};
+		$found = array_filter($options, fn(string $option): bool => str_contains(strtolower($option), $text));
+		$first = array_filter($found, fn(string $option): bool => str_starts_with(strtolower($option), $text));
+		header('Content-Type: application/json');
+		echo json_encode(array_slice([...$first, ...array_diff_key($found, $first)], 0, 50));
+	}
+
 	private function pluginSets(string $version): array {
 		$dat  = $this->mame()->plugin() . '/credits.dat';
 		if (!is_file($dat))

@@ -20,14 +20,15 @@ final class SettingsTest extends TestCase {
 		$settings           = new Settings($this->temp);
 		$settings->host     = '0.0.0.0';
 		$settings->keepRuns = 5;
+		$settings->rows     = 50;
 		$settings->jobs     = '8';
 		$settings->gameData = '/g/gameData.xml';
 		$settings->mame     = '/home/a b/$HOME;mame';
 		$settings->save();
 		$read = new Settings($this->temp);
 		$this->assertSame(
-			['0.0.0.0', 16164, 5, '8', '/g/gameData.xml', '/home/a b/$HOME;mame'],
-			[$read->host, $read->port, $read->keepRuns, $read->jobs, $read->gameData, $read->mame]
+			['0.0.0.0', 16164, 5, 50, '8', '/g/gameData.xml', '/home/a b/$HOME;mame'],
+			[$read->host, $read->port, $read->keepRuns, $read->rows, $read->jobs, $read->gameData, $read->mame]
 		);
 		$this->assertSame("$this->temp/output/credits-0289.dat", $read->dat('mame_0289'));
 		$read->dat = '/p/coinop/credits.dat';

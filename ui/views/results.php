@@ -12,7 +12,7 @@
 					<option value="<?= View::e($result) ?>" <?= $result === $status ? 'selected' : '' ?>><?= View::e("$result ($count)") ?></option>
 				<?php endforeach ?>
 			</select>
-			<input type="search" name="search" value="<?= View::e($search) ?>" placeholder="Set, family or title">
+			<input type="search" name="search" value="<?= View::e($search) ?>" data-sets="all" placeholder="Set, family or title">
 		</div>
 	</form>
 	<form method="post">

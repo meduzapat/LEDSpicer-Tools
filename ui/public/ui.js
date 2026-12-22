@@ -175,3 +175,24 @@ if (host) {
 	const login = document.getElementById('login');
 	host.oninput = () => login.hidden = login.disabled = host.value === 'localhost' || host.value === '::1' || host.value.startsWith('127.');
 }
+
+// Set fields: suggest "<set>: <title>" as you type; a picked suggestion leaves the set name alone.
+for (const field of document.querySelectorAll('input[data-sets]')) {
+	const list = document.createElement('datalist');
+	list.id = `${field.name}-sets`;
+	field.after(list);
+	field.setAttribute('list', list.id);
+	field.autocomplete = 'off';
+	let timer;
+	field.addEventListener('input', () => {
+		if ([...list.options].some((option) => option.value === field.value)) {
+			field.value = field.value.split(': ')[0];
+			return;
+		}
+		clearTimeout(timer);
+		timer = setTimeout(async () => {
+			const options = await (await fetch(`/sets?scope=${field.dataset.sets}&q=${encodeURIComponent(field.value)}`)).json();
+			list.replaceChildren(...options.map((option) => new Option(option, option)));
+		}, 200);
+	});
+}

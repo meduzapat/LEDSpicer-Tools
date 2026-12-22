@@ -6,7 +6,7 @@
 	$hidden = '<input type="hidden" name="filter" value="' . View::e($filter) . '"><input type="hidden" name="search" value="' . View::e($search) . '">';
 	?>
 	<p>The Deployment profile: how each set's cabinet is set up, its factory shape and what you changed. Publish writes
-		it into gameData. MAME's own nvram and cfg are the set's Deployment files: start them from the Discovery seed,
+		it into gameData. MAME's own nvram and cfg are the set's Deployment files: start them from the Discovery files,
 		and Save sets the DIP switches in MAME's cfg.</p>
 	<?php if ($set !== null): ?>
 		<?php $set = (string) $set ?>
@@ -61,7 +61,7 @@
 			<?php else: ?>
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
-					<button name="action" value="start" class="secondary" data-tooltip="Copy the Discovery seed into MAME's own nvram and cfg, then set the DIPs saved here">Start from Discovery</button>
+					<button name="action" value="start" class="secondary" data-tooltip="Copy the Discovery files into MAME's own nvram and cfg, then set the DIPs saved here">Start from Discovery</button>
 					<label data-tooltip="MAME has its own files for this set: start them over"><input type="checkbox" name="replace"> Replace what MAME has</label>
 					<button name="action" value="open" class="secondary" data-tooltip="MAME with the Deployment files: what you change stays, and this run tests nothing">Launch</button>
 					<button name="action" value="test" class="secondary" data-tooltip="MAME with a throwaway copy of the Deployment files">Test</button>
@@ -79,7 +79,7 @@
 					<option value="<?= $value ?>" <?= $value === $filter ? 'selected' : '' ?>><?= $label ?></option>
 				<?php endforeach ?>
 			</select>
-			<input type="search" name="search" value="<?= View::e($search) ?>" placeholder="Set or title">
+			<input type="search" name="search" value="<?= View::e($search) ?>" data-sets="all" placeholder="Set or title">
 		</div>
 	</form>
 	<p class="inline"><?= $total ?> sets.

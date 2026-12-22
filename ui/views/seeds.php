@@ -8,10 +8,13 @@
 		? '<input type="hidden" name="source" value="' . View::e($source) . '">' . ($all ? '<input type="hidden" name="all" value="1">' : '')
 		: '');
 	$seeded = $set !== null && $seeder->seeded((string) $set);
+	// What the set keeps: NVRAM (its own memory) or only the DIP settings in its CFG; unknown while MAME fails on it.
+	$what   = $nvram === false ? 'CFG' : 'NVRAM';
 	?>
-	<p>Sets the profiler cannot fully prepare itself get their discovery seed here: a set's NVRAM, and its CFG when kept,
-		saved right after a setup by hand (first boot, most players, 1 coin / 1 credit), with no coins. Every profiler run
-		starts that set from a copy of it. MAME opens on this computer's display.</p>
+	<p>Sets the profiler cannot fully prepare itself are set up here by hand (first boot, most players, 1 coin /
+		1 credit), with no coins: their NVRAM, and the DIP switches and machine configuration in their CFG, are saved for
+		Discovery. Every profiler run starts that set from a copy of them. Machines without NVRAM keep their settings in
+		DIP switches alone. MAME opens on this computer's display.</p>
 	<div class="tabs">
 		<a href="/seeds?tab=queue" role="button" class="<?= $tab === 'queue' ? '' : 'secondary outline' ?>">Queue</a>
 		<a href="/seeds?tab=set" role="button" class="<?= $tab === 'set' ? '' : 'secondary outline' ?>">Single set</a>
@@ -30,7 +33,7 @@
 						<?php endforeach ?>
 					</select>
 				</label>
-				<label data-tooltip="Sets already seeded or reviewed come back, e.g. to keep a CFG they lack"><input type="checkbox" name="all" value="1"> Include sets with an outcome</label>
+				<label data-tooltip="Sets already saved or reviewed come back, e.g. to change their settings"><input type="checkbox" name="all" value="1"> Include sets with an outcome</label>
 				<button>Start</button>
 			</form>
 		<?php else: ?>
@@ -44,7 +47,7 @@
 		<form method="get">
 			<input type="hidden" name="tab" value="set">
 			<fieldset role="group" <?= $active !== null ? 'disabled' : '' ?>>
-				<input name="set" pattern="\w+" value="<?= View::e((string) ($set ?? '')) ?>" placeholder="Any set, e.g. to change its DIP switches and profile it again" aria-label="Set" required>
+				<input name="set" pattern="\w+" value="<?= View::e((string) ($set ?? '')) ?>" data-sets="all" placeholder="Any set, e.g. to change its DIP switches and profile it again" aria-label="Set" required>
 				<button class="secondary">Show</button>
 			</fieldset>
 		</form>
@@ -57,17 +60,22 @@
 			<?php if ($notes): ?>
 				<ul><?php foreach ($notes as [$kind, $text]): ?><li <?= $kind === 'must' ? 'class="problem"' : '' ?>><strong><?= $kind ?></strong> <?= View::e($text) ?></li><?php endforeach ?></ul>
 			<?php endif ?>
+			<?php if (is_string($nvram)): ?>
+				<p class="problem">MAME fails on this set, so whether it keeps NVRAM is unknown:</p>
+				<pre><?= View::e($nvram) ?></pre>
+			<?php endif ?>
 			<?php if ($session === null): ?>
+				<?php $saved = $seeded ? $seeder->seeds()[$set] : null ?>
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
-					<p><strong>Seed:</strong> <?= $seeded ? 'saved' . ($seeder->seeds()[$set]['cfg'] ? ', with CFG' : '') : 'none' ?></p>
+					<p><strong>Saved:</strong> <?= $saved === null ? 'nothing' : implode(' and ', array_keys(array_filter(['NVRAM' => $saved['nvram'] !== null, 'DIP settings' => $saved['cfg']]))) ?></p>
 					<?php if ($seeded): ?>
-						<button name="action" value="open_seed" data-tooltip="Open MAME from a copy of the seed, to change its settings">Edit seed</button>
+						<button name="action" value="open_seed" data-tooltip="Open MAME from a copy of what is saved, to change its settings">Edit <?= $what ?></button>
 					<?php endif ?>
-					<button name="action" value="open" class="<?= $seeded ? 'secondary' : '' ?>" data-tooltip="Open MAME from empty NVRAM, as a first boot">Create seed</button>
+					<button name="action" value="open" class="<?= $seeded ? 'secondary' : '' ?>" data-tooltip="<?= $what === 'CFG' ? 'Open MAME with factory DIP switches' : 'Open MAME from empty NVRAM, as a first boot' ?>">Create <?= $what ?></button>
 					<?php if ($seeded): ?>
-						<button name="action" value="delete" class="danger" data-tooltip="Delete the seed's NVRAM and CFG: the profiler boots the set empty">Delete seed</button>
-						<?php if ($seeder->seeds()[$set]['cfg']): ?>
+						<button name="action" value="delete" class="danger" data-tooltip="<?= $what === 'CFG' ? 'Delete the CFG: the profiler boots factory DIP switches' : 'Delete the NVRAM and CFG: the profiler boots the set empty' ?>">Delete <?= $what ?></button>
+						<?php if ($what === 'NVRAM' && $saved['cfg']): ?>
 							<button name="action" value="delete_cfg" class="danger outline" data-tooltip="Delete the CFG alone: the NVRAM stays, DIPs go back to their defaults">Delete CFG</button>
 						<?php endif ?>
 					<?php endif ?>
@@ -77,28 +85,35 @@
 				</form>
 			<?php elseif ($session['open']): ?>
 				<p id="reload" aria-busy="true">Waiting for MAME results.</p>
-				<p>Set the game up. Press <kbd>Shift</kbd>+<kbd>F3</kbd> (hard reset, like a power cycle): it should not ask for
-					setup again when the game starts. Insert no coins. Quit with <kbd>Esc</kbd>.</p>
+				<?php if ($what === 'CFG'): ?>
+					<p>Set the DIP switches and machine configuration in MAME's menu (<kbd>Tab</kbd>). Insert no coins. Quit with <kbd>Esc</kbd>.</p>
+				<?php else: ?>
+					<p>Set the game up. Press <kbd>Shift</kbd>+<kbd>F3</kbd> (hard reset, like a power cycle): it should not ask for
+						setup again when the game starts. Insert no coins. Quit with <kbd>Esc</kbd>.</p>
+				<?php endif ?>
 			<?php elseif ($session['testing']): ?>
 				<p id="reload" aria-busy="true">Testing the recording: MAME plays a throwaway copy. Quit MAME to come back here.</p>
 			<?php else: ?>
 				<p>
-					NVRAM: <?= $session['nvram'] ? implode(', ', array_map(fn(string $file, int $size): string => View::e($file) . " ($size bytes)", array_keys($session['nvram']), $session['nvram'])) : 'none written' ?>.
-					CFG: <?= $session['cfg'] ? 'written' : 'none' ?>.
+					<?php if ($what === 'NVRAM'): ?>
+						NVRAM: <?= $session['nvram'] ? implode(', ', array_map(fn(string $file, int $size): string => View::e($file) . " ($size bytes)", array_keys($session['nvram']), $session['nvram'])) : 'none written' ?>.
+					<?php endif ?>
+					DIP settings differing from the factory ones: <?= $session['settings'] ?>.
+					<?= $session['exit'] ? "MAME quit with error {$session['exit']}." : '' ?>
 				</p>
 				<?php if (trim($session['log']) !== ''): ?>
 					<pre><?= View::e($session['log']) ?></pre>
 				<?php endif ?>
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
-					<label data-tooltip="MAME writes a CFG on every exit: DIP switches, jumpers, but also any key you remapped"><input type="checkbox" name="cfg" <?= $session['cfg'] ? 'checked' : 'disabled' ?>> Keep CFG</label>
-					<button name="action" value="good" <?= $session['nvram'] || $session['cfg'] ? '' : 'disabled' ?> data-tooltip="Save this recording as the set's seed">Save seed</button>
-					<button name="action" value="test" class="secondary" <?= $session['nvram'] ? '' : 'disabled' ?> data-tooltip="Play the recording in a throwaway copy">Test</button>
-					<button name="action" value="<?= $session['from'] === 'seed' ? 'open_seed' : 'open' ?>" class="secondary" data-tooltip="Discard this recording and start again <?= $session['from'] === 'seed' ? 'from the seed' : 'from empty NVRAM' ?>">Rerun</button>
+					<?php $recorded = $session['nvram'] || $session['settings'] ?>
+					<button name="action" value="good" <?= $recorded ? '' : 'disabled' ?> data-tooltip="Save this recording for Discovery: the NVRAM and the DIP settings, never key maps or counters">Save <?= $what ?></button>
+					<button name="action" value="test" class="secondary" <?= $recorded ? '' : 'disabled' ?> data-tooltip="Play the recording in a throwaway copy">Test</button>
+					<button name="action" value="<?= $session['from'] === 'seed' ? 'open_seed' : 'open' ?>" class="secondary" data-tooltip="Discard this recording and start again <?= $session['from'] === 'seed' ? 'from what is saved' : ($what === 'CFG' ? 'from factory DIP switches' : 'from empty NVRAM') ?>">Rerun</button>
 					<button name="action" value="skip" class="secondary" data-tooltip="Discard this recording<?= $tab === 'queue' ? '; the set comes back next time' : '' ?>"><?= $tab === 'queue' ? 'Skip' : 'Discard' ?></button>
 				</form>
-				<p><small>Save seed keeps this recording as the seed. Test plays it in a throwaway copy to check the setup holds; the
-					recording stays as it is. Rerun starts over the same way this session started. <?= $tab === 'queue' ? 'Skip decides later: the set shows up again next time.' : 'Discard drops the recording; the seed stays as it was.' ?></small></p>
+				<p><small>Save <?= $what ?> keeps this recording for Discovery. Test plays it in a throwaway copy to check the setup holds; the
+					recording stays as it is. Rerun starts over the same way this session started. <?= $tab === 'queue' ? 'Skip decides later: the set shows up again next time.' : 'Discard drops the recording; what is saved stays as it was.' ?></small></p>
 			<?php endif ?>
 			<?php if (!$session || !$session['open'] && !$session['testing']): ?>
 				<form method="post">
@@ -109,7 +124,7 @@
 							<?php foreach (Seeder::CAUSES as $cause): ?><option><?= $cause ?></option><?php endforeach ?>
 						</select>
 						<button name="action" value="ignore" class="secondary">Ignore</button>
-						<button name="action" value="not_needed" class="secondary">Seed not needed</button>
+						<button name="action" value="not_needed" class="secondary">Not needed</button>
 					</fieldset>
 				</form>
 			<?php endif ?>
@@ -124,7 +139,7 @@
 			</form>
 		</article>
 	<?php endif ?>
-	<h2>Seeds <a href="/pack?what=seeds" role="button" class="secondary" data-tooltip="The review outcomes and the ignore list">Pack</a></h2>
+	<h2>Saved for Discovery <a href="/pack?what=seeds" role="button" class="secondary" data-tooltip="The review outcomes and the ignore list">Pack</a></h2>
 	<table>
 		<thead><tr><th>Set</th><th class="number">NVRAM bytes</th><th>CFG</th><th>Saved</th><th></th></tr></thead>
 		<tbody>
@@ -141,7 +156,7 @@
 								<a href="/seeds?<?= View::e(http_build_query(['tab' => 'set', 'set' => $name])) ?>" role="button" class="secondary">Edit</a>
 							<?php endif ?>
 							<button name="action" value="profile" class="secondary" <?= $busy ? 'disabled' : '' ?>>Profile now</button>
-							<button name="action" value="delete" class="danger outline" <?= $active !== null ? 'disabled' : '' ?>>Delete seed</button>
+							<button name="action" value="delete" class="danger outline" <?= $active !== null ? 'disabled' : '' ?>>Delete</button>
 						</form>
 					</td>
 				</tr>
