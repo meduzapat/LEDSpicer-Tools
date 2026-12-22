@@ -70,6 +70,24 @@ final class Lists {
 		return preg_split('/[\s,]+/', preg_replace('/#.*/', '', $text), -1, PREG_SPLIT_NO_EMPTY);
 	}
 
+	/**
+	 * Sets of this MAME version spelled close to a name it lacks: at most 5 within 2 edits, closest first, a
+	 * parent before its clones, then the longest common start.
+	 *
+	 * @param array<string, Machine> $machines
+	 * @return list<string>
+	 */
+	public static function candidates(string $name, array $machines): array {
+		$ranks = [];
+		foreach ($machines as $set => $machine) {
+			$distance = levenshtein($name, (string) $set);
+			if ($distance <= 2)
+				$ranks[$set] = [$distance, $machine->cloneof !== '', -strspn($name ^ (string) $set, "\0"), (string) $set];
+		}
+		asort($ranks);
+		return array_map('strval', array_slice(array_keys($ranks), 0, 5));
+	}
+
 	public function delete(string $name): void {
 		unlink($this->path($name));
 	}

@@ -486,21 +486,32 @@ final class Pages {
 	public function list(): void {
 		$name = $_REQUEST['name'];
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			if ($_POST['action'] === 'delete')
-				$this->lists->delete($name);
-			else
-				$this->lists->save($name, Lists::parse($_POST['sets']));
+			match ($_POST['action']) {
+				'delete' => $this->lists->delete($name),
+				'save'   => $this->lists->save($name, Lists::parse($_POST['sets'])),
+				// Each unknown name is kept, removed, or replaced by a candidate or a set typed in.
+				'review' => $this->lists->save($name, array_merge(...array_map(fn(string $set): array => match ($choice = $_POST['choice'][$set] ?? 'keep') {
+					'keep'   => [$set],
+					'remove' => [],
+					'other'  => Lists::parse($_POST['other'][$set]),
+					default  => [$choice],
+				}, $this->lists->get($name)))),
+			};
 			View::redirect($_POST['action'] === 'delete' ? '/lists' : '/list?name=' . urlencode($name));
 			return;
 		}
-		$sets   = $this->lists->get($name);
-		$folder = $this->folder();
+		$sets    = $this->lists->get($name);
+		$folder  = $this->folder();
+		$titles  = $this->titles($folder);
+		// Lists outlive MAME versions: names this one lacks stay until reviewed.
+		$unknown = $folder === null ? [] : array_values(array_diff($sets, array_map('strval', array_keys($titles))));
+		$index   = $unknown ? Index::load($this->mame()->mame, "{$this->settings->work}/cache/$folder") : [];
 		View::render('list', $name, [
-			'name'    => $name,
-			'sets'    => $sets,
-			'folder'  => $folder,
-			// Lists outlive MAME versions: names this one lacks are kept, shown apart.
-			'unknown' => $folder === null ? [] : array_values(array_diff($sets, array_map('strval', array_keys($this->titles($folder))))),
+			'name'       => $name,
+			'sets'       => $sets,
+			'folder'     => $folder,
+			'titles'     => $titles,
+			'candidates' => array_combine($unknown, array_map(fn(string $set): array => Lists::candidates($set, $index), $unknown)),
 		]);
 	}
 

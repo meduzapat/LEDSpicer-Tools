@@ -57,4 +57,11 @@ final class ListsTest extends TestCase {
 	public function testParseSkipsCommentsAndSplitsOnSpacesCommasAndLines(): void {
 		$this->assertSame(['pacman', 'robby', '1942', 'galaga'], Lists::parse("# picks\npacman\nrobby  # free\n1942, galaga\n\n"));
 	}
+
+	public function testCandidatesAreNamesWithinTwoEditsClosestFirst(): void {
+		$machines = \LEDSpicerTools\MameCredits\Index::load(new \LEDSpicerTools\Common\Mame(__DIR__ . '/../../mocks/mame'), $this->temp);
+		$this->assertSame('ok', Lists::candidates('ok2', $machines)[0]);
+		$this->assertSame(['okclone'], Lists::candidates('okclon', $machines));
+		$this->assertSame([], Lists::candidates('zzzzqqq', $machines));
+	}
 }

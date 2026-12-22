@@ -41,3 +41,6 @@ button.danger.outline { --pico-background-color: transparent; --pico-color: var(
 .overflow-auto.expanded { width: 100vw; margin-left: calc(50% - 50vw); padding: 0 1rem; }
 /* Cells as wide as their content, on one line: dates, row actions. */
 td.fit { width: 1%; white-space: nowrap; }
+/* Choices on one line: the list page's review of unknown names. */
+td.choices label { display: inline-flex; align-items: center; gap: .3rem; margin: 0 1rem .3rem 0; }
+td.choices input:not([type=radio]) { width: 12rem; margin: 0; }
