@@ -53,11 +53,69 @@ final class Index {
 	}
 
 	/**
+	 * Every table is there, not older than the binary and of the expected columns.
+	 */
+	public static function fresh(Mame $mame, string $cacheDir): bool {
+		$built = filemtime($mame->binary);
+		foreach (self::tables() as $name => [$columns]) {
+			$path = "$cacheDir/$name";
+			if (!is_file($path) || filemtime($path) < $built || rtrim((new \SplFileObject($path))->fgets()) !== implode("\t", $columns))
+				return false;
+		}
+		return true;
+	}
+
+	/**
 	 * Rebuilds every table from one -listxml pass when one is stale. Each file is written atomically: a reader
 	 * never sees half of it, a second rebuild at the same time only repeats the work.
+	 *
+	 * @param ?\Closure(int, int): void $progress machines read and their total; total 0 while MAME writes the dump.
 	 */
-	public static function refresh(Mame $mame, string $cacheDir): void {
-		$tables = [
+	public static function refresh(Mame $mame, string $cacheDir, ?\Closure $progress = null): void {
+		if (self::fresh($mame, $cacheDir))
+			return;
+		if (!is_dir($cacheDir))
+			mkdir($cacheDir, 0777, true);
+		$built = filemtime($mame->binary);
+		$dump  = "$cacheDir/" . self::DUMP;
+		if (!is_file($dump) || filemtime($dump) < $built) {
+			$progress?->__invoke(0, 0);
+			$temp = tempnam($cacheDir, 'listxml-');
+			$mame->writeListXml($temp);
+			exec('gzip -1 -f ' . escapeshellarg($temp), result_code: $status);
+			if ($status !== 0)
+				throw new \RuntimeException("gzip $temp failed");
+			chmod("$temp.gz", 0644);
+			rename("$temp.gz", $dump);
+		}
+		// Counting the machines first costs a second or two; only a progress report needs it.
+		$total  = $progress ? (int) exec('zgrep -c ' . escapeshellarg('<machine ') . ' ' . escapeshellarg($dump)) : 0;
+		$tables = self::tables();
+		$rows   = array_fill_keys(array_keys($tables), []);
+		$read   = 0;
+		$reader = new \XMLReader();
+		$reader->open("compress.zlib://$dump");
+		while ($reader->read() && $reader->name !== 'machine');
+		while ($reader->name === 'machine') {
+			$machine = $reader->expand();
+			foreach ($tables as $name => [, $rowsOf])
+				array_push($rows[$name], ...$rowsOf($machine));
+			if (++$read % 1000 === 0)
+				$progress?->__invoke($read, $total);
+			$reader->next('machine');
+		}
+		$reader->close();
+		foreach ($tables as $name => [$columns])
+			Tsv::write("$cacheDir/$name", $columns, $rows[$name]);
+	}
+
+	/**
+	 * Each cache table: its columns and the rows one -listxml machine gives.
+	 *
+	 * @return array<string, array{list<string>, callable(\DOMElement): list<list<string>>}>
+	 */
+	private static function tables(): array {
+		return [
 			'index.tsv'   => [Machine::FIELDS, fn(\DOMElement $machine): array => [Machine::fromXml($machine)->toRow()]],
 			'shapes.tsv'  => [ShapeDip::COLUMNS, ShapeDip::rows(...)],
 			'coinage.tsv' => [Coinage::COLUMNS, fn(\DOMElement $machine): array => [[$machine->getAttribute('name'), Coinage::fromXml($machine)]]],
@@ -68,35 +126,5 @@ final class Index {
 				(string) $machine->getElementsByTagName('manufacturer')->item(0)?->textContent,
 			]]],
 		];
-		$built = filemtime($mame->binary);
-		$fresh = fn(string $path, array $columns): bool
-			=> is_file($path) && filemtime($path) >= $built && rtrim((new \SplFileObject($path))->fgets()) === implode("\t", $columns);
-		if (array_filter(array_keys($tables), fn(string $name): bool => !$fresh("$cacheDir/$name", $tables[$name][0])) === [])
-			return;
-		if (!is_dir($cacheDir))
-			mkdir($cacheDir, 0777, true);
-		$dump = "$cacheDir/" . self::DUMP;
-		if (!is_file($dump) || filemtime($dump) < $built) {
-			$temp = tempnam($cacheDir, 'listxml-');
-			$mame->writeListXml($temp);
-			exec('gzip -1 -f ' . escapeshellarg($temp), result_code: $status);
-			if ($status !== 0)
-				throw new \RuntimeException("gzip $temp failed");
-			chmod("$temp.gz", 0644);
-			rename("$temp.gz", $dump);
-		}
-		$rows   = array_fill_keys(array_keys($tables), []);
-		$reader = new \XMLReader();
-		$reader->open("compress.zlib://$dump");
-		while ($reader->read() && $reader->name !== 'machine');
-		while ($reader->name === 'machine') {
-			$machine = $reader->expand();
-			foreach ($tables as $name => [, $rowsOf])
-				array_push($rows[$name], ...$rowsOf($machine));
-			$reader->next('machine');
-		}
-		$reader->close();
-		foreach ($tables as $name => [$columns])
-			Tsv::write("$cacheDir/$name", $columns, $rows[$name]);
 	}
 }

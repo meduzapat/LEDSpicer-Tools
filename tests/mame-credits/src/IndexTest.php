@@ -31,4 +31,13 @@ final class IndexTest extends TestCase {
 		$this->assertSame('Runs and reports', Index::titles($mame, $this->temp)['ok']['title']);
 		$this->assertCount(18, Index::load($mame, $this->temp));
 	}
+
+	public function testFreshOnlyOnceBuiltAndProgressStartsWithTheDump(): void {
+		$mame  = new Mame(__DIR__ . '/../../mocks/mame');
+		$calls = [];
+		$this->assertFalse(Index::fresh($mame, $this->temp));
+		Index::refresh($mame, $this->temp, function (int $read, int $total) use (&$calls): void { $calls[] = [$read, $total]; });
+		$this->assertSame([[0, 0]], $calls);
+		$this->assertTrue(Index::fresh($mame, $this->temp));
+	}
 }

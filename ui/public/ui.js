@@ -237,3 +237,7 @@ for (const table of document.querySelectorAll('table[data-columns]')) {
 	wrap.before(tools);
 	apply();
 }
+
+// Cache page: stands in for the page asked for while MAME's cache is rebuilt; reloading opens that page once it is ready.
+if (document.querySelector('[data-reload]'))
+	setTimeout(() => location.reload(), 1000);

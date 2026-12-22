@@ -53,6 +53,9 @@ if (is_file(__DIR__ . "/public$path"))
 
 try {
 	$pages = new Pages($settings);
+	// The URL stays the page's own: the cache page reloads it until the page opens. Settings, runs and JSON calls go on.
+	if ($_SERVER['REQUEST_METHOD'] === 'GET' && !in_array($path, ['/settings', '/mame', '/browse', '/run', '/run/log', '/run/full', '/sets', '/plugin/live'], true) && $pages->stale())
+		$path = '/cache';
 	match ($path) {
 		'/'                => $pages->dashboard(),
 		'/settings'        => $pages->settings(),
@@ -76,6 +79,7 @@ try {
 		'/sets'            => $pages->setSearch(),
 		'/deploy'          => $pages->deploy(),
 		'/settings/deploy' => $pages->deploySettings(),
+		'/cache'           => $pages->cache(),
 		default            => throw new \InvalidArgumentException("No page $path"),
 	};
 }

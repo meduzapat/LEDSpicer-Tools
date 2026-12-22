@@ -39,6 +39,40 @@ final class Pages {
 	}
 
 	/**
+	 * The MAME binary changed since its cache was built: pages wait on the cache page until it is rebuilt.
+	 */
+	public function stale(): bool {
+		$mame = $this->mame()?->mame;
+		return $mame !== null && !Index::fresh($mame, "{$this->settings->work}/cache/$mame->folder");
+	}
+
+	/**
+	 * Shown in place of a page while a builder rebuilds the cache; the page reloads itself until it opens. A failed
+	 * build keeps its log until Retry.
+	 */
+	public function cache(): void {
+		$mame  = $this->mame()->mame;
+		$cache = "{$this->settings->work}/cache/$mame->folder";
+		$build = "$cache/build";
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			exec('rm -r ' . escapeshellarg($build));
+			View::redirect($_POST['back']);
+			return;
+		}
+		if (!is_dir($build)) {
+			mkdir($build, 0777, true);
+			Detached::start($build, escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/cache.php')
+				. ' --mame ' . escapeshellarg($mame->binary) . ' --cache ' . escapeshellarg($cache) . ' 2> log && rm -r ' . escapeshellarg($build));
+		}
+		[$read, $total] = is_file("$build/progress") ? array_map('intval', explode(' ', file_get_contents("$build/progress"))) : [0, 0];
+		View::render('cache', 'MAME cache', [
+			'read'   => $read,
+			'total'  => $total,
+			'failed' => Detached::alive($build) ? null : file_get_contents("$build/log"),
+		]);
+	}
+
+	/**
 	 * The run in progress, or the one that ended since the last visit, the MAME version's results and the run history.
 	 */
 	public function dashboard(): void {
