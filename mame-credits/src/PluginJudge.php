@@ -60,17 +60,18 @@ final class PluginJudge {
 		}
 
 		// A slot only has to credit something: the cabinet's pricing (2C1C) is its own, the dat's coinage is the
-		// profiler's 1C1C, and the plugin uses it only to list the slots.
+		// profiler's 1C1C, and the plugin uses it only to list the slots. A game with a counter reports its credits,
+		// never the coin.
+		$counter = isset($entry['credits']) || isset($entry['credits1']);
 		foreach ($slots as $index => [, $player]) {
-			$slot  = $index + 1;
-			$step  = $steps["coin$slot"];
-			$coins = count(array_keys($step['facts'], ['coin', (string) $slot]));
-			$rise  = self::count($step['after'], $player) - self::count($step['before'], $player);
+			$slot = $index + 1;
+			$step = $steps["coin$slot"];
+			$rise = self::count($step['after'], $player) - self::count($step['before'], $player);
 			[$outcomes["coin$slot"], $notes["coin$slot"]] = match (true) {
-				$coins === 0                                                => ['no_coin', ''],
-				$profile === 'extend'                                       => ['pass', ''],
-				$rise > 0 || $profile === 'coin' && self::started($step, 1) => ['pass', ''],
-				default                                                     => ['no_rise', "$coins coins"],
+				!$counter && !in_array(['coin', (string) $slot], $step['facts'], true) => ['no_coin', ''],
+				$profile === 'extend'                                                 => ['pass', ''],
+				$rise > 0 || $profile === 'coin' && self::started($step, 1)           => ['pass', ''],
+				default                                                               => ['no_rise', ''],
 			};
 		}
 

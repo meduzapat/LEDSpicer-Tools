@@ -100,10 +100,15 @@ final class PluginJudgeTest extends TestCase {
 		$this->assertSame('pass', PluginJudge::judge($events, self::ROBBY, self::machine(2, 3))[0]['coin1']);
 	}
 
-	public function testCoinWithoutFact(): void {
-		$events = str_replace("23.10 coin 1\n23.25 credits 1\n27.23 @start1", "23.25 credits 1\n27.23 @start1", self::ROBBY_EVENTS);
-		[$outcomes] = PluginJudge::judge($events, self::ROBBY, self::machine(2, 3));
-		$this->assertSame('no_coin', $outcomes['coin1']);
+	public function testCounterGameReportsCreditsOnly(): void {
+		$events = str_replace("23.10 coin 1\n", '', self::ROBBY_EVENTS);
+		$this->assertSame('pass', PluginJudge::judge($events, self::ROBBY, self::machine(2, 3))[0]['coin1']);
+	}
+
+	public function testCoinWithoutFactInAGameWithoutCounter(): void {
+		$events = str_replace("23.10 coin 1\n", '', self::ROBBY_EVENTS);
+		$entry  = array_diff_key(self::ROBBY, ['credits' => true]);
+		$this->assertSame('no_coin', PluginJudge::judge($events, $entry, self::machine(2, 3))[0]['coin1']);
 	}
 
 	public function testDropWithoutStarted(): void {
