@@ -11,7 +11,8 @@
 local here     = debug.getinfo(1, "S").source:match("^@(.-)[^/]*$")
 local patterns = dofile(here .. "patterns.lua")
 
--- Sets them; returns their references (empty when none apply) and whether any setting changed.
+-- Sets them; returns their references (empty when none apply), whether any setting changed and whether every coinage
+-- switch, one at least, took the setting of pricing's first pattern.
 return function(tuned, shape, pricing)
 	local rules = {}
 	if tuned then
@@ -53,15 +54,19 @@ return function(tuned, shape, pricing)
 			end
 		end
 	end
+	local priced
 	for _, port in pairs(manager.machine.ioport.ports) do
 		for name, switch in pairs(port.fields) do
 			if switch.type_class == "dipswitch" and not set[switch] and (name:lower():match("^coinage$") or name:lower():match("^coin [a-d1-4]$")) then
-				local wanted
-				for _, pattern in ipairs(pricing) do
+				local wanted, first
+				for index, pattern in ipairs(pricing) do
 					for value, setting in pairs(switch.settings) do
-						wanted = wanted or setting:lower():match(pattern) and value
+						if not wanted and setting:lower():match(pattern) then
+							wanted, first = value, index == 1
+						end
 					end
 				end
+				priced = (priced == nil or priced) and first == true
 				if wanted then
 					changed           = changed or switch.user_value ~= wanted
 					switch.user_value = wanted
@@ -70,5 +75,5 @@ return function(tuned, shape, pricing)
 		end
 	end
 	table.sort(list)
-	return table.concat(list, ";"), changed
+	return table.concat(list, ";"), changed, priced == true
 end

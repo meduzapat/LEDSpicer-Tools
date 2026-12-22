@@ -143,6 +143,7 @@ never started has no `pool` row. A failed set keeps its evidence in
 | `success:override` | Found, completed from `overrides.txt`. |
 | `success:partial` | A time limit ended the run: the players proven before it. |
 | `success:fewer_players` | Fewer players proven than listxml has: a players setting in NVRAM may need a seed. |
+| `found:coinage_mismatch` | Every coinage switch set to 1 coin 1 credit, yet a slot read otherwise: the counter is misread. |
 | `found:no_spend` | Counter found, no input spent a credit: missed start, coins buying time, or a start by coin. |
 | `found:no_start` | Counter found, but presses only changed bytes that follow the inputs. |
 | `found:no_reaction` | Nothing stepped with the coins. |

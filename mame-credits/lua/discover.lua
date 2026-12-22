@@ -894,8 +894,8 @@ local function discover()
 		return {status = "found", reason = "no_coin_field"}
 	end
 	local result   = {status = "found", freeplay = "none", lockout_suspected = "no"}
-	local changed
-	result.requires, changed = settings(tuning.dip, os.getenv("MAMECREDITS_SHAPE") or "",
+	local changed, priced
+	result.requires, changed, priced = settings(tuning.dip, os.getenv("MAMECREDITS_SHAPE") or "",
 		os.getenv("MAMECREDITS_PRICING") == "coin2" and {patterns.coin2[1], patterns.coin1[1]} or patterns.coin1)
 	if changed then
 		softReset()
@@ -956,6 +956,15 @@ local function discover()
 	if not startOthers(run, result, chosen, coins, started) then
 		result.status, result.reason, result.method = "found", "implausible", nil
 		return result
+	end
+	-- Every coinage switch at 1 coin 1 credit: a slot reading other is a misread counter (pballoon).
+	if priced and os.getenv("MAMECREDITS_MODE") ~= "verify" then
+		for coinage in (result.coins_per_credit .. "|"):gmatch("([^|]*)|") do
+			if coinage ~= "" and coinage ~= "1/1" then
+				result.status, result.reason, result.method = "found", "coinage_mismatch", nil
+				return result
+			end
+		end
 	end
 	result.reason = ""
 	return result
