@@ -4,6 +4,7 @@
 <?php elseif ($active === null): ?>
 	<p>Plays a set in a MAME window with the coinop plugin, from a fresh copy of its Deployment files, and checks what the plugin
 		reports. MAME opens on this computer's display.</p>
+	<?php require __DIR__ . '/behind.php' ?>
 	<?php foreach ($problems as [$message, $link, $blocking]): ?>
 		<p class="<?= $blocking ? 'problem' : 'warning' ?>"><?= View::e($message) ?>. <a href="<?= $link ?>">Fix it →</a></p>
 	<?php endforeach ?>
@@ -39,7 +40,7 @@
 						<input name="jobs" type="number" min="1" value="<?= View::e((string) $jobs) ?>" placeholder="Jobs (CPU count)" aria-label="Jobs" data-tooltip="MAME processes at once">
 						<button name="action" value="auto" <?= $busy ? 'disabled data-tooltip="A run is in progress"' : '' ?>>Start run</button>
 					</fieldset>
-					<label><input type="checkbox" name="force"> Retest sets tested by hand</label>
+					<label data-tooltip="Without it, sets tested by hand or passed are kept and failed ones run again"><input type="checkbox" name="force"> Test again sets tested by hand or passed</label>
 				</form>
 				<small>The profiler plays every set without you and saves each result here, marked auto. Follow it on the Run page.</small>
 			</article>

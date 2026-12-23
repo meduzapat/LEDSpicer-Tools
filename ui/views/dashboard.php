@@ -2,6 +2,7 @@
 <?php if ($folder === null): ?>
 	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php endif ?>
+<?php require __DIR__ . '/behind.php' ?>
 <?php if ($current): ?>
 	<article>
 		<header>Running: <a href="/run?name=current"><?= View::e($current->title()) ?></a></header>

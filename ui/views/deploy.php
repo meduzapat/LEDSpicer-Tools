@@ -1,4 +1,5 @@
 <?php use LEDSpicerTools\Ui\Deployer, LEDSpicerTools\Ui\Lists, LEDSpicerTools\Ui\View; ?>
+<?php require __DIR__ . '/behind.php' ?>
 <p>Copies what the <a href="/list?name=<?= Lists::DEPLOY ?>">Deploy list</a>'s <?= count($sets) ?> sets need into
 	<code><?= View::e($settings->deploy) ?></code> (<a href="/settings#deploy">Settings</a>), one directory per part:
 	ROMs with their parents, BIOS and devices, CHDs, MAME's own NVRAM and CFG (the Deployment files), every resource

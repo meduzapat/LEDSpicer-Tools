@@ -93,6 +93,7 @@ final class Pages {
 			'folder'    => $folder,
 			'counts'    => $this->table($folder)?->counts(),
 			'history'   => $this->runs->history(),
+			'behind'    => $this->behind(),
 		]);
 	}
 
@@ -162,6 +163,7 @@ final class Pages {
 			'settings' => $this->settings,
 			'missing'  => is_file($missing) ? ['path' => $missing, 'count' => count(file($missing)) - 1] : null,
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
+			'behind'   => $this->behind(),
 		]);
 	}
 
@@ -731,6 +733,7 @@ final class Pages {
 			'active'   => $active,
 			'test'     => $test,
 			'problems' => $idle ? $this->pluginProblems($version) : [],
+			'behind'   => $idle ? $this->behind() : [],
 			'titles'   => $this->titles($version),
 			// Sets in each queue: the fixed ones, then the lists.
 			'queues'   => $idle && $dat ? array_combine($names = [...array_keys(self::PLUGIN_QUEUES), ...$lists], array_map(fn(string $queue): int => count($this->pluginQueue($test, $version, $queue)), $names)) : [],
@@ -804,21 +807,47 @@ final class Pages {
 	}
 
 	/**
-	 * What keeps the version from plugin tests, each with where to fix it; credits.dat behind the results is a warning.
+	 * What keeps the version from plugin tests, each with where to fix it.
 	 *
 	 * @return list<array{string, string, bool}> message, link, blocking.
 	 */
 	private function pluginProblems(string $version): array {
 		$mame = $this->mame();
-		$dat  = $mame->plugin() . '/credits.dat';
 		if (!is_dir($mame->plugin()))
 			return [["No coinop plugin in {$mame->plugin()}", '/settings', true]];
-		if (!is_file($dat))
+		if (!is_file($mame->plugin() . '/credits.dat'))
 			return [["No credits.dat in the plugin folder", '/publish', true]];
-		$written = "{$this->settings->work}/results/$version/credits.dat";
-		return is_file($written) && md5_file($written) !== md5_file($dat)
-			? [["The plugin's credits.dat differs from the last one written from the results", '/publish', false]]
-			: [];
+		return [];
+	}
+
+	/**
+	 * Published files older than what they are made of: Publish was not run since. By file dates, so a change that
+	 * alters nothing published still counts until the next Publish.
+	 *
+	 * @return list<string> each file behind and the newer file it is made of.
+	 */
+	private function behind(): array {
+		$mame = $this->mame();
+		if ($mame === null)
+			return [];
+		$tools   = dirname(__DIR__, 2);
+		$sources = [
+			// The plugin reads its own folder's copy; a link there follows to the published file.
+			"the plugin's credits.dat" => [$mame->plugin() . '/credits.dat', ["{$this->settings->work}/results/{$mame->mame->folder}/results.tsv", $this->settings->gameData]],
+			'gameData'                 => [$this->settings->gameData, [
+				"{$this->settings->work}/config/machines.txt", $mame->mame->binary, $mame->mame->catver, $mame->mame->nplayers,
+				...glob("$tools/gamedata/config/*.txt"),
+			]],
+		];
+		$behind = [];
+		foreach ($sources as $label => [$published, $inputs])
+			if (is_file($published))
+				foreach ($inputs as $input)
+					if (is_file($input) && filemtime($input) > filemtime($published)) {
+						$behind[] = "$label is older than " . basename($input);
+						break;
+					}
+		return $behind;
 	}
 
 	/**
