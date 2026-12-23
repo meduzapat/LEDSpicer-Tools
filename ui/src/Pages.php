@@ -615,10 +615,21 @@ final class Pages {
 		$set     = $active ?? $_GET['set'] ?? ($tab === 'queue' ? $queue[$after === false ? 0 : $after + 1] ?? null : null);
 		// The set's kind: NVRAM, DIP settings alone, or MAME's output when it fails on the set.
 		$nvram   = null;
+		$passed  = [];
 		if ($version !== null && $set !== null) {
-			$probe = new NvramProbe("{$this->settings->work}/cache/$version/nvram.tsv", $this->settings->mame);
+			$probe   = new NvramProbe("{$this->settings->work}/cache/$version/nvram.tsv", $this->settings->mame);
 			$seeder->teach($set, $probe);
-			$nvram = $probe->has($set);
+			$nvram   = $probe->has($set);
+			// A list's set without NVRAM needs nothing here: the profiler sets its DIPs at boot. Its own result
+			// brings it back through a queue above when it needs a hand after all.
+			$results = $this->table($version)?->rows ?? [];
+			while ($tab === 'queue' && $running && !$all && !isset(self::QUEUES[$source]) && $active === null && $nvram === false
+				&& !isset(self::QUEUES[isset($results[$set]) ? "{$results[$set]['status']}:{$results[$set]['reason']}" : ''])) {
+				$seeder->notNeeded($set, $version, 'no NVRAM: the profiler sets its DIPs');
+				$passed[] = $set;
+				$set      = $queue[array_search($set, $queue, true) + 1] ?? null;
+				$nvram    = $set === null ? null : $probe->has($set);
+			}
 		}
 		View::render('seeds', 'Prepare for Discovery', [
 			'version'  => $version,
@@ -631,6 +642,7 @@ final class Pages {
 			'queue'    => $queue,
 			'set'      => $set,
 			'nvram'    => $nvram,
+			'passed'   => $passed,
 			'active'   => $active,
 			'seeder'   => $seeder,
 			'busy'     => $this->runs->current()?->state() === RunState::Running,

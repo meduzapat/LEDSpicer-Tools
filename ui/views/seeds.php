@@ -40,6 +40,7 @@
 			<form method="post" class="inline">
 				<?= $hidden ?>
 				<p><?= View::e($queues[$source] ?? "List $source") ?>: <?= count($queue) ?> sets<?= $all ? '' : ' without an outcome' ?>.
+					<?php if ($passed): ?><small data-tooltip="<?= View::e(implode(', ', $passed)) ?>">Passed over <?= count($passed) ?> without NVRAM: the profiler sets their DIPs.</small><?php endif ?>
 					<button name="action" value="abort" class="danger" data-tooltip="End the queue: outcomes given stay saved<?= $active !== null ? '; MAME stops and this recording is dropped' : '' ?>">Abort queue</button></p>
 			</form>
 		<?php endif ?>

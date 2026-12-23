@@ -29,7 +29,8 @@ final class NvramProbe {
 	public function has(string $set): bool|string {
 		if (!isset($this->known[$set])) {
 			$scratch = sys_get_temp_dir() . '/ledspicer-probe-' . getmypid();
-			exec('cd ' . escapeshellarg($this->mame) . ' && ./mame ' . escapeshellarg($set) . ' -seconds_to_run 2 -nothrottle -video none -sound none'
+			// SDL opens a window even under -video none unless its video driver is the dummy one.
+			exec('cd ' . escapeshellarg($this->mame) . ' && SDL_VIDEODRIVER=dummy ./mame ' . escapeshellarg($set) . ' -seconds_to_run 2 -nothrottle -video none -sound none'
 				. ' -nvram_directory ' . escapeshellarg("$scratch/nvram") . ' -cfg_directory ' . escapeshellarg("$scratch/cfg") . ' 2>&1', $output, $status);
 			$this->learn($set, $status, "$scratch/nvram", "$scratch/cfg");
 			exec('rm -rf ' . escapeshellarg($scratch));
