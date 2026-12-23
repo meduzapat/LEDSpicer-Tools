@@ -8,6 +8,12 @@
 	<p>The Deployment profile: how each set's cabinet is set up, its factory shape and what you changed. Publish writes
 		it into gameData. MAME's own nvram and cfg are the set's Deployment files: start them from the Discovery files,
 		and Save sets the DIP switches in MAME's cfg.</p>
+	<?php if ($undeployed): ?>
+		<form method="post" id="undeployed" class="inline"><?= $hidden ?>
+			<p class="warning">Seeded sets without Deployment files, which Plugin test and Deploy boot blank: <?= $undeployed ?>.
+				<button name="action" value="starts" data-busy="Copying…" data-tooltip="Copies their Discovery files into MAME's own nvram and cfg, then sets the DIPs; sets MAME has files for stay">Start them from Discovery</button></p>
+		</form>
+	<?php endif ?>
 	<?php if ($set !== null): ?>
 		<?php $set = (string) $set ?>
 		<article>

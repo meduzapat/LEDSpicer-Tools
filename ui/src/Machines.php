@@ -419,7 +419,27 @@ final class Machines {
 			copy("$seeds/cfg/$set.cfg", "$this->cfg/$set.cfg");
 		}
 		unset($this->cfgValues[$set]);
-		$this->apply($set);
+		// A seeded set may have no shape or pricing to set.
+		if (isset($this->sets[$set]))
+			$this->apply($set);
+	}
+
+	/**
+	 * Starts from Discovery every seeded set MAME has no own files for.
+	 */
+	public function fromDiscoveryAll(string $seeds): void {
+		foreach (self::undeployed($seeds, $this->nvram, $this->cfg) as $set)
+			$this->fromDiscovery($set, $seeds, false);
+	}
+
+	/**
+	 * Seeded sets, with Discovery files in $seeds, that MAME has no own nvram or cfg for.
+	 *
+	 * @return string[]
+	 */
+	public static function undeployed(string $seeds, string $nvram, string $cfg): array {
+		$seeded = [...array_map('basename', glob("$seeds/nvram/*", GLOB_ONLYDIR)), ...array_map(fn(string $path): string => basename($path, '.cfg'), glob("$seeds/cfg/*.cfg"))];
+		return array_values(array_filter(array_unique($seeded), fn(string $set): bool => !file_exists("$nvram/$set") && !file_exists("$cfg/$set.cfg")));
 	}
 
 	/**

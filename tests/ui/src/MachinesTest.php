@@ -163,6 +163,17 @@ final class MachinesTest extends TestCase {
 		}
 	}
 
+	public function testStartFromDiscoveryEverySeededSetMameLacks(): void {
+		mkdir("$this->temp/seeds/nvram/game", 0777, true);
+		mkdir("$this->temp/seeds/cfg", 0777, true);
+		file_put_contents("$this->temp/seeds/cfg/other.cfg", '<mameconfig/>');
+		mkdir("$this->temp/nvram/game", 0777, true);
+		$this->assertSame(['other'], Machines::undeployed("$this->temp/seeds", "$this->temp/nvram", "$this->temp/cfg"));
+		$this->machines()->fromDiscoveryAll("$this->temp/seeds");
+		$this->assertFileExists("$this->temp/cfg/other.cfg", 'a set without shape or pricing DIPs');
+		$this->assertSame([], Machines::undeployed("$this->temp/seeds", "$this->temp/nvram", "$this->temp/cfg"));
+	}
+
 	public function testSettingsTheMapLacks(): void {
 		$this->assertSame([], $this->machines()->unmapped('game'));
 	}

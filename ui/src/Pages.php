@@ -605,7 +605,7 @@ final class Pages {
 				'open'       => $seeder->open($set, $version, $this->settings->mame, false, View::from($_POST['back'] ?? null) ?? ''),
 				'open_seed'  => $seeder->open($set, $version, $this->settings->mame, true, View::from($_POST['back'] ?? null) ?? ''),
 				'guide'      => SeedingGuide::add("{$this->settings->work}/config/seeding.txt", trim($_POST['key']), $_POST['kind'], $_POST['text']),
-				'good'       => $seeder->good($set, $version),
+				'good'       => $this->good($seeder, $set, $version),
 				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
 				'ignore'     => $seeder->ignore($set, $version, $_POST['cause'], $_POST['note']),
 				'skip'       => $seeder->discard($set),
@@ -822,7 +822,9 @@ final class Pages {
 			return [["No coinop plugin in {$mame->plugin()}", '/settings', true]];
 		if (!is_file($mame->plugin() . '/credits.dat'))
 			return [["No credits.dat in the plugin folder", '/publish', true]];
-		return [];
+		// Plugin test plays MAME's own files: a seeded set without them boots blank.
+		$undeployed = count(Machines::undeployed("{$this->settings->work}/seeds", $mame->nvram(), $mame->cfg()));
+		return $undeployed ? [["Seeded sets without Deployment files, which boot blank: $undeployed", '/machines#undeployed', false]] : [];
 	}
 
 	/**
@@ -901,6 +903,16 @@ final class Pages {
 	}
 
 	/**
+	 * Records the seed as good; a set MAME has no own files for gets its Deployment files started from it.
+	 */
+	private function good(Seeder $seeder, string $set, string $version): void {
+		$seeder->good($set, $version);
+		$machines = $this->profiles();
+		if (!$machines->deployed($set))
+			$machines->fromDiscovery($set, "{$this->settings->work}/seeds", false);
+	}
+
+	/**
 	 * Machine profiles: the sets whose DIPs set the cabinet's shape, filtered, and one set's DIPs to edit, by hand or
 	 * in MAME. A POST changes machines.txt or opens MAME, and comes back.
 	 */
@@ -917,14 +929,15 @@ final class Pages {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$set = $_POST['set'] ?? '';
 			match ($_POST['action']) {
-				'save'  => $machines->save($set, $machines->settings($set, [...$machines->current($set), ...$_POST['shape'] ?? []]), $_POST['values'] ?? [], isset($_POST['only'])),
-				'reset' => $machines->reset($set),
-				'start' => $machines->fromDiscovery($set, "{$this->settings->work}/seeds", isset($_POST['replace'])),
-				'open'  => $machines->open($set, $this->settings->mame),
-				'test'  => $machines->test($set, $this->settings->mame),
-				'use'   => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false),
-				'all'   => array_map(fn(string $set) => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false), $machines->mismatches()),
-				'write' => array_map($machines->apply(...), $machines->mismatches()),
+				'save'   => $machines->save($set, $machines->settings($set, [...$machines->current($set), ...$_POST['shape'] ?? []]), $_POST['values'] ?? [], isset($_POST['only'])),
+				'reset'  => $machines->reset($set),
+				'start'  => $machines->fromDiscovery($set, "{$this->settings->work}/seeds", isset($_POST['replace'])),
+				'starts' => $machines->fromDiscoveryAll("{$this->settings->work}/seeds"),
+				'open'   => $machines->open($set, $this->settings->mame),
+				'test'   => $machines->test($set, $this->settings->mame),
+				'use'    => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false),
+				'all'    => array_map(fn(string $set) => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false), $machines->mismatches()),
+				'write'  => array_map($machines->apply(...), $machines->mismatches()),
 			};
 			View::redirect($back . ($set === '' ? '' : '&set=' . urlencode($set)));
 			return;
@@ -937,16 +950,17 @@ final class Pages {
 			default    => true,
 		} && ($search === '' || stripos($set, $search) !== false || stripos($titles[$set] ?? '', $search) !== false));
 		View::render('machines', 'Machines', [
-			'machines' => $machines,
-			'filter'   => $filter,
-			'search'   => $search,
-			'back'     => $back,
-			'total'    => count($sets),
+			'machines'   => $machines,
+			'undeployed' => count(Machines::undeployed("{$this->settings->work}/seeds", $this->mame()->nvram(), $this->mame()->cfg())),
+			'filter'     => $filter,
+			'search'     => $search,
+			'back'       => $back,
+			'total'      => count($sets),
 			// Keyed by set, sorted by it on demand.
-			'sets'     => array_map('strval', array_keys(View::page(View::sort(array_fill_keys($sets, []))))),
-			'set'      => $_GET['set'] ?? null,
-			'opened'   => $machines->opened(),
-			'titles'   => $titles,
+			'sets'       => array_map('strval', array_keys(View::page(View::sort(array_fill_keys($sets, []))))),
+			'set'        => $_GET['set'] ?? null,
+			'opened'     => $machines->opened(),
+			'titles'     => $titles,
 		]);
 	}
 
