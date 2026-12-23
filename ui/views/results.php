@@ -62,6 +62,12 @@
 			<button name="action" value="deploy" class="secondary" formnovalidate data-tooltip="Add them to the Deploy list">Add to Deploy</button>
 		</fieldset>
 	</form>
+	<?php if ($profiled): ?>
+		<form method="post" class="inline">
+			<label data-tooltip="The next run searches them afresh instead of trying their old counter first. A bad parent row, or a bad row in Hints from, can still bring it back"><input type="checkbox" required> Forget the profiler and playing results of these <?= $profiled ?> sets</label>
+			<button name="action" value="forget" class="secondary outline" <?= $busy ? 'disabled data-tooltip="A profiler run is writing the results"' : '' ?>>Forget <?= $profiled ?> results</button>
+		</form>
+	<?php endif ?>
 	<div class="table-bar">
 		<p class="inline"><?= $total ?> sets.
 			<?php if ($table): ?><a href="/pack?what=results" role="button" class="secondary" data-tooltip="results.tsv and credits.dat of <?= View::e($folder) ?>">Pack</a><?php endif ?></p>

@@ -16,6 +16,7 @@ use LEDSpicerTools\GameData\Catver;
 use LEDSpicerTools\GameData\Nplayers;
 use LEDSpicerTools\MameCredits\Index;
 use LEDSpicerTools\MameCredits\Machine;
+use LEDSpicerTools\MameCredits\Results;
 
 /**
  * One method per page; a POST does its action and redirects (post/redirect/get).
@@ -351,6 +352,11 @@ final class Pages {
 			)
 				$rows[$set] = $row;
 		}
+		if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['action'] === 'forget') {
+			$this->forget($folder, array_map('strval', array_keys(array_intersect_key($rows, $table->rows))));
+			View::redirect(View::here());
+			return;
+		}
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$name = $_POST['action'] === 'deploy' ? Lists::DEPLOY : $_POST['name'];
 			$sets = array_map('strval', array_keys($rows));
@@ -373,6 +379,8 @@ final class Pages {
 			'categories' => $catver?->categories() ?? [],
 			'columns'    => $columns,
 			'total'      => count($rows),
+			'profiled'   => $table === null ? 0 : count(array_intersect_key($rows, $table->rows)),
+			'busy'       => $this->runs->current()?->state() === RunState::Running,
 			'rows'       => View::page(View::sort($rows)),
 			'titles'     => array_map(fn(array $t): string => $t['title'], $known),
 		]);
@@ -392,6 +400,7 @@ final class Pages {
 				'profile'  => $this->profileNow($set, $folder, $here),
 				'deploy'   => $this->lists->mark(Lists::DEPLOY, [$set], true),
 				'undeploy' => $this->lists->mark(Lists::DEPLOY, [$set], false),
+				'forget'   => $this->forget($folder, [$set]),
 			};
 			View::redirect($_POST['action'] === 'profile' ? '/run?name=current' : $here);
 			return;
@@ -413,6 +422,26 @@ final class Pages {
 			'deploy'   => array_key_exists(Lists::DEPLOY, $this->lists->all()) && in_array($set, $this->lists->get(Lists::DEPLOY), true),
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
 		]);
+	}
+
+	/**
+	 * Drops the sets' profiler and playing rows of the MAME version, so the next run searches them afresh instead of
+	 * trying their old counter first.
+	 *
+	 * @param string[] $sets
+	 */
+	private function forget(string $folder, array $sets): void {
+		if ($this->runs->current()?->state() === RunState::Running)
+			throw new \LogicException('A run is writing the results');
+		foreach (['results.tsv' => Results::COLUMNS, 'playing.tsv' => Results::PLAYING] as $name => $columns) {
+			$path = "{$this->settings->work}/results/$folder/$name";
+			if (!is_file($path))
+				continue;
+			$results = new Results($path, $columns);
+			foreach ($sets as $set)
+				$results->remove($set);
+			$results->save();
+		}
 	}
 
 	/**

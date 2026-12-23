@@ -15,6 +15,9 @@
 		<form method="post" class="inline">
 			<input type="hidden" name="set" value="<?= View::e($set) ?>">
 			<button name="action" value="profile" class="secondary" <?= $busy ? 'disabled' : '' ?> data-tooltip="Run the profiler on this set, replacing its result">Profile now</button>
+			<?php if ($row !== null): ?>
+				<button name="action" value="forget" class="secondary outline" <?= $busy ? 'disabled' : '' ?> data-tooltip="Drop this result so the next run searches afresh instead of trying the old counter first. A bad parent row, or one in Hints from, can still bring it back">Forget result</button>
+			<?php endif ?>
 			<button name="action" value="<?= $deploy ? 'undeploy' : 'deploy' ?>" class="secondary outline" data-tooltip="The Deploy list: the sets the Deploy page copies"><?= $deploy ? 'Remove from Deploy' : 'Add to Deploy' ?></button>
 		</form>
 	</article>
