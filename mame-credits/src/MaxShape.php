@@ -25,6 +25,29 @@ final class MaxShape {
 	 */
 	public function lua(string $set): string {
 		$settings = [];
+		foreach ($this->widest($set) as [$dip, $best])
+			if ($best !== $dip->default)
+				$settings[] = $dip->key() . "=$best";
+		return implode(';', $settings);
+	}
+
+	/**
+	 * The players the widest machine boots with, null when no shape DIP sets them.
+	 */
+	public function players(string $set): ?int {
+		$players = null;
+		foreach ($this->widest($set) as [$dip, $best]) {
+			$ps      = $this->map->values($dip, $best)['ps'] ?? $this->map->values($dip, $dip->default)['ps'] ?? null;
+			$players = $ps === null ? $players : max($players ?? 0, (int) $ps);
+		}
+		return $players;
+	}
+
+	/**
+	 * @return list<array{ShapeDip, int}> each shape DIP with its widest setting.
+	 */
+	private function widest(string $set): array {
+		$widest = [];
 		foreach ($this->sets[$set]['dips'] ?? [] as $dip) {
 			$defaults = $this->map->values($dip, $dip->default);
 			$rank     = fn(array $values): array => [(int) ($values['ps'] ?? $defaults['ps'] ?? 0), (int) ($values['cs'] ?? $defaults['cs'] ?? 0)];
@@ -37,9 +60,8 @@ final class MaxShape {
 					$most = $rank($values);
 				}
 			}
-			if ($best !== $dip->default)
-				$settings[] = $dip->key() . "=$best";
+			$widest[] = [$dip, $best];
 		}
-		return implode(';', $settings);
+		return $widest;
 	}
 }

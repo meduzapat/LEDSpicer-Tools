@@ -25,6 +25,12 @@ final class MaxShapeTest extends TestCase {
 		$this->assertSame('', $shape->lua('other'));
 	}
 
+	public function testPlayersTheWidestMachineBoots(): void {
+		$shape = $this->shape("cabinet\tUpright\tlayout=upright\n", ShapeMachine::element());
+		$this->assertSame(4, $shape->players('game'));
+		$this->assertNull($shape->players('other'));
+	}
+
 	public function testAWiderSettingInAnotherLayoutIsLeft(): void {
 		$document = new \DOMDocument();
 		$document->loadXML(<<<'XML'

@@ -325,11 +325,13 @@ final class Launcher {
 			'family'      => $family !== '' ? $family : $job->machine->cloneof,
 			'power_cycle' => $job->powerCycled ? 'yes' : 'no',
 		];
-		// Profiled on the widest machine, a success should prove every player listxml has: one that does not may need
-		// a seed with its players setting raised in NVRAM.
+		// Profiled on the widest machine, a success should prove the players its players DIP boots, else every player
+		// listxml has. Fewer than the DIP needs research (viostorm); fewer than listxml may need a seed with its players
+		// setting raised in NVRAM.
+		$players = $this->shape->players($job->machine->name);
 		if ($row['status'] === Status::Success->value && $row['reason'] === ''
-			&& count(array_filter(explode('|', $row['start_field']))) < $job->machine->players)
-			$row['reason'] = 'fewer_players';
+			&& count(array_filter(explode('|', $row['start_field']))) < ($players ?? $job->machine->players))
+			$row['reason'] = $players === null ? 'fewer_players' : 'fewer_than_dip';
 		$this->hints->record($row);
 		$results->add($row);
 		$this->log($job, $row['set'], $row['status'] === Status::Error->value ? '' : null);

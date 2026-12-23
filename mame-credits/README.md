@@ -150,7 +150,8 @@ records no test and keeps its evidence.
 | `success` | Counter found and a start spent credits. `verified` says whether a verify run confirmed it. |
 | `success:override` | Found, completed from `overrides.txt`. |
 | `success:partial` | A time limit ended the run: the players proven before it. |
-| `success:fewer_players` | Fewer players proven than listxml has: a players setting in NVRAM may need a seed. |
+| `success:fewer_players` | No players DIP, fewer players proven than listxml has: a players setting in NVRAM may need a seed. |
+| `success:fewer_than_dip` | Fewer players proven than the players DIP boots: the extra players start another way, research. |
 | `found:coinage_mismatch` | Every coinage switch set to 1 coin 1 credit, yet player 1's slot read otherwise: the counter is misread. A counter stepping N a credit whose start costs N passes. |
 | `found:no_spend` | Counter found, no input spent a credit: missed start, coins buying time, or a start by coin. |
 | `found:no_start` | Counter found, but presses only changed bytes that follow the inputs. |
