@@ -22,6 +22,9 @@ final class Machines {
 	/// Play modes and their names.
 	public const MODES = ['sim' => 'Simultaneous', 'alt' => 'Alternating', 'shared' => 'Shared'];
 
+	/// Shape values the DIPs set, in the order the page offers them.
+	public const FIELDS = ['layout' => 'Layout', 'panels' => 'Control panels', 'ps' => 'Players', 'cs' => 'Coin slots'];
+
 	/// Values a gameData override gives the shape.
 	private const SHAPE = ['ps' => true, 'cs' => true, 'pm' => true];
 
@@ -85,15 +88,77 @@ final class Machines {
 	 * @return array<string, string>
 	 */
 	public function factory(string $set): array {
+		$values = $this->shape($set, []);
+		$mode   = $this->nplayers?->mode($set) ?? $this->nplayers?->mode($this->machines[$set]->cloneof);
+		return $mode === null ? $values : $values + ['pm' => $mode];
+	}
+
+	/**
+	 * The shape at the DIP settings, the rest at their default: -listxml, the DIPs, then the overrides.
+	 *
+	 * @param array<string, int> $settings setting value by DIP key.
+	 * @return array<string, string>
+	 */
+	private function shape(string $set, array $settings): array {
 		$machine = $this->machines[$set];
-		$values  = [
+		return [
 			'ps' => (string) $machine->players,
 			'cs' => (string) $machine->coins,
-			...$this->map->shape($this->sets[$set]['dips']),
+			...$this->map->shape($this->sets[$set]['dips'], $settings),
 			...array_intersect_key($this->overrides->lookup(...$this->keys($set)), self::SHAPE),
 		];
-		$mode    = $this->nplayers?->mode($set) ?? $this->nplayers?->mode($machine->cloneof);
-		return $mode === null ? $values : $values + ['pm' => $mode];
+	}
+
+	/**
+	 * Every shape the set's DIPs reach, in FIELDS values (factory ones where the settings give none), with the
+	 * settings giving it: the factory settings first; a shape reached again keeps the first settings.
+	 *
+	 * @return list<array{shape: array<string, string>, settings: array<string, int>}>
+	 */
+	public function choices(string $set): array {
+		$combinations = [[]];
+		foreach ($this->sets[$set]['dips'] as $dip) {
+			$values       = array_unique([$dip->default, ...array_keys($dip->settings)]);
+			$combinations = array_merge(...array_map(
+				fn(array $settings): array => array_map(fn(int $value): array => [...$settings, $dip->key() => $value], $values),
+				$combinations
+			));
+		}
+		$factory = $this->factory($set);
+		$choices = [];
+		foreach ($combinations as $settings) {
+			$shape = self::ordered([...$factory, ...$this->shape($set, $settings)]);
+			$choices[json_encode($shape)] ??= ['shape' => $shape, 'settings' => $settings];
+		}
+		return array_values($choices);
+	}
+
+	/**
+	 * The FIELDS the set's DIPs change, with the values they reach; "" where a shape has none.
+	 *
+	 * @return array<string, list<string>>
+	 */
+	public function fields(string $set): array {
+		$choices = array_column($this->choices($set), 'shape');
+		$fields  = [];
+		foreach (array_keys(self::FIELDS) as $field) {
+			$values = array_values(array_unique(array_map(fn(array $shape): string => $shape[$field] ?? '', $choices)));
+			if (count($values) > 1) {
+				natsort($values);
+				$fields[$field] = array_values($values);
+			}
+		}
+		return $fields;
+	}
+
+	/**
+	 * A shape's FIELDS values, in FIELDS order.
+	 *
+	 * @param array<string, string> $shape
+	 * @return array<string, string>
+	 */
+	private static function ordered(array $shape): array {
+		return array_intersect_key(array_replace(self::FIELDS, $shape), $shape, self::FIELDS);
 	}
 
 	/**
@@ -109,7 +174,7 @@ final class Machines {
 	 * Whether a DIP sets the set's players: else they are set in the game's own menu, if at all.
 	 */
 	public function playersDip(string $set): bool {
-		return (bool) array_filter($this->sets[$set]['dips'], fn(ShapeDip $dip): bool => $dip->kind === 'players');
+		return isset($this->fields($set)['ps']);
 	}
 
 	/**
@@ -175,12 +240,20 @@ final class Machines {
 	}
 
 	/**
-	 * The set's DIP settings for its current shape, see ShapeMap::settings().
+	 * The DIP settings giving the shape, its current one by default: those of the choice that agrees on every field
+	 * the DIPs change.
 	 *
+	 * @param ?array<string, string> $shape
 	 * @return array<string, int> setting value by DIP key.
 	 */
-	public function settings(string $set): array {
-		return $this->map->settings($this->sets[$set]['dips'], $this->current($set));
+	public function settings(string $set, ?array $shape = null): array {
+		$shape  ??= $this->current($set);
+		$changed  = $this->fields($set);
+		foreach ($this->choices($set) as $choice) {
+			if (array_intersect_key($choice['shape'], $changed) == array_intersect_key($shape, $changed))
+				return $choice['settings'];
+		}
+		throw new \LogicException("No DIP settings of $set give " . View::shape($shape));
 	}
 
 	/**
@@ -208,10 +281,9 @@ final class Machines {
 	 */
 	public function fromDiscovery(string $set, string $seeds, bool $replace): void {
 		$this->idle();
-		$files = ["$this->nvram/$set", "$this->cfg/$set.cfg"];
-		if (!$replace && array_filter($files, 'file_exists'))
+		if (!$replace && $this->deployed($set))
 			throw new \LogicException("MAME has its own files for $set already: tick Replace to start over");
-		exec('rm -rf ' . implode(' ', array_map('escapeshellarg', $files)));
+		exec('rm -rf ' . implode(' ', array_map('escapeshellarg', $this->files($set))));
 		if (is_dir("$seeds/nvram/$set")) {
 			if (!is_dir($this->nvram))
 				mkdir($this->nvram, 0777, true);
@@ -225,6 +297,22 @@ final class Machines {
 		unset($this->cfgValues[$set]);
 		if ($this->sets[$set]['dips'])
 			$this->writeCfg($set, $this->settings($set));
+	}
+
+	/**
+	 * Whether MAME has its own nvram or cfg for the set.
+	 */
+	public function deployed(string $set): bool {
+		return (bool) array_filter($this->files($set), 'file_exists');
+	}
+
+	/**
+	 * MAME's own nvram and cfg of the set.
+	 *
+	 * @return string[]
+	 */
+	private function files(string $set): array {
+		return ["$this->nvram/$set", "$this->cfg/$set.cfg"];
 	}
 
 	/**

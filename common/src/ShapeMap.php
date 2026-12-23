@@ -72,27 +72,4 @@ final class ShapeMap {
 			$shape = [...$shape, ...$this->values($dip, $values[$dip->key()] ?? $dip->default)];
 		return $shape;
 	}
-
-	/**
-	 * The DIP settings that give a shape: for each DIP, the first non-default setting whose values the shape holds,
-	 * else its default. A DIP's name and ShapeDip::$settings name the setting, e.g. for a dip=<switch>:<setting>.
-	 *
-	 * @param list<ShapeDip> $dips
-	 * @param array<string, string> $shape
-	 * @return array<string, int> setting value by DIP key (ShapeDip::key()).
-	 */
-	public function settings(array $dips, array $shape): array {
-		$settings = [];
-		foreach ($dips as $dip) {
-			$settings[$dip->key()] = $dip->default;
-			foreach (array_keys($dip->settings) as $value) {
-				$values = $this->values($dip, $value);
-				if ($value !== $dip->default && $values && array_intersect_assoc($values, $shape) === $values) {
-					$settings[$dip->key()] = $value;
-					break;
-				}
-			}
-		}
-		return $settings;
-	}
 }

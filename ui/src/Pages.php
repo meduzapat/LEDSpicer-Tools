@@ -912,7 +912,7 @@ final class Pages {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$set = $_POST['set'] ?? '';
 			match ($_POST['action']) {
-				'save'  => $machines->save($set, array_map('intval', $_POST['settings'] ?? []), $_POST['values'] ?? [], isset($_POST['only'])),
+				'save'  => $machines->save($set, $machines->settings($set, [...$machines->current($set), ...$_POST['shape'] ?? []]), $_POST['values'] ?? [], isset($_POST['only'])),
 				'reset' => $machines->reset($set),
 				'start' => $machines->fromDiscovery($set, "{$this->settings->work}/seeds", isset($_POST['replace'])),
 				'open'  => $machines->open($set, $this->settings->mame),

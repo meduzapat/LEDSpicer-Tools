@@ -22,6 +22,23 @@ if (log && log.dataset.state === 'running') {
 if (document.getElementById('reload'))
 	setTimeout(() => location.reload(), 3000);
 
+// Machines: a shape box offers only the values some DIP setting reaches with the boxes before it; a value no longer
+// reached moves to the first one that is.
+for (const form of document.querySelectorAll('[data-choices]')) {
+	const choices = JSON.parse(form.dataset.choices);
+	const boxes   = [...form.querySelectorAll('select[name^="shape["]')];
+	const field   = box => box.name.slice(6, -1);
+	const refresh = () => boxes.forEach((box, index) => {
+		const reached = choices.filter(choice => boxes.slice(0, index).every(earlier => (choice[field(earlier)] ?? '') === earlier.value));
+		for (const option of box.options)
+			option.disabled = !reached.some(choice => (choice[field(box)] ?? '') === option.value);
+		if (box.selectedOptions[0].disabled)
+			box.value = [...box.options].find(option => !option.disabled).value;
+	});
+	form.addEventListener('change', refresh);
+	refresh();
+}
+
 // Plugin test: refreshes what the plugin reports and ticks the rows it proves, keeping the marks made; once MAME
 // quits, Save and Skip open. Save waits until every row is marked, unless one failed, as the server requires;
 // Other opens its text.

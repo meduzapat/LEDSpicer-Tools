@@ -64,6 +64,18 @@ final class MachinesTest extends TestCase {
 		$this->assertSame("game ps=4 layout=cocktail\n", file_get_contents("$this->temp/config/machines.txt"));
 	}
 
+	public function testChoicesAreTheShapesTheDipsReach(): void {
+		$machines = $this->machines();
+		$choices  = $machines->choices('game');
+		$this->assertCount(8, $choices);
+		$this->assertSame(['layout' => 'upright', 'ps' => '2', 'cs' => '2'], $choices[0]['shape'], 'factory first');
+		$this->assertSame(['layout' => ['cocktail', 'upright'], 'ps' => ['2', '4'], 'cs' => ['1', '2']], $machines->fields('game'));
+		$this->assertSame([], $machines->fields('turns'));
+		$this->assertSame([':DSW1/4' => 4, ':DSW2/1' => 0, ':IN1/128' => 128], $machines->settings('game', ['layout' => 'upright', 'ps' => '4', 'cs' => '1', 'pm' => 'sim']));
+		$this->expectExceptionMessage('No DIP settings of game give');
+		$machines->settings('game', ['layout' => 'upright', 'ps' => '3', 'cs' => '1']);
+	}
+
 	public function testChosenValuesWithoutADip(): void {
 		$this->machines()->save('turns', [], ['ps' => '1', 'pm' => 'alt'], false);
 		$this->assertSame("turns ps=1 pm=alt\n", file_get_contents("$this->temp/config/machines.txt"));
@@ -103,6 +115,8 @@ final class MachinesTest extends TestCase {
 		file_put_contents("$this->temp/seeds/nvram/game/eeprom", 'seed');
 		$this->machines()->save('game', [':IN1/128' => 0], [], false);
 		$machines = $this->machines();
+		$this->assertTrue($machines->deployed('game'));
+		$this->assertFalse($machines->deployed('clone'));
 		$this->expectExceptionMessage('tick Replace');
 		try {
 			$machines->fromDiscovery('game', "$this->temp/seeds", false);

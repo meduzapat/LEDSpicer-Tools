@@ -12,21 +12,19 @@
 		<?php $set = (string) $set ?>
 		<article>
 			<header><strong><?= View::e($set) ?></strong><?= isset($titles[$set]) ? ': ' . View::e($titles[$set]) : '' ?> <a href="<?= View::e(View::set($set)) ?>">overview</a></header>
-			<form method="post">
+			<?php [$shape, $factory] = [$machines->current($set), $machines->factory($set)] ?>
+			<form method="post" data-choices="<?= View::e(json_encode(array_column($machines->choices($set), 'shape'))) ?>">
 				<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
 				<div class="grid">
-					<?php $current = $machines->settings($set) ?>
-					<?php foreach ($machines->sets[$set]['dips'] as $dip): ?>
-						<label><?= View::e($dip->name) ?>
-							<select name="settings[<?= View::e($dip->key()) ?>]">
-								<?php foreach ($dip->settings as $value => $setting): ?>
-									<?php $values = $machines->map->values($dip, $value) ?>
-									<option value="<?= $value ?>" <?= $value === $current[$dip->key()] ? 'selected' : '' ?>><?= View::e($setting) ?><?= $value === $dip->default ? ' (factory)' : '' ?><?= $values ? '' : ': no effect' ?></option>
+					<?php foreach ($machines->fields($set) as $field => $values): ?>
+						<label><?= $machines::FIELDS[$field] ?>
+							<select name="shape[<?= $field ?>]">
+								<?php foreach ($values as $value): ?>
+									<option value="<?= View::e($value) ?>" <?= $value === ($shape[$field] ?? '') ? 'selected' : '' ?>><?= View::e(ucfirst($value) ?: '-') ?><?= $value === ($factory[$field] ?? '') ? ' (factory)' : '' ?></option>
 								<?php endforeach ?>
 							</select>
 						</label>
 					<?php endforeach ?>
-					<?php $shape = $machines->current($set) ?>
 					<?php if (!$machines->playersDip($set)): ?>
 						<label data-tooltip="No DIP switch sets the players: set the same in the game's own menu, then Launch">Players
 							<select name="values[ps]">
@@ -62,11 +60,11 @@
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
 					<button name="action" value="start" class="secondary" data-tooltip="Copy the Discovery files into MAME's own nvram and cfg, then set the DIPs saved here">Start from Discovery</button>
-					<label data-tooltip="MAME has its own files for this set: start them over"><input type="checkbox" name="replace"> Replace what MAME has</label>
-					<button name="action" value="open" class="secondary" data-tooltip="MAME with the Deployment files: what you change stays, and this run tests nothing">Launch</button>
-					<button name="action" value="test" class="secondary" data-tooltip="MAME with a throwaway copy of the Deployment files">Test</button>
+					<label data-tooltip="MAME has its own files for this set: start them over"><input type="checkbox" name="replace" <?= $machines->deployed($set) ? 'required' : '' ?>> Replace what MAME has</label>
+					<button name="action" value="open" formnovalidate class="secondary" data-tooltip="MAME with the Deployment files: what you change stays, and this run tests nothing">Launch</button>
+					<button name="action" value="test" formnovalidate class="secondary" data-tooltip="MAME with a throwaway copy of the Deployment files">Test</button>
 					<?php if ($machines->inCfg($set) != $machines->current($set)): ?>
-						<button name="action" value="use" data-tooltip="Save the shape MAME's cfg has">Use MAME's settings</button>
+						<button name="action" value="use" formnovalidate data-tooltip="Save the shape MAME's cfg has">Use MAME's settings</button>
 					<?php endif ?>
 				</form>
 			<?php endif ?>

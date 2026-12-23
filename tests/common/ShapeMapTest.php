@@ -29,13 +29,6 @@ final class ShapeMapTest extends TestCase {
 		$this->assertSame(['cs' => '2', 'ps' => '4', 'layout' => 'cocktail', 'panels' => '2'], $map->shape($dips, [':DSW2/1' => 0, ':IN1/128' => 0]));
 	}
 
-	public function testSettingsGivingAShape(): void {
-		$map  = $this->map("cabinet\tCocktail\tlayout=cocktail\n");
-		$dips = ShapeDip::fromXml(ShapeMachine::element());
-		$this->assertSame([':DSW1/4' => 0, ':DSW2/1' => 0, ':IN1/128' => 0], $map->settings($dips, ['ps' => '4', 'layout' => 'cocktail']));
-		$this->assertSame([':DSW1/4' => 0, ':DSW2/1' => 1, ':IN1/128' => 128], $map->settings($dips, []));
-	}
-
 	public function testALineWithoutValuesIsKnown(): void {
 		$map = $this->map("cabinet\tupright\t\n");
 		$this->assertTrue($map->knows(ShapeDip::fromXml(ShapeMachine::element())[2], 128));
