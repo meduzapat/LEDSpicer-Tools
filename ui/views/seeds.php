@@ -34,7 +34,7 @@
 					</select>
 				</label>
 				<label data-tooltip="Sets already saved or reviewed come back, e.g. to change their settings"><input type="checkbox" name="all" value="1"> Include sets with an outcome</label>
-				<button>Start</button>
+				<button data-busy="Finding the first set…">Start</button>
 			</form>
 		<?php else: ?>
 			<form method="post" class="inline">
@@ -81,7 +81,7 @@
 						<?php endif ?>
 					<?php endif ?>
 					<?php if ($tab === 'queue'): ?>
-						<button name="action" value="skip" class="secondary">Skip</button>
+						<button <?= $tab === 'queue' ? 'data-busy="Finding the next set…"' : '' ?> name="action" value="skip" class="secondary">Skip</button>
 					<?php endif ?>
 				</form>
 			<?php elseif ($session['open']): ?>
@@ -108,10 +108,10 @@
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
 					<?php $recorded = $session['nvram'] || $session['settings'] ?>
-					<button name="action" value="good" <?= $recorded ? '' : 'disabled' ?> data-tooltip="Save this recording for Discovery: the NVRAM and the DIP settings, never key maps or counters">Save <?= $what ?></button>
+					<button name="action" value="good" <?= $tab === 'queue' ? 'data-busy="Finding the next set…"' : '' ?> <?= $recorded ? '' : 'disabled' ?> data-tooltip="Save this recording for Discovery: the NVRAM and the DIP settings, never key maps or counters">Save <?= $what ?></button>
 					<button name="action" value="test" class="secondary" <?= $recorded ? '' : 'disabled' ?> data-tooltip="Play the recording in a throwaway copy">Test</button>
 					<button name="action" value="<?= $session['from'] === 'seed' ? 'open_seed' : 'open' ?>" class="secondary" data-tooltip="Discard this recording and start again <?= $session['from'] === 'seed' ? 'from what is saved' : ($what === 'CFG' ? 'from factory DIP switches' : 'from empty NVRAM') ?>">Rerun</button>
-					<button name="action" value="skip" class="secondary" data-tooltip="Discard this recording<?= $tab === 'queue' ? '; the set comes back next time' : '' ?>"><?= $tab === 'queue' ? 'Skip' : 'Discard' ?></button>
+					<button name="action" value="skip" class="secondary" <?= $tab === 'queue' ? 'data-busy="Finding the next set…"' : '' ?> data-tooltip="Discard this recording<?= $tab === 'queue' ? '; the set comes back next time' : '' ?>"><?= $tab === 'queue' ? 'Skip' : 'Discard' ?></button>
 				</form>
 				<p><small>Save <?= $what ?> keeps this recording for Discovery. Test plays it in a throwaway copy to check the setup holds; the
 					recording stays as it is. Rerun starts over the same way this session started. <?= $tab === 'queue' ? 'Skip decides later: the set shows up again next time.' : 'Discard drops the recording; what is saved stays as it was.' ?></small></p>
@@ -124,8 +124,8 @@
 						<select name="cause">
 							<?php foreach (Seeder::CAUSES as $cause): ?><option><?= $cause ?></option><?php endforeach ?>
 						</select>
-						<button name="action" value="ignore" class="secondary">Ignore</button>
-						<button name="action" value="not_needed" class="secondary">Not needed</button>
+						<button <?= $tab === 'queue' ? 'data-busy="Finding the next set…"' : '' ?> name="action" value="ignore" class="secondary">Ignore</button>
+						<button <?= $tab === 'queue' ? 'data-busy="Finding the next set…"' : '' ?> name="action" value="not_needed" class="secondary">Not needed</button>
 					</fieldset>
 				</form>
 			<?php endif ?>

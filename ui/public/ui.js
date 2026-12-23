@@ -254,3 +254,20 @@ for (const button of document.querySelectorAll('button[data-open]'))
 // Every form: a field the browser refuses on submit gets Pico's red border until it is edited again.
 document.addEventListener('invalid', (event) => event.target.setAttribute('aria-invalid', 'true'), true);
 document.addEventListener('input', (event) => event.target.removeAttribute?.('aria-invalid'), true);
+
+// Every form: the pressed button spins (and says its data-busy text) while the next page loads; the form's buttons
+// wait, so nothing is sent twice. Disabled after the submit starts: a disabled button would not send its value.
+document.addEventListener('submit', (event) => {
+	const button = event.submitter;
+	if (!button)
+		return;
+	setTimeout(() => {
+		for (const other of event.target.querySelectorAll('button'))
+			other.disabled = true;
+		button.setAttribute('aria-busy', 'true');
+		if (button.dataset.busy)
+			button.textContent = button.dataset.busy;
+	});
+});
+// Back to a page the browser kept: its buttons would still be spinning.
+window.addEventListener('pageshow', (event) => event.persisted && location.reload());
