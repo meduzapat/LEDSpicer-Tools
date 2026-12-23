@@ -100,6 +100,14 @@ final class PluginJudgeTest extends TestCase {
 		$this->assertSame('pass', PluginJudge::judge($events, self::ROBBY, self::machine(2, 3))[0]['coin1']);
 	}
 
+	public function testSlotOfAPlayerWithoutCounter(): void {
+		// bbusters family: 3 counters, the header gives COIN4 to player 4.
+		$events = str_replace(['coin=COIN1:0', 'credits 0', 'credits 1', 'credits 2'], ['coin=COIN1:4', 'credits 0,0,0', 'credits 0,0,1', 'credits 0,0,2'], self::ROBBY_EVENTS);
+		[$outcomes, $notes] = PluginJudge::judge($events, self::ROBBY, self::machine(2, 3));
+		$this->assertSame('no_player', $outcomes['coin1']);
+		$this->assertStringContainsString('coin1: player 4, credits 0,0,1', $notes);
+	}
+
 	public function testCounterGameReportsCreditsOnly(): void {
 		$events = str_replace("23.10 coin 1\n", '', self::ROBBY_EVENTS);
 		$this->assertSame('pass', PluginJudge::judge($events, self::ROBBY, self::machine(2, 3))[0]['coin1']);

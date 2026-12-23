@@ -66,6 +66,10 @@ final class PluginJudge {
 		foreach ($slots as $index => [, $player]) {
 			$slot = $index + 1;
 			$step = $steps["coin$slot"];
+			if (self::counterless($step['after'], $player)) {
+				[$outcomes["coin$slot"], $notes["coin$slot"]] = ['no_player', "player $player, credits {$step['after']}"];
+				continue;
+			}
 			$rise = self::count($step['after'], $player) - self::count($step['before'], $player);
 			[$outcomes["coin$slot"], $notes["coin$slot"]] = match (true) {
 				!$counter && !in_array(['coin', (string) $slot], $step['facts'], true) => ['no_coin', ''],
@@ -77,6 +81,10 @@ final class PluginJudge {
 
 		foreach ($players as $player) {
 			$step    = $steps["start$player"];
+			if (self::counterless($step['after'], $player)) {
+				[$outcomes["start$player"], $notes["start$player"]] = ['no_player', "credits {$step['after']}"];
+				continue;
+			}
 			$started = array_values(array_unique(array_map('intval', array_column(array_filter($step['facts'], fn(array $fact): bool => $fact[0] === 'started'), 1))));
 			// Credits the start took: the drop from the last credits before the first press.
 			$paid  = self::count($step['press'] === null ? $step['after'] : $step['credits'], $player);
@@ -189,6 +197,14 @@ final class PluginJudge {
 			return 0;
 		$counts = array_map('intval', explode(',', $credits));
 		return count($counts) === 1 ? $counts[0] : ($player === 0 ? array_sum($counts) : $counts[$player - 1]);
+	}
+
+	/**
+	 * Whether `player` lacks its own counter among several (a header slot or start for player 4 of 3 counters).
+	 */
+	private static function counterless(?string $credits, int $player): bool {
+		$counters = $credits === null ? 1 : substr_count($credits, ',') + 1;
+		return $counters > 1 && $player > $counters;
 	}
 
 	private static function text(?string $credits): string {
