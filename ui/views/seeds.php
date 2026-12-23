@@ -85,16 +85,18 @@
 					<?php endif ?>
 				</form>
 				<?php if ($family): ?>
-					<details>
-						<summary data-tooltip="Clones and their parent share the hardware: the same NVRAM and DIP settings usually fit. One that boots into its setup shows as needs_setup after profiling">Copy this seed to its family (<?= count($family) ?> without a seed)</summary>
-						<form method="post">
-							<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
+					<hr>
+					<form method="post">
+						<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
+						<fieldset>
+							<legend>Copy this seed to its family</legend>
+							<small>Clones and their parent share the hardware: the same NVRAM and DIP settings usually fit. One that still boots into its setup shows as needs_setup after profiling.</small>
 							<?php foreach ($family as $member): ?>
 								<label><input type="checkbox" name="family[]" value="<?= View::e($member) ?>" checked> <?= View::e($member) ?><?= isset($titles[$member]) ? ': ' . View::e($titles[$member]) : '' ?></label>
 							<?php endforeach ?>
-							<button name="action" value="copy" class="secondary">Copy seed</button>
-						</form>
-					</details>
+						</fieldset>
+						<button name="action" value="copy" class="secondary">Copy seed</button>
+					</form>
 				<?php endif ?>
 			<?php elseif ($session['open']): ?>
 				<p id="reload" aria-busy="true">Waiting for MAME results.</p>
