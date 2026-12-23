@@ -614,11 +614,11 @@ end
 -- Presses each of `player`'s start inputs, in up to START_ROUNDS rounds, until counters lose credits; returns
 -- {token, cost, paid} (the input, the credits it took, the counters that paid) or nil, and whether any press
 -- changed a counter. A press adds no credits: a counter that rises follows the inputs (sound, coin totals) and
--- is `excluded`. A button that pays may answer the menus Start opened (pspikes: players, fax: category then level):
--- from resets by `again`, the round's presses spending only with Start make Start the input.
-local function start(counters, player, excluded, again)
+-- is `excluded`. A button that pays after Start may answer the menu Start opened (pspikes: players, fax: category
+-- then level): Start is the input when `menu` says so for the round's presses.
+local function start(counters, player, excluded, menu)
 	local inputs, changed = startInputs(player), false
-	local menu            = field("START" .. player)
+	local starter         = field("START" .. player)
 	for round = 1, START_ROUNDS do
 		if round > 1 then
 			wait(START_PAUSE)
@@ -656,10 +656,8 @@ local function start(counters, player, excluded, again)
 				for _, found in ipairs(paid) do
 					found.proven = true
 				end
-				local pressed = {table.unpack(inputs, 1, step)}
-				if menu and step > 1 and again(paid) and not spends(paid, {table.unpack(pressed, 2)})
-					and again(paid) and spends(paid, pressed) then
-					input = menu
+				if starter and step > 1 and menu(paid, {table.unpack(inputs, 1, step)}) then
+					input = starter
 				end
 				return {token = token(input[1]), cost = cost, paid = paid}, true
 			end
@@ -772,11 +770,21 @@ local function locate(run, result)
 	return true
 end
 
--- start()'s reset, then `coin` up to START_CREDITS.
-local function recoin(run, coin)
-	return function(paid)
-		softReset()
-		return ready(paid, coin, START_CREDITS, run.boot, run.excluded)
+-- A reset, then `coin` up to START_CREDITS.
+local function recoin(run, coin, paid)
+	softReset()
+	return ready(paid, coin, START_CREDITS, run.boot, run.excluded)
+end
+
+-- start()'s menu check, from two resets with `coin`: the presses spend only with Start. Once per run: the other players'
+-- Start opens the same menu, and the resets cost the time cap (futari, espgal2).
+local function menuCheck(run, coin)
+	return function(paid, pressed)
+		if run.menu == nil then
+			run.menu = recoin(run, coin, paid) and not spends(paid, {table.unpack(pressed, 2)})
+				and recoin(run, coin, paid) and spends(paid, pressed)
+		end
+		return run.menu
 	end
 end
 
@@ -792,7 +800,7 @@ local function startFirst(run)
 			softReset()
 			ready({leader}, run.coin, 1, run.boot, run.excluded)
 		end
-		started, changed = start(run.counters, 1, run.excluded, recoin(run, run.coin))
+		started, changed = start(run.counters, 1, run.excluded, menuCheck(run, run.coin))
 		run.counters     = kept(run.counters, run.excluded)
 		if #run.counters == 0 and again then
 			softReset()
@@ -884,13 +892,13 @@ local function startOthers(run, result, chosen, coins, first)
 		softReset()
 		local coin    = counters[1] == chosen and run.coin or coins[player]
 		local started = ready(counters, coin, START_CREDITS, run.boot, run.excluded)
-			and start(counters, player, run.excluded, recoin(run, coin))
+			and start(counters, player, run.excluded, menuCheck(run, coin))
 		local counter = started and started.paid[1] or counters[1]
 		-- A dead slot (avsp's default 2 players, 1 chute: COIN2 credits nothing): player 1's counter and coin.
 		if not started and counter ~= chosen then
 			softReset()
 			started = ready({chosen}, run.coin, START_CREDITS, run.boot, run.excluded)
-				and start({chosen}, player, run.excluded, recoin(run, run.coin))
+				and start({chosen}, player, run.excluded, menuCheck(run, run.coin))
 			counter = started and chosen or counter
 		end
 		if not started then
@@ -929,8 +937,7 @@ local function discover()
 	end
 	local result   = {status = "found", freeplay = "none", lockout_suspected = "no"}
 	local changed, priced
-	result.requires, changed, priced = settings(tuning.dip, os.getenv("MAMECREDITS_SHAPE") or "",
-		os.getenv("MAMECREDITS_PRICING") == "coin2" and {patterns.coin2[1], patterns.coin1[1]} or patterns.coin1)
+	result.requires, changed, priced = settings(tuning.dip, os.getenv("MAMECREDITS_SHAPE") or "", patterns.coin1[1])
 	if changed then
 		softReset()
 	end
@@ -991,14 +998,13 @@ local function discover()
 		result.status, result.reason, result.method = "found", "implausible", nil
 		return result
 	end
-	-- Every coinage switch at 1 coin 1 credit: a slot reading other is a misread counter (pballoon).
-	if priced and os.getenv("MAMECREDITS_MODE") ~= "verify" then
-		for coinage in (result.coins_per_credit .. "|"):gmatch("([^|]*)|") do
-			if coinage ~= "" and coinage ~= "1/1" then
-				result.status, result.reason, result.method = "found", "coinage_mismatch", nil
-				return result
-			end
-		end
+	-- Every coinage switch at 1 coin 1 credit: player 1's slot reading other is a misread counter (pballoon), unless the
+	-- counter steps N a credit and the start costs N (bounty). Other slots may have no switch (scobra's 1/3).
+	local inserted, credited = result.coins_per_credit:match("^(%d+)/(%d+)")
+	if priced and os.getenv("MAMECREDITS_MODE") ~= "verify" and inserted
+		and not (inserted == "1" and started.cost % tonumber(credited) == 0) then
+		result.status, result.reason, result.method = "found", "coinage_mismatch", nil
+		return result
 	end
 	result.reason = ""
 	return result

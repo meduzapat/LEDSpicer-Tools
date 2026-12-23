@@ -264,7 +264,7 @@ final class Launcher {
 		$this->seeds->place($machine, $tempDir);
 		$env   = match (true) {
 			$this->options->playing => self::playing($results->row($machine->name)),
-			$this->options->verify  => ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name)), 'MAMECREDITS_PRICING' => self::pricing($results->row($machine->name))],
+			$this->options->verify  => ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name))],
 			default                 => ['MAMECREDITS_HINTS' => $hinted ? $this->hints->for($machine, $results) : ''],
 		};
 		$blank = $this->options->playing
@@ -279,17 +279,6 @@ final class Launcher {
 			$blank,
 			$timeout
 		);
-	}
-
-	/**
-	 * The coinage a verify run boots with: 2 coins 1 credit when the counter steps whole credits on a start button
-	 * (a byte stepping with every coin event fails it), else the 1 coin 1 credit it was profiled with: a counter in
-	 * coin units (bin/N, text) or coins held per player (pool, extend, coin) steps on each coin.
-	 *
-	 * @param array<string, string> $row
-	 */
-	private static function pricing(array $row): string {
-		return !str_contains($row['encoding'], '/') && in_array($row['profile'], ['press', 'press_timer'], true) ? 'coin2' : 'coin1';
 	}
 
 	/**

@@ -233,7 +233,7 @@ end
 
 local function probe()
 	-- The settings the credit data was found with.
-	if select(2, settings(tuning.dip, os.getenv("MAMECREDITS_SHAPE") or "", patterns.coin1)) then
+	if select(2, settings(tuning.dip, os.getenv("MAMECREDITS_SHAPE") or "", patterns.coin1[1])) then
 		machine:soft_reset()
 	end
 	wait(BOOT)

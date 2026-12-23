@@ -57,9 +57,8 @@ One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search
    `gamedata/config/shapes.txt`) at its setting with the most players, then coin slots, the layout kept (gijoe,
    rungun: 2 to 4 players). Not stored as `requires`: the counters do not depend on it, a smaller cabinet is trimmed
    at publish.
-   Then the coinage switches at 1 coin 1 credit, the profiling base. A verify run of a whole credit counter started by
-   a button boots at 2 coins 1 credit instead: a byte stepping with every coin event fails it. Neither is stored as
-   `requires`: the plugin reads the credits the game counts, whatever its pricing.
+   Then the coinage switches at 1 coin 1 credit, the profiling base, the default setting when several are named so.
+   Not stored as `requires`: the plugin reads the credits the game counts, whatever its pricing.
    Then free play switches are turned off; a game with no paid setting ends as `freeplay_only`.
 2. **Hints** first: the set's own previous result, the parent, the BIOS family once 3 parents agree, then
    the set and its parent in the `--hints` file. A hint is confirmed by coins the way the search confirms a
@@ -152,7 +151,7 @@ records no test and keeps its evidence.
 | `success:override` | Found, completed from `overrides.txt`. |
 | `success:partial` | A time limit ended the run: the players proven before it. |
 | `success:fewer_players` | Fewer players proven than listxml has: a players setting in NVRAM may need a seed. |
-| `found:coinage_mismatch` | Every coinage switch set to 1 coin 1 credit, yet a slot read otherwise: the counter is misread. |
+| `found:coinage_mismatch` | Every coinage switch set to 1 coin 1 credit, yet player 1's slot read otherwise: the counter is misread. A counter stepping N a credit whose start costs N passes. |
 | `found:no_spend` | Counter found, no input spent a credit: missed start, coins buying time, or a start by coin. |
 | `found:no_start` | Counter found, but presses only changed bytes that follow the inputs. |
 | `found:no_reaction` | Nothing stepped with the coins. |
