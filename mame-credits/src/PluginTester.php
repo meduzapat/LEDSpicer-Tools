@@ -92,8 +92,8 @@ final class PluginTester {
 	}
 
 	/**
-	 * The requested sets of the plugin's dat to test, and the count of those kept: tested by hand (unless --force),
-	 * skipped or ignored like the profiler does.
+	 * The requested sets of the plugin's dat to test, and the count of those kept: tested by hand or passed (unless
+	 * --force; failed sets are tested again), skipped or ignored like the profiler does.
 	 *
 	 * @param array<string, Machine> $machines
 	 * @return array{Machine[], array<string, int>}
@@ -106,8 +106,13 @@ final class PluginTester {
 			if (!isset($inDat[$machine->name]))
 				continue;
 			$reason = $machine->skipReason($this->options->status) ?? $this->ignore->lookup(...$machine->ruleKeys())['cause'] ?? null;
-			if ($reason === null && !$this->options->force && ($tested[$machine->name]['by'] ?? '') === 'hand')
-				$reason = 'hand';
+			$test = $tested[$machine->name] ?? null;
+			if ($reason === null && $test !== null && !$this->options->force)
+				$reason = match (true) {
+					$test['by'] === 'hand'     => 'hand',
+					$test['result'] === 'pass' => 'passed',
+					default                    => null,
+				};
 			if ($reason === null)
 				$queue[] = $machine;
 			else

@@ -20,7 +20,7 @@ Usage: discover.php [options] [-- extra MAME arguments]
   --playing       find the play/attract byte of verified successes into playing.tsv (with --force and
                   --retry-errors as above); plays two games each
   --plugin-test   test the coinop plugin on the sets in its credits.dat, like the Tools UI's Plugin test, into
-                  plugin-tests.tsv; sets tested by hand are kept unless --force
+                  plugin-tests.tsv; sets tested by hand or passed are kept unless --force
   --hints FILE    another MAME version's results.tsv, its locations tried after the set's own and its parent's
   --dat           write credits.dat from the verified successes, run nothing
   --gamedata FILE with --dat: the published gameData; players past a set's ps there are left out of its entry

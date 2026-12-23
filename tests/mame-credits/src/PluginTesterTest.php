@@ -109,6 +109,16 @@ final class PluginTesterTest extends TestCase {
 		$this->assertDirectoryDoesNotExist("$evidence/ok");
 	}
 
+	public function testPassedSetsAreKeptUnlessForcedFailedOnesRunAgain(): void {
+		$tests = new PluginTests($this->tests());
+		$tests->put('ok', 'auto', ['header' => 'pass'], 'kept');
+		$tests->put('okclone', 'auto', ['header' => 'wrong_players'], 'again');
+		$rows = $this->test();
+		$this->assertSame('kept', $rows['ok']['notes']);
+		$this->assertNotSame('again', $rows['okclone']['notes']);
+		$this->assertSame('', $this->test('--force')['ok']['notes']);
+	}
+
 	public function testHandTestsAreKeptUnlessForced(): void {
 		(new PluginTests($this->tests()))->put('ok', 'hand', ['header' => 'pass'], 'by hand');
 		$this->assertSame('hand', $this->test('--sets', 'ok')['ok']['by']);
