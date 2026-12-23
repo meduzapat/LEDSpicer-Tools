@@ -1,4 +1,4 @@
-<?php use LEDSpicerTools\Ui\PluginTest, LEDSpicerTools\Ui\View; ?>
+<?php use LEDSpicerTools\Ui\Pages, LEDSpicerTools\Ui\PluginTest, LEDSpicerTools\Ui\View; ?>
 <?php if ($version === null): ?>
 	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php elseif ($active === null): ?>
@@ -13,6 +13,37 @@
 			<input name="set" value="<?= View::e($set) ?>" data-sets="dat" required aria-label="Set" placeholder="Search credits.dat by set or title">
 			<button name="action" value="launch">Launch</button>
 		</form>
+		<div class="grid">
+			<article>
+				<header><strong>Queue</strong></header>
+				<form method="post">
+					<select name="queue" aria-label="Queue">
+						<?php foreach ($queues as $name => $count): ?>
+							<option value="<?= View::e((string) $name) ?>" <?= $count === 0 ? 'disabled' : '' ?>><?= View::e((Pages::PLUGIN_QUEUES[$name] ?? "List $name") . " ($count)") ?></option>
+						<?php endforeach ?>
+					</select>
+					<button name="action" value="queue" data-busy="Opening the first set…">Start queue</button>
+				</form>
+				<small>Tests by hand, one set after another: Save or Skip opens the next.</small>
+			</article>
+			<article>
+				<header><strong>Automatic run</strong></header>
+				<form method="post">
+					<select name="source" aria-label="Sets">
+						<option value="">Every set in credits.dat (<?= $dat ?>)</option>
+						<?php foreach ($lists as $name): ?>
+							<option value="<?= View::e($name) ?>">List <?= View::e($name) ?></option>
+						<?php endforeach ?>
+					</select>
+					<fieldset role="group">
+						<input name="jobs" type="number" min="1" value="<?= View::e((string) $jobs) ?>" placeholder="Jobs (CPU count)" aria-label="Jobs" data-tooltip="MAME processes at once">
+						<button name="action" value="auto" <?= $busy ? 'disabled data-tooltip="A run is in progress"' : '' ?>>Start run</button>
+					</fieldset>
+					<label><input type="checkbox" name="force"> Retest sets tested by hand</label>
+				</form>
+				<small>The profiler plays every set without you and saves each result here, marked auto. Follow it on the Run page.</small>
+			</article>
+		</div>
 	<?php endif ?>
 	<?php $results = $test->results($version) ?>
 	<?php if ($results): ?>
@@ -49,6 +80,14 @@
 		<span id="running" <?= $active['open'] ? '' : 'hidden' ?>><span aria-busy="true">MAME is running.</span> <button name="action" value="stop" id="stop" class="secondary">Stop MAME</button></span>
 		<span id="quit" <?= $active['open'] ? 'hidden' : '' ?>>MAME has quit. <button name="action" value="launch" class="secondary">Launch again</button></span>
 	</form>
+	<?php if ($queue !== null): ?>
+		<form method="post" class="inline">
+			<p>Queue <?= View::e(Pages::PLUGIN_QUEUES[$queue] ?? "list $queue") ?>: Save or Skip opens the next set.
+				<button name="action" value="end" class="secondary outline" data-tooltip="Ends the queue without saving this set, stopping MAME if it runs">End queue</button></p>
+		</form>
+	<?php elseif ($active['back'] !== ''): ?>
+		<p><small>Save or Skip goes back: <?= View::e(View::back($active['back'])) ?>.</small></p>
+	<?php endif ?>
 	<div class="grid">
 		<article>
 			<header><strong>Plugin</strong></header>
@@ -64,7 +103,7 @@
 				</table>
 				<label>Notes, issues or special cases <textarea name="notes" rows="2"></textarea></label>
 				<div class="inline">
-					<button name="action" value="save" id="save" <?= $active['open'] ? 'disabled' : '' ?>>Save</button>
+					<button name="action" value="save" id="save" <?= $queue !== null ? 'data-busy="Opening the next set…"' : '' ?> <?= $active['open'] ? 'disabled' : '' ?>>Save</button>
 					<button name="action" value="skip" class="secondary" formnovalidate data-tooltip="Ends the test without saving, stopping MAME if it runs; the set's last test stays">Skip</button>
 					<span id="open-rows" class="problem"></span>
 				</div>

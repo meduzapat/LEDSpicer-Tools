@@ -72,9 +72,9 @@ final class PluginTestTest extends TestCase {
 		[$test, $mame] = $this->mame("09:00:00 x\n" . self::HEADER . "\ncredits 0\ncoin 2\ncredits 1\ncredits 0\nstarted 1\n");
 		mkdir("$this->temp/seeds/nvram/robby", 0777, true);
 		file_put_contents("$this->temp/seeds/nvram/robby/eeprom", 'seed');
-		$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds/nvram", "$this->temp/seeds/cfg");
+		$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds/nvram", "$this->temp/seeds/cfg", "/set?set=robby");
 		try {
-			$test->launch('other', 'mame_0999', 'press', $mame, 1, "$this->temp/seeds/nvram", "$this->temp/seeds/cfg");
+			$test->launch('other', 'mame_0999', 'press', $mame, 1, "$this->temp/seeds/nvram", "$this->temp/seeds/cfg", "");
 			$this->fail('Two sessions');
 		}
 		catch (\LogicException) {
@@ -85,13 +85,14 @@ final class PluginTestTest extends TestCase {
 		$this->assertSame(['shared' => ['0', 1, 0], 'P1' => [null, 0, 1]], $state['players']);
 		$this->assertSame(['header' => false, 'boot' => true, 'start1' => true, 'start2' => false], array_map(fn(array $row): bool => $row[2], $state['rows']));
 		$this->assertSame('seed', $state['log']);
+		$this->assertSame('/set?set=robby', $test->active()['back']);
 		$this->assertMatchesRegularExpression('/^\d\d:\d\d:\d\d credits 1$/m', $state['events']);
 	}
 
 	public function testSaveNeedsEveryRowMarked(): void {
 		[$test, $mame] = $this->mame(self::HEADER . "\ncredits 0\ncoin 1\ncoin 2\n");
 		mkdir("$this->temp/results/mame_0999", 0777, true);
-		$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds/nvram", "$this->temp/seeds/cfg");
+		$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds/nvram", "$this->temp/seeds/cfg", "");
 		$this->closed($test);
 		try {
 			$test->save(['header' => 'pass', 'start1' => 'pass'], [], '');
@@ -112,7 +113,7 @@ final class PluginTestTest extends TestCase {
 
 	public function testUnknownOutcomeOrEmptyOtherFails(): void {
 		[$test, $mame] = $this->mame(self::HEADER . "\n");
-		$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds/nvram", "$this->temp/seeds/cfg");
+		$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds/nvram", "$this->temp/seeds/cfg", "");
 		$this->closed($test);
 		foreach ([['header' => 'no_coin'], ['header' => 'other']] as $outcomes) {
 			try {
@@ -128,7 +129,7 @@ final class PluginTestTest extends TestCase {
 		[$test, $mame] = $this->mame(self::HEADER . "\ncredits 0\ncoin 1\ncoin 2\n");
 		mkdir("$this->temp/results/mame_0999", 0777, true);
 		foreach (['wrong_price', 'pass'] as $outcome) {
-			$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds/nvram", "$this->temp/seeds/cfg");
+			$test->launch('robby', 'mame_0999', 'press', $mame, (int) file_get_contents("$mame/port"), "$this->temp/seeds/nvram", "$this->temp/seeds/cfg", "");
 			$this->closed($test);
 			$test->save(['header' => $outcome, 'start1' => 'pass', 'start2' => 'pass'], [], '');
 		}

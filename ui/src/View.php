@@ -111,10 +111,10 @@ final class View {
 	}
 
 	/**
-	 * The page a flow came from (a set's page, a run), carried as "from"; null without one.
+	 * The page a flow came from (a set's page, a run), carried as "from" or given; null without one.
 	 */
-	public static function from(): ?string {
-		$from = $_GET['from'] ?? null;
+	public static function from(?string $from = null): ?string {
+		$from ??= $_GET['from'] ?? null;
 		if ($from !== null && !preg_match('#^/(?!/)#', $from))
 			throw new \InvalidArgumentException("Not a page of this interface: $from");
 		return $from;

@@ -198,7 +198,7 @@ for (const field of document.querySelectorAll('input[data-sets]')) {
 }
 
 // Wide tables: a Columns menu over the headings marked data-column (others always show), those marked data-hidden
-// off at first, and Expand to the window's width; both kept per table in this browser.
+// off at first, and Expand to the window's width (a .table-bar right above holds them); both kept per table in this browser.
 for (const table of document.querySelectorAll('table[data-columns]')) {
 	const wrap     = table.parentElement;
 	const key      = `table:${table.dataset.columns}`;
@@ -234,7 +234,12 @@ for (const table of document.querySelectorAll('table[data-columns]')) {
 		state.expanded = !state.expanded;
 		apply();
 	};
-	wrap.before(tools);
+	// A bar right above the table (its count, its buttons) takes the tools on its right.
+	const bar = wrap.previousElementSibling;
+	if (bar?.classList.contains('table-bar'))
+		bar.append(tools);
+	else
+		wrap.before(tools);
 	apply();
 }
 

@@ -2,13 +2,15 @@
 <?php if ($from !== null): ?>
 	<p><a href="<?= View::e($from) ?>"><?= View::e(View::back($from)) ?></a></p>
 <?php endif ?>
-<div class="grid">
+<?php // Pages these buttons open come back here when their work is done. ?>
+<?php $here = View::e(View::here()) ?>
+<div class="grid hub">
 	<article>
 		<header><strong>Result</strong></header>
 		<?php if ($row === null): ?>
 			<p>Not profiled on <?= View::e($folder) ?>.</p>
 		<?php else: ?>
-			<p class="<?= $row['status'] === 'success' ? 'pass' : 'problem' ?>"><?= View::e("$row[status]:$row[reason]") ?><?= $row['status'] === 'success' ? ', verified ' . View::e($row['verified'] ?: 'not yet') : '' ?></p>
+			<p class="<?= $row['status'] === 'success' ? 'pass' : 'problem' ?>"><?= View::e($row['status'] . ($row['reason'] === '' ? '' : ":$row[reason]")) ?><?= $row['status'] === 'success' ? ', verified ' . View::e($row['verified'] ?: 'not yet') : '' ?></p>
 		<?php endif ?>
 		<form method="post" class="inline">
 			<input type="hidden" name="set" value="<?= View::e($set) ?>">
@@ -28,12 +30,18 @@
 			<?php endif ?>
 			<?php if ($test['notes'] !== ''): ?><p><small><?= View::e($test['notes']) ?></small></p><?php endif ?>
 		<?php endif ?>
-		<a href="/plugin?<?= View::e(http_build_query(['set' => $set])) ?>" role="button" class="secondary">Test plugin</a>
+		<form method="post" action="/plugin">
+			<input type="hidden" name="set" value="<?= View::e($set) ?>"><input type="hidden" name="back" value="<?= $here ?>">
+			<button name="action" value="launch" class="secondary" data-busy="Opening MAME…" data-tooltip="Opens the test at once; Save or Skip comes back here">Test plugin</button>
+		</form>
 	</article>
 	<article>
 		<header><strong>Discovery</strong></header>
 		<p><?= $seed === null ? 'Nothing saved' : 'Saved ' . date('Y-m-d', $seed['date']) . ': ' . implode(' and ', array_keys(array_filter(['NVRAM' => $seed['nvram'] !== null, 'DIP settings' => $seed['cfg']]))) ?><?= $review !== null ? '. Review: ' . View::e($review) : '' ?>.</p>
-		<a href="/seeds?<?= View::e(http_build_query(['tab' => 'set', 'set' => $set])) ?>" role="button" class="secondary">Prepare</a>
+		<form method="post" action="/seeds">
+			<input type="hidden" name="tab" value="set"><input type="hidden" name="set" value="<?= View::e($set) ?>"><input type="hidden" name="back" value="<?= $here ?>">
+			<button name="action" value="<?= $seed === null ? 'open' : 'open_seed' ?>" class="secondary" data-busy="Opening MAME…" data-tooltip="Opens MAME at once<?= $seed === null ? '' : ' with what is saved' ?>; the outcome comes back here">Prepare</button>
+		</form>
 	</article>
 	<?php if ($machines !== null): ?>
 		<article>

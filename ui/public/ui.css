@@ -44,3 +44,8 @@ td.fit { width: 1%; white-space: nowrap; }
 /* Choices on one line: the list page's review of unknown names. */
 td.choices label { display: inline-flex; align-items: center; gap: .3rem; margin: 0 1rem .3rem 0; }
 td.choices input:not([type=radio]) { width: 12rem; margin: 0; }
+/* Set page cards: their buttons line up along the bottom. */
+.hub article { display: flex; flex-direction: column; }
+.hub article > :last-child { margin-top: auto; margin-bottom: 0; }
+.table-bar { display: flex; align-items: flex-start; gap: 1rem; }
+.table-bar .table-tools { margin-left: auto; }

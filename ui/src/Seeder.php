@@ -56,16 +56,19 @@ final class Seeder {
 	 * (to change its settings); MAME runs from its own directory. Only the active set may open again (Rerun), once
 	 * its MAME has quit.
 	 */
-	public function open(string $set, string $version, string $mame, bool $fromSeed): void {
+	public function open(string $set, string $version, string $mame, bool $fromSeed, string $back = ''): void {
 		$active = $this->active();
 		if ($active !== null && $active !== $set)
 			throw new \LogicException("Seeding $active: give it an outcome first");
+		// Rerun keeps where the session returns.
+		$back = $back ?: $this->back($set);
 		$this->discard($set);
 		$scratch = $this->scratch($set);
 		mkdir("$scratch/nvram", 0777, true);
 		mkdir("$scratch/cfg");
 		file_put_contents("$scratch/version", $version);
 		file_put_contents("$scratch/from", $fromSeed ? 'seed' : 'empty');
+		file_put_contents("$scratch/back", $back);
 		if ($fromSeed) {
 			if (is_dir("$this->directory/nvram/$set"))
 				exec('cp -a ' . escapeshellarg("$this->directory/nvram/$set") . ' ' . escapeshellarg("$scratch/nvram/"));
@@ -74,6 +77,14 @@ final class Seeder {
 		}
 		Detached::start($scratch, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window'
 			. ' -nvram_directory ' . escapeshellarg("$scratch/nvram") . ' -cfg_directory ' . escapeshellarg("$scratch/cfg") . ') > log 2>&1; echo $? > exit');
+	}
+
+	/**
+	 * The page the set's session returns to once it has an outcome; empty: it stays on Prepare.
+	 */
+	public function back(string $set): string {
+		$path = $this->scratch($set) . '/back';
+		return is_file($path) ? file_get_contents($path) : '';
 	}
 
 	/**

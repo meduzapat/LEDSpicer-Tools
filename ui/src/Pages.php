@@ -23,6 +23,13 @@ use LEDSpicerTools\MameCredits\Machine;
 final class Pages {
 
 	/// Seeding queues from results, by "status:reason".
+	/// Plugin test queues besides lists.
+	public const PLUGIN_QUEUES = [
+		'untested' => 'Not tested yet',
+		'failed'   => 'Failed',
+		'auto'     => 'Tested automatically',
+	];
+
 	private const QUEUES = [
 		'found:needs_setup'     => 'Needs a first-boot setup',
 		'success:fewer_players' => 'Fewer players than the game offers',
@@ -584,10 +591,12 @@ final class Pages {
 		$all     = ($_REQUEST['all'] ?? '') !== '';
 		$back    = '/seeds?' . http_build_query(['tab' => $tab] + ($tab === 'queue' && $running ? ['source' => $source] + ($all ? ['all' => 1] : []) : []));
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$set = $_POST['set'] ?? '';
+			$set    = $_POST['set'] ?? '';
+			// A session opened from another page (a set's) goes back there once it has an outcome.
+			$return = $set === '' ? '' : $seeder->back($set);
 			match ($_POST['action']) {
-				'open'       => $seeder->open($set, $version, $this->settings->mame, false),
-				'open_seed'  => $seeder->open($set, $version, $this->settings->mame, true),
+				'open'       => $seeder->open($set, $version, $this->settings->mame, false, View::from($_POST['back'] ?? null) ?? ''),
+				'open_seed'  => $seeder->open($set, $version, $this->settings->mame, true, View::from($_POST['back'] ?? null) ?? ''),
 				'guide'      => SeedingGuide::add("{$this->settings->work}/config/seeding.txt", trim($_POST['key']), $_POST['kind'], $_POST['text']),
 				'good'       => $seeder->good($set, $version),
 				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
@@ -602,6 +611,7 @@ final class Pages {
 			View::redirect(match (true) {
 				$_POST['action'] === 'abort'   => '/seeds?tab=queue',
 				$_POST['action'] === 'profile' => '/run?name=current',
+				$return !== '' && in_array($_POST['action'], ['skip', 'good', 'not_needed', 'ignore'], true) => $return,
 				// The queue moves on after an outcome; a single set stays shown.
 				$tab === 'queue' && in_array($_POST['action'], ['skip', 'good', 'not_needed', 'ignore'], true) => "$back&after=$set",
 				$set !== ''                    => "$back&set=" . urlencode($set),
@@ -679,21 +689,42 @@ final class Pages {
 	 * A session takes the page over until it is saved or skipped.
 	 */
 	public function pluginTest(): void {
-		$test = new PluginTest($this->settings->work);
+		$test    = new PluginTest($this->settings->work);
+		$version = $this->folder();
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$active = $test->active();
+			// Where the test goes once saved or skipped: a set's page, or the next set of a queue.
+			$back   = $active['back'] ?? '';
+			$queue  = self::pluginQueueOf($back);
 			match ($_POST['action']) {
-				// The search offers "<set>: <title>".
-				'launch' => $this->launch($test, explode(':', $_POST['set'])[0]),
+				// The search offers "<set>: <title>"; Launch again keeps the session's way back.
+				'launch' => $this->launch($test, explode(':', $_POST['set'])[0], View::from($_POST['back'] ?? null) ?? $back),
+				'queue'  => $this->launchNext($test, $version, $_POST['queue'], ''),
+				'auto'   => $this->profile(new ProfilerCommand([
+					'sets'        => $_POST['source'] === '' ? '' : implode("\n", $this->lists->get($_POST['source'])),
+					'plugin-test' => '1',
+					'extra'       => '',
+					'jobs'        => $_POST['jobs'],
+				] + (isset($_POST['force']) ? ['force' => '1'] : []) + array_fill_keys(array_diff(ProfilerCommand::VALUES, ['jobs']), ''), $version, $this->settings->mame), '/plugin'),
 				'stop'   => $test->stop(),
 				'save'   => $test->save($_POST['outcomes'] ?? [], $_POST['others'] ?? [], $_POST['notes']),
 				'skip'   => $test->skip(),
+				'end'    => $test->skip(),
 			};
-			View::redirect('/plugin');
+			if ($_POST['action'] === 'auto') {
+				View::redirect('/run?name=current');
+				return;
+			}
+			$done = in_array($_POST['action'], ['save', 'skip'], true);
+			if ($done && $queue !== null)
+				$this->launchNext($test, $version, $queue['queue'], $queue['after']);
+			View::redirect($done && $queue === null && $back !== '' ? $back : '/plugin');
 			return;
 		}
-		$active  = $test->active();
-		$version = $this->folder();
-		$idle    = $active === null && $version !== null;
+		$active = $test->active();
+		$idle   = $active === null && $version !== null;
+		$dat    = $idle && is_file($this->mame()->plugin() . '/credits.dat') ? CreditsDat::sets($this->mame()->plugin() . '/credits.dat') : [];
+		$lists  = array_keys($this->lists->all());
 		View::render('plugin', 'Plugin test', [
 			'version'  => $version,
 			'set'      => $active['set'] ?? $_GET['set'] ?? '',
@@ -701,7 +732,54 @@ final class Pages {
 			'test'     => $test,
 			'problems' => $idle ? $this->pluginProblems($version) : [],
 			'titles'   => $this->titles($version),
+			// Sets in each queue: the fixed ones, then the lists.
+			'queues'   => $idle && $dat ? array_combine($names = [...array_keys(self::PLUGIN_QUEUES), ...$lists], array_map(fn(string $queue): int => count($this->pluginQueue($test, $version, $queue)), $names)) : [],
+			'lists'    => $lists,
+			'dat'      => count($dat),
+			'busy'     => $this->runs->current()?->state() === RunState::Running,
+			'jobs'     => $this->settings->jobs,
+			'queue'    => $active === null ? null : self::pluginQueueOf($active['back'])['queue'] ?? null,
 		]);
+	}
+
+	/**
+	 * The queue and the set last launched from it, when a test's way back is a queue.
+	 *
+	 * @return ?array{queue: string, after: string}
+	 */
+	private static function pluginQueueOf(string $back): ?array {
+		if (!str_starts_with($back, '/plugin?'))
+			return null;
+		parse_str(substr($back, strlen('/plugin?')), $query);
+		return $query;
+	}
+
+	/**
+	 * A hand test queue's sets, in credits.dat order (a list's own order for a list), the plugin's dat sets only.
+	 *
+	 * @return list<string>
+	 */
+	private function pluginQueue(PluginTest $test, string $version, string $queue): array {
+		$dat     = CreditsDat::sets($this->mame()->plugin() . '/credits.dat');
+		$results = $test->results($version);
+		return array_values(match ($queue) {
+			'untested' => array_filter($dat, fn(string $set): bool => !isset($results[$set])),
+			'failed'   => array_filter($dat, fn(string $set): bool => ($results[$set]['result'] ?? '') === 'fail'),
+			'auto'     => array_filter($dat, fn(string $set): bool => ($results[$set]['by'] ?? '') === 'auto'),
+			default    => array_intersect($this->lists->get($queue), $dat),
+		});
+	}
+
+	/**
+	 * Launches the queue's set after the one just tested (the first without one), its way back the queue itself.
+	 */
+	private function launchNext(PluginTest $test, string $version, string $queue, string $after): void {
+		$order = $queue === 'untested' || $queue === 'failed' || $queue === 'auto'
+			? CreditsDat::sets($this->mame()->plugin() . '/credits.dat') : $this->lists->get($queue);
+		$from  = $after === '' ? 0 : array_search($after, $order, true) + 1;
+		$next  = current(array_intersect(array_slice($order, $from), $this->pluginQueue($test, $version, $queue)));
+		if ($next !== false)
+			$this->launch($test, $next, '/plugin?' . http_build_query(['queue' => $queue, 'after' => $next]));
 	}
 
 	/**
@@ -774,7 +852,7 @@ final class Pages {
 		return array_map(fn(string $set): string => "$set: $titles[$set]", CreditsDat::sets($dat));
 	}
 
-	private function launch(PluginTest $test, string $set): void {
+	private function launch(PluginTest $test, string $set, string $back): void {
 		$mame = $this->mame();
 		$test->launch(
 			$set,
@@ -783,7 +861,8 @@ final class Pages {
 			$mame->path,
 			PluginTest::port($mame->homepath()),
 			$mame->nvram(),
-			$mame->cfg()
+			$mame->cfg(),
+			$back
 		);
 	}
 

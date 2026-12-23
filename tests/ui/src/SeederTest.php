@@ -61,6 +61,15 @@ final class SeederTest extends TestCase {
 		$this->assertSame([], $seeder->seeds());
 	}
 
+	public function testRerunKeepsWhereTheSessionGoesBack(): void {
+		$seeder = $this->seeder();
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", false, '/set?set=game');
+		$this->closed($seeder, 'game');
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$this->closed($seeder, 'game');
+		$this->assertSame('/set?set=game', $seeder->back('game'));
+	}
+
 	public function testOpenFromTheSeedChangesIt(): void {
 		$seeder = $this->seeder();
 		mkdir("$this->temp/seeds/nvram/game", 0777, true);

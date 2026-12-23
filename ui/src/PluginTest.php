@@ -80,8 +80,8 @@ final class PluginTest {
 	public function active(): ?array {
 		if (!is_file("$this->session/pid"))
 			return null;
-		[$set, $version, $profile] = explode("\n", file_get_contents("$this->session/test"));
-		return ['set' => $set, 'version' => $version, 'profile' => $profile, 'open' => Detached::alive($this->session)];
+		[$set, $version, $profile, $back] = explode("\n", file_get_contents("$this->session/test"));
+		return ['set' => $set, 'version' => $version, 'profile' => $profile, 'back' => $back, 'open' => Detached::alive($this->session)];
 	}
 
 	/**
@@ -89,7 +89,7 @@ final class PluginTest {
 	 * own nvram and cfg), so the test plays what the cabinet runs without changing it; tap.php connects to the plugin,
 	 * reconnecting after a reset, until MAME quits. The session keeps its events across launches.
 	 */
-	public function launch(string $set, string $version, string $profile, string $mame, int $port, string $nvram, string $cfg): void {
+	public function launch(string $set, string $version, string $profile, string $mame, int $port, string $nvram, string $cfg, string $back): void {
 		$active = $this->active();
 		if ($active !== null && ($active['set'] !== $set || $active['open']))
 			throw new \LogicException("Testing $active[set]: save or skip it first");
@@ -102,7 +102,7 @@ final class PluginTest {
 			exec('cp -a ' . escapeshellarg("$nvram/$set") . ' ' . escapeshellarg("$this->session/nvram/"));
 		if (is_file("$cfg/$set.cfg"))
 			copy("$cfg/$set.cfg", "$this->session/cfg/$set.cfg");
-		file_put_contents("$this->session/test", "$set\n$version\n$profile");
+		file_put_contents("$this->session/test", "$set\n$version\n$profile\n$back");
 		Detached::start($this->session, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window -plugin coinop'
 			. ' -nvram_directory ' . escapeshellarg("$this->session/nvram") . ' -cfg_directory ' . escapeshellarg("$this->session/cfg") . ') > log 2>&1 &'
 			. ' ' . escapeshellarg(PHP_BINARY) . ' -d date.timezone=' . escapeshellarg(date_default_timezone_get()) . ' ' . escapeshellarg(dirname(__DIR__) . '/tap.php') . " $port \$! >> events; wait");

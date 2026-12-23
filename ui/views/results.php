@@ -62,8 +62,10 @@
 			<button name="action" value="deploy" class="secondary" formnovalidate data-tooltip="Add them to the Deploy list">Add to Deploy</button>
 		</fieldset>
 	</form>
-	<p class="inline"><?= $total ?> sets.
-		<?php if ($table): ?><a href="/pack?what=results" role="button" class="secondary" data-tooltip="results.tsv and credits.dat of <?= View::e($folder) ?>">Pack</a><?php endif ?></p>
+	<div class="table-bar">
+		<p class="inline"><?= $total ?> sets.
+			<?php if ($table): ?><a href="/pack?what=results" role="button" class="secondary" data-tooltip="results.tsv and credits.dat of <?= View::e($folder) ?>">Pack</a><?php endif ?></p>
+	</div>
 	<?php // Columns shown until the Columns menu says otherwise. ?>
 	<?php $shown = ['status', 'reason', 'method', 'driver_status', 'coins_per_credit', 'profile', 'start_field', 'start_cost', 'freeplay', 'verified', 'year', 'manufacturer'] ?>
 	<div class="overflow-auto">
