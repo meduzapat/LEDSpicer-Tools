@@ -227,6 +227,47 @@ final class Seeder {
 		return $seeds;
 	}
 
+	/**
+	 * Copies the set's seed to sets of the same hardware, recorded as good: the NVRAM under their name, the CFG with
+	 * its system renamed.
+	 *
+	 * @param string[] $sets without a seed.
+	 */
+	public function copy(string $set, array $sets, string $version): void {
+		foreach ($sets as $target) {
+			if ($this->seeded($target))
+				throw new \LogicException("$target has a seed already");
+			if (is_dir("$this->directory/nvram/$set"))
+				exec('cp -a ' . escapeshellarg("$this->directory/nvram/$set") . ' ' . escapeshellarg("$this->directory/nvram/$target"));
+			if (is_file("$this->directory/cfg/$set.cfg")) {
+				$cfg = new \DOMDocument();
+				$cfg->load("$this->directory/cfg/$set.cfg");
+				$cfg->getElementsByTagName('system')->item(0)->setAttribute('name', $target);
+				$cfg->save("$this->directory/cfg/$target.cfg");
+			}
+			$this->record($target, $version, 'good', "copied from $set");
+		}
+	}
+
+	/**
+	 * Moves every seed, recording and outcome to <work>/seeds_old, replacing the last ones there: Prepare starts over.
+	 */
+	public function clean(): void {
+		if ($this->active() !== null)
+			throw new \LogicException('Seeding ' . $this->active() . ': give it an outcome first');
+		exec('rm -rf ' . escapeshellarg("{$this->directory}_old"));
+		rename($this->directory, "{$this->directory}_old");
+		touch("{$this->directory}_old");
+		mkdir($this->directory);
+	}
+
+	/**
+	 * When the last clean moved the seeds to seeds_old; null without one.
+	 */
+	public function cleaned(): ?int {
+		return is_dir("{$this->directory}_old") ? filemtime("{$this->directory}_old") : null;
+	}
+
 	public function seeded(string $set): bool {
 		return is_dir("$this->directory/nvram/$set") || is_file("$this->directory/cfg/$set.cfg");
 	}

@@ -84,6 +84,18 @@
 						<button <?= $tab === 'queue' ? 'data-busy="Finding the next set…"' : '' ?> name="action" value="skip" class="secondary">Skip</button>
 					<?php endif ?>
 				</form>
+				<?php if ($family): ?>
+					<details>
+						<summary data-tooltip="Clones and their parent share the hardware: the same NVRAM and DIP settings usually fit. One that boots into its setup shows as needs_setup after profiling">Copy this seed to its family (<?= count($family) ?> without a seed)</summary>
+						<form method="post">
+							<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
+							<?php foreach ($family as $member): ?>
+								<label><input type="checkbox" name="family[]" value="<?= View::e($member) ?>" checked> <?= View::e($member) ?><?= isset($titles[$member]) ? ': ' . View::e($titles[$member]) : '' ?></label>
+							<?php endforeach ?>
+							<button name="action" value="copy" class="secondary">Copy seed</button>
+						</form>
+					</details>
+				<?php endif ?>
 			<?php elseif ($session['open']): ?>
 				<p id="reload" aria-busy="true">Waiting for MAME results.</p>
 				<?php if ($what === 'CFG'): ?>
@@ -166,4 +178,14 @@
 		</tbody>
 	</table>
 	<?= View::pager(count($files)) ?>
+	<?php $old = $seeder->cleaned() ?>
+	<form method="post">
+		<?= $hidden ?>
+		<fieldset role="group">
+			<input name="confirm" pattern="DELETE" required placeholder="Type DELETE" aria-label="Confirmation">
+			<button name="action" value="clean" class="danger" <?= $active !== null ? 'disabled' : '' ?>>Clean Prepare files</button>
+		</fieldset>
+		<small>Moves every seed, recording and outcome to <code>seeds_old</code>: Prepare starts over.
+			<?= $old === null ? '' : '<strong>The seeds_old of ' . date('Y-m-d H:i', $old) . ' is deleted.</strong>' ?></small>
+	</form>
 <?php endif ?>

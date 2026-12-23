@@ -606,6 +606,8 @@ final class Pages {
 				'open_seed'  => $seeder->open($set, $version, $this->settings->mame, true, View::from($_POST['back'] ?? null) ?? ''),
 				'guide'      => SeedingGuide::add("{$this->settings->work}/config/seeding.txt", trim($_POST['key']), $_POST['kind'], $_POST['text']),
 				'good'       => $this->good($seeder, $set, $version),
+				'copy'       => $this->copySeed($seeder, $set, $_POST['family'] ?? [], $version),
+				'clean'      => $seeder->clean(),
 				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
 				'ignore'     => $seeder->ignore($set, $version, $_POST['cause'], $_POST['note']),
 				'skip'       => $seeder->discard($set),
@@ -665,6 +667,8 @@ final class Pages {
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
 			'titles'   => $this->titles($version),
 			'queues'   => self::QUEUES,
+			// The set's family without a seed, to copy its seed to.
+			'family'   => $set === null || !$seeder->seeded((string) $set) ? [] : array_values(array_filter($this->family((string) $set), fn(string $member): bool => !$seeder->seeded($member))),
 			'guide'    => fn(string $set): array => [...$this->preparation($version, $set), ...$this->guide()->notes($this->ruleKeys($version, $set))],
 		]);
 	}
@@ -903,6 +907,33 @@ final class Pages {
 	}
 
 	/**
+	 * Copies the set's seed to members of its family, as good seeds of theirs.
+	 *
+	 * @param string[] $sets
+	 */
+	private function copySeed(Seeder $seeder, string $set, array $sets, string $version): void {
+		$sets = array_intersect($sets, $this->family($set));
+		$seeder->copy($set, $sets, $version);
+		$machines = $this->profiles();
+		foreach ($sets as $member) {
+			if (!$machines->deployed($member))
+				$machines->fromDiscovery($member, "{$this->settings->work}/seeds", false);
+		}
+	}
+
+	/**
+	 * The set's family, the same hardware: its parent and the parent's clones, the set itself left out.
+	 *
+	 * @return list<string>
+	 */
+	private function family(string $set): array {
+		$machines = Index::load($this->mame()->mame, "{$this->settings->work}/cache/{$this->folder()}");
+		$parent   = $machines[$set]->cloneof ?: $set;
+		$family   = array_filter($machines, fn(Machine $machine, int|string $name): bool => ($machine->cloneof ?: (string) $name) === $parent, ARRAY_FILTER_USE_BOTH);
+		return array_values(array_diff(array_map('strval', array_keys($family)), [$set]));
+	}
+
+	/**
 	 * Records the seed as good; a set MAME has no own files for gets its Deployment files started from it.
 	 */
 	private function good(Seeder $seeder, string $set, string $version): void {
@@ -929,15 +960,19 @@ final class Pages {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$set = $_POST['set'] ?? '';
 			match ($_POST['action']) {
-				'save'   => $machines->save($set, $machines->settings($set, [...$machines->current($set), ...$_POST['shape'] ?? []]), $_POST['values'] ?? [], isset($_POST['only'])),
-				'reset'  => $machines->reset($set),
-				'start'  => $machines->fromDiscovery($set, "{$this->settings->work}/seeds", isset($_POST['replace'])),
-				'starts' => $machines->fromDiscoveryAll("{$this->settings->work}/seeds"),
-				'open'   => $machines->open($set, $this->settings->mame),
-				'test'   => $machines->test($set, $this->settings->mame),
-				'use'    => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false),
-				'all'    => array_map(fn(string $set) => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false), $machines->mismatches()),
-				'write'  => array_map($machines->apply(...), $machines->mismatches()),
+				'save'     => $machines->save($set, $machines->settings($set, [...$machines->current($set), ...$_POST['shape'] ?? []]), $_POST['values'] ?? [], isset($_POST['only'])),
+				'reset'    => $machines->reset($set),
+				'start'    => $machines->fromDiscovery($set, "{$this->settings->work}/seeds", isset($_POST['replace'])),
+				'starts'   => $machines->fromDiscoveryAll("{$this->settings->work}/seeds"),
+				'open'     => $machines->open($set, $this->settings->mame),
+				'test'     => $machines->test($set, $this->settings->mame),
+				'use'      => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false),
+				'all'      => array_map(fn(string $set) => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false), $machines->mismatches()),
+				'write'    => array_map($machines->apply(...), $machines->mismatches()),
+				'clean'    => $machines->clean(),
+				'restore'  => $machines->restore($set),
+				// From _old, every set there or a list's.
+				'restores' => array_map($machines->restore(...), $_POST['list'] === '' ? $machines->old() : array_intersect($machines->old(), $this->lists->get($_POST['list']))),
 			};
 			View::redirect($back . ($set === '' ? '' : '&set=' . urlencode($set)));
 			return;
@@ -951,6 +986,7 @@ final class Pages {
 		} && ($search === '' || stripos($set, $search) !== false || stripos($titles[$set] ?? '', $search) !== false));
 		View::render('machines', 'Machines', [
 			'machines'   => $machines,
+			'lists'      => array_keys($this->lists->all()),
 			'undeployed' => count(Machines::undeployed("{$this->settings->work}/seeds", $this->mame()->nvram(), $this->mame()->cfg())),
 			'filter'     => $filter,
 			'search'     => $search,

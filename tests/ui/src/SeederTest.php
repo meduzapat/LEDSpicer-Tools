@@ -61,6 +61,23 @@ final class SeederTest extends TestCase {
 		$this->assertSame([], $seeder->seeds());
 	}
 
+	public function testCopyToTheFamilyAndCleanStartsOver(): void {
+		$seeder = $this->seeder();
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$this->closed($seeder, 'game');
+		$seeder->good('game', 'mame_0999');
+		$seeder->copy('game', ['clone'], 'mame_0999');
+		$this->assertSame('setup', file_get_contents("$this->temp/seeds/nvram/clone/eeprom"));
+		$this->assertCfg('clone');
+		$this->assertSame(['other'], $seeder->queue(['clone', 'other']), 'recorded as good');
+		$this->assertNull($seeder->cleaned());
+		$seeder->clean();
+		$this->assertSame([], $seeder->seeds());
+		$this->assertSame(['clone', 'other'], $seeder->queue(['clone', 'other']));
+		$this->assertFileExists("$this->temp/seeds_old/nvram/game/eeprom");
+		$this->assertNotNull($seeder->cleaned());
+	}
+
 	public function testRerunKeepsWhereTheSessionGoesBack(): void {
 		$seeder = $this->seeder();
 		$seeder->open('game', 'mame_0999', "$this->temp/mame", false, '/set?set=game');

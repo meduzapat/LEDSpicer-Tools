@@ -174,6 +174,22 @@ final class MachinesTest extends TestCase {
 		$this->assertSame([], Machines::undeployed("$this->temp/seeds", "$this->temp/nvram", "$this->temp/cfg"));
 	}
 
+	public function testCleanMovesMamesFilesToOldAndRestoreCopiesThemBack(): void {
+		mkdir("$this->temp/nvram/game", 0777, true);
+		file_put_contents("$this->temp/nvram/game/eeprom", 'mine');
+		mkdir("$this->temp/cfg");
+		file_put_contents("$this->temp/cfg/default.cfg", 'keys');
+		file_put_contents("$this->temp/cfg/clone.cfg", '<mameconfig/>');
+		$machines = $this->machines();
+		$machines->clean();
+		$this->assertSame(['default.cfg'], array_values(array_diff(scandir("$this->temp/cfg"), ['.', '..'])), "MAME's global settings stay");
+		$this->assertFalse($machines->deployed('game'));
+		$this->assertSame(['game', 'clone'], $machines->old());
+		$machines->restore('game');
+		$this->assertSame('mine', file_get_contents("$this->temp/nvram/game/eeprom"));
+		$this->assertFileExists("$this->temp/nvram_old/game/eeprom", '_old stays');
+	}
+
 	public function testSettingsTheMapLacks(): void {
 		$this->assertSame([], $this->machines()->unmapped('game'));
 	}

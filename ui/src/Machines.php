@@ -450,6 +450,56 @@ final class Machines {
 	}
 
 	/**
+	 * Moves MAME's own nvram and per-set cfg files to <nvram>_old and <cfg>_old, replacing the last ones there; MAME's
+	 * default.cfg (its global settings) stays.
+	 */
+	public function clean(): void {
+		$this->idle();
+		exec('rm -rf ' . escapeshellarg("{$this->nvram}_old") . ' ' . escapeshellarg("{$this->cfg}_old"));
+		if (is_dir($this->nvram))
+			rename($this->nvram, "{$this->nvram}_old");
+		mkdir($this->nvram, 0777, true);
+		mkdir("{$this->cfg}_old", 0777, true);
+		foreach (glob("$this->cfg/*.cfg") as $path) {
+			if (basename($path) !== 'default.cfg')
+				rename($path, "{$this->cfg}_old/" . basename($path));
+		}
+		$this->cfgValues = [];
+	}
+
+	/**
+	 * When the last clean moved MAME's files to _old; null without one.
+	 */
+	public function cleaned(): ?int {
+		return is_dir("{$this->cfg}_old") ? filemtime("{$this->cfg}_old") : null;
+	}
+
+	/**
+	 * Sets with files in _old.
+	 *
+	 * @return string[]
+	 */
+	public function old(): array {
+		return array_values(array_unique([
+			...array_map('basename', glob("{$this->nvram}_old/*", GLOB_ONLYDIR)),
+			...array_map(fn(string $path): string => basename($path, '.cfg'), array_diff(glob("{$this->cfg}_old/*.cfg"), ["{$this->cfg}_old/default.cfg"])),
+		]));
+	}
+
+	/**
+	 * Copies the set's files from _old over what MAME has: its nvram and cfg as they were before the clean.
+	 */
+	public function restore(string $set): void {
+		$this->idle();
+		exec('rm -rf ' . implode(' ', array_map('escapeshellarg', $this->files($set))));
+		if (is_dir("{$this->nvram}_old/$set"))
+			exec('cp -a ' . escapeshellarg("{$this->nvram}_old/$set") . ' ' . escapeshellarg("$this->nvram/"));
+		if (is_file("{$this->cfg}_old/$set.cfg"))
+			copy("{$this->cfg}_old/$set.cfg", "$this->cfg/$set.cfg");
+		unset($this->cfgValues[$set]);
+	}
+
+	/**
 	 * MAME's own nvram and cfg of the set.
 	 *
 	 * @return string[]
