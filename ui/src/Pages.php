@@ -402,7 +402,12 @@ final class Pages {
 				'undeploy' => $this->lists->mark(Lists::DEPLOY, [$set], false),
 				'forget'   => $this->forget($folder, [$set]),
 			};
-			View::redirect($_POST['action'] === 'profile' ? '/run?name=current' : $here);
+			View::redirect(match ($_POST['action']) {
+				'profile' => '/run?name=current',
+				// The set has no result left to show: back to the page it came from.
+				'forget'  => $from ?? '/results',
+				default   => $here,
+			});
 			return;
 		}
 		$log      = "{$this->settings->work}/results/$folder/logs/$set.log";
