@@ -34,3 +34,8 @@ sega/segas18.cpp     quiet_boot=30
 # the interpreters reset fine and use the same RAM.
 konami/zr107.cpp@0.264 drc=0
 mausuke@0.264        drc=0
+
+# Mortal Kombat Y-Unit clones default to USA-3, 1 credit per 2 coins; USA-1 is 1 coin 1 credit and the
+# CMOS counter shows whole credits.
+mknifty              dip=Coinage:USA-1
+mknifty666           dip=Coinage:USA-1

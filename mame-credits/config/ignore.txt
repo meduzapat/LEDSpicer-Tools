@@ -87,8 +87,8 @@ mausuke@0.289    broken
 # relief: 2 credits to play, 1 to continue, continues on its own (no countdown).
 # todruaga, digdug2 are doable with extra work: MAME's namcoio (56xx/58xx) registering its state as save
 # items would let the item search find the credits.
-# mkla*: Mortal Kombat location tests keep credits in paged CMOS (no save item); RAM only holds the credits
-# text, drawn late after a boot and shifting with its digits.
+# mkla*, mkprot*: Mortal Kombat location tests and prototypes keep credits in paged CMOS (no save item); RAM only
+# holds the credits text, drawn late after a boot and shifting with its digits, or bytes that cycle.
 misc/statriv2.cpp  trivia
 # Touchmaster by set too: 0.289 runs them although tmaster.cpp is ignored above.
 tm        touchscreen
@@ -112,10 +112,14 @@ relief    uncommon
 kchamp    uncommon
 todruaga  uncommon
 digdug2   uncommon
+mkla1     uncommon
 mkla2     uncommon
 mkla3     uncommon
 mkla3bl   uncommon
 mkla4     uncommon
+mkprot4   uncommon
+mkprot8   uncommon
+mkprot9   uncommon
 
 # 1970s sets that fail: discrete logic, timed plays and other early setups (year from -listxml);
 # the 1970s sets that work stay.
