@@ -125,6 +125,12 @@ final class BuilderTest extends TestCase {
 		$this->assertContains('<M n="puckman" ps="1" cs="2" c="3"/>', $this->build("puckman pm=alt\n", null, "puckman ps=1\n")->lines);
 	}
 
+	public function testAOnePlayerCloneLeavesThePlayModeToItsParent(): void {
+		$lines = $this->build("puckman pm=alt\n=pacman ps=1\n")->lines;
+		$this->assertSame(['<K n="pacman" ps="1" c="2"/>'], array_values(preg_grep('/n="pacman"/', $lines)));
+		$this->assertSame([], Check::errors($lines));
+	}
+
 	public function testUnknownCloneModeUnderAKnownParentFails(): void {
 		$this->expectException(\LogicException::class);
 		$this->build("=puckman pm=alt\n");

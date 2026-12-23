@@ -53,9 +53,13 @@ final class Writer {
 					if (($own[$key] ?? '0') !== ($attributes[$key] ?? '0'))
 						$diff[$key] = $own[$key] ?? '0';
 				}
-				// A K inherits what it leaves out: an unknown play mode cannot be written.
-				if (($diff['pm'] ?? '') === '0')
-					throw new \LogicException("$clone: unknown play mode under $parent's {$attributes['pm']}");
+				// A K inherits what it leaves out: an unknown play mode cannot be written, unless one player has no turns
+				// to take.
+				if (($diff['pm'] ?? '') === '0') {
+					if ($own['ps'] !== '1')
+						throw new \LogicException("$clone: unknown play mode under $parent's {$attributes['pm']}");
+					unset($diff['pm']);
+				}
 				$lines[] = self::element('K', $clone, $diff);
 			}
 		}
