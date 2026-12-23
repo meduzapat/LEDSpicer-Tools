@@ -83,7 +83,7 @@
 					<button name="action" value="open" formnovalidate class="secondary" data-tooltip="MAME with the Deployment files: what you change stays, and this run tests nothing">Launch</button>
 					<button name="action" value="test" formnovalidate class="secondary" data-tooltip="MAME with a throwaway copy of the Deployment files">Test</button>
 					<?php if (in_array($set, $machines->old(), true)): ?>
-						<button name="action" value="restore" formnovalidate class="secondary" data-tooltip="Copy this set's nvram and cfg back from _old, over what MAME has">Restore from _old</button>
+						<button name="action" value="restore" formnovalidate class="secondary" data-tooltip="Copy this set's nvram and cfg back from the backup, over what MAME has">Restore from backup</button>
 					<?php endif ?>
 					<?php if ($machines->inCfg($set) != $machines->current($set)): ?>
 						<button name="action" value="use" formnovalidate data-tooltip="Save the shape MAME's cfg has">Use MAME's settings</button>
@@ -131,12 +131,12 @@
 		<form method="post"><?= $hidden ?>
 			<fieldset role="group">
 				<select name="list" aria-label="Sets">
-					<option value="">Every set in _old</option>
+					<option value="">Every set in the backup</option>
 					<?php foreach ($lists as $name): ?><option value="<?= View::e($name) ?>"><?= View::e("List $name") ?></option><?php endforeach ?>
 				</select>
-				<button name="action" value="restores" class="secondary" data-busy="Copying…" data-tooltip="Copies their nvram and cfg back from _old, over what MAME has">Restore from _old</button>
+				<button name="action" value="restores" class="secondary" data-busy="Copying…" data-tooltip="Copies their nvram and cfg back from the backup, over what MAME has">Restore from backup</button>
 			</fieldset>
-			<small><code>_old</code> holds MAME's files from <?= date('Y-m-d H:i', $old) ?>.</small>
+			<small>Backup of <?= date('Y-m-d H:i', $old) ?>, in <code>nvram_old</code> and <code>cfg_old</code>.</small>
 		</form>
 	<?php endif ?>
 	<form method="post"><?= $hidden ?>
@@ -144,7 +144,7 @@
 			<input name="confirm" pattern="DELETE" required placeholder="Type DELETE" aria-label="Confirmation">
 			<button name="action" value="clean" class="danger" data-tooltip="MAME's default.cfg, its global settings, stays">Clean Deployment files</button>
 		</fieldset>
-		<small>Moves MAME's own nvram and per-set cfg to <code>_old</code>; Machines choices stay and go back in with Start from Discovery.
-			<?= $old === null ? '' : '<strong>The _old of ' . date('Y-m-d H:i', $old) . ' is deleted.</strong>' ?></small>
+		<small>Moves MAME's own nvram and per-set cfg to a backup (<code>nvram_old</code>, <code>cfg_old</code>); Machines choices stay and go back in with Start from Discovery.
+			<?= $old === null ? '' : '<strong>Replaces the backup of ' . date('Y-m-d H:i', $old) . '.</strong>' ?></small>
 	</form>
 <?php endif ?>

@@ -187,7 +187,7 @@
 			<input name="confirm" pattern="DELETE" required placeholder="Type DELETE" aria-label="Confirmation">
 			<button name="action" value="clean" class="danger" <?= $active !== null ? 'disabled' : '' ?>>Clean Prepare files</button>
 		</fieldset>
-		<small>Moves every seed, recording and outcome to <code>seeds_old</code>: Prepare starts over.
-			<?= $old === null ? '' : '<strong>The seeds_old of ' . date('Y-m-d H:i', $old) . ' is deleted.</strong>' ?></small>
+		<small>Moves every seed, recording and outcome to a backup (<code>seeds_old</code>): Prepare starts over.
+			<?= $old === null ? '' : '<strong>Replaces the backup of ' . date('Y-m-d H:i', $old) . '.</strong>' ?></small>
 	</form>
 <?php endif ?>
