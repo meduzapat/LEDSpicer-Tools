@@ -72,4 +72,29 @@ final class ShapeMap {
 			$shape = [...$shape, ...$this->values($dip, $values[$dip->key()] ?? $dip->default)];
 		return $shape;
 	}
+
+	/**
+	 * Every shape the DIPs reach, with the settings giving it: the defaults first; a shape reached again keeps the
+	 * first settings found.
+	 *
+	 * @param list<ShapeDip> $dips
+	 * @return list<array{shape: array<string, string>, settings: array<string, int>}>
+	 */
+	public function choices(array $dips): array {
+		$combinations = [[]];
+		foreach ($dips as $dip) {
+			$values       = array_unique([$dip->default, ...array_keys($dip->settings)]);
+			$combinations = array_merge(...array_map(
+				fn(array $settings): array => array_map(fn(int $value): array => [...$settings, $dip->key() => $value], $values),
+				$combinations
+			));
+		}
+		$choices = [];
+		foreach ($combinations as $settings) {
+			$shape = $this->shape($dips, $settings);
+			ksort($shape);
+			$choices[json_encode($shape)] ??= ['shape' => $shape, 'settings' => $settings];
+		}
+		return array_values($choices);
+	}
 }

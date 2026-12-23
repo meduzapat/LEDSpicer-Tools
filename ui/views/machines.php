@@ -20,7 +20,7 @@
 						<label><?= $machines::FIELDS[$field] ?>
 							<select name="shape[<?= $field ?>]">
 								<?php foreach ($values as $value): ?>
-									<option value="<?= View::e($value) ?>" <?= $value === ($shape[$field] ?? '') ? 'selected' : '' ?>><?= View::e(ucfirst($value) ?: '-') ?><?= $value === ($factory[$field] ?? '') ? ' (factory)' : '' ?></option>
+									<option value="<?= View::e($value) ?>" <?= $value === ($shape[$field] ?? '') ? 'selected' : '' ?>><?= View::e(ucfirst($value) ?: 'Default') ?><?= $value === ($factory[$field] ?? '') ? ' (factory)' : '' ?></option>
 								<?php endforeach ?>
 							</select>
 						</label>
@@ -31,6 +31,16 @@
 								<?php for ($players = 1; $players <= $machines->players($set); $players++): ?>
 									<option <?= (string) $players === $shape['ps'] ? 'selected' : '' ?>><?= $players ?></option>
 								<?php endfor ?>
+							</select>
+						</label>
+					<?php endif ?>
+					<?php if ($machines->priced($set)): ?>
+						<label data-tooltip="Free play only where the set offers it; a price its switches lack keeps the factory coinage">Price
+							<select name="values[price]">
+								<option value=""><?= View::e('Cabinet: ' . View::price($machines->pricing($set, $machines->coinage)[0])) ?></option>
+								<?php foreach ([...$machines->free($set) ? ['free'] : [], ...$machines->offered($set)] as $price): ?>
+									<option value="<?= $price ?>" <?= $price === ($shape['price'] ?? null) ? 'selected' : '' ?>><?= View::e(ucfirst(View::price($price))) ?></option>
+								<?php endforeach ?>
 							</select>
 						</label>
 					<?php endif ?>
@@ -47,11 +57,14 @@
 				<?php if (!$machines->playersDip($set)): ?>
 					<p><small>Players are not set by a DIP switch: set the same number in the game's own menu, if it has one, with Launch.</small></p>
 				<?php endif ?>
+				<?php if (!$machines->priced($set)): ?>
+					<p><small>The price is not set by a DIP switch: set or check it in the game's own menu, if it has one, with Launch.</small></p>
+				<?php endif ?>
 				<label data-tooltip="Without it, the set's clones take this too"><input type="checkbox" name="only"> This set only</label>
 				<button name="action" value="save">Save</button>
 				<button name="action" value="reset" class="secondary" data-tooltip="Remove this set's own lines">Reset to factory</button>
 			</form>
-			<p>Now: <?= View::e(View::shape($machines->current($set))) ?>. Factory: <?= View::e(View::shape($machines->factory($set))) ?>.
+			<p>Now: <?= View::e(View::shape($machines->current($set))) ?><?= $machines->priced($set) ? ', ' . View::e(View::price($machines->pricing($set)[0])) : '' ?>. Factory: <?= View::e(View::shape($machines->factory($set))) ?>.
 				MAME's cfg: <?= View::e(View::shape($machines->inCfg($set))) ?>.</p>
 			<?php if ($opened !== null && $opened['open']): ?>
 				<p id="reload" aria-busy="true">MAME is open with <?= View::e($opened['set']) ?>. Press <kbd>Tab</kbd> for the DIP switches
@@ -73,7 +86,7 @@
 	<form method="get">
 		<div class="grid">
 			<select name="filter" onchange="this.form.submit()">
-				<?php foreach (['' => 'Every set with shape DIPs or players to choose', 'factory' => 'Differs from factory', 'cfg' => "Differs from MAME's cfg", 'unmapped' => 'Has settings the shape map lacks'] as $value => $label): ?>
+				<?php foreach (['' => 'Every set with a shape or price to choose', 'factory' => 'Differs from factory', 'cfg' => "Differs from MAME's cfg", 'unmapped' => 'Has settings the shape map lacks'] as $value => $label): ?>
 					<option value="<?= $value ?>" <?= $value === $filter ? 'selected' : '' ?>><?= $label ?></option>
 				<?php endforeach ?>
 			</select>
@@ -82,7 +95,8 @@
 	</form>
 	<p class="inline"><?= $total ?> sets.
 		<?php if ($filter === 'cfg' && $total): ?>
-			<form method="post" class="inline"><?= $hidden ?><button name="action" value="all" data-tooltip="Every set takes the shape its MAME cfg has">Use MAME's settings for all</button></form>
+			<form method="post" class="inline"><?= $hidden ?><button name="action" value="all" class="secondary" data-tooltip="Every set takes the shape its MAME cfg has">Use MAME's settings for all</button>
+				<button name="action" value="write" data-tooltip="Every set's MAME cfg takes its shape and price: after changing the cabinet in Settings">Write to MAME's cfg for all</button></form>
 		<?php endif ?></p>
 	<div class="overflow-auto">
 		<table class="striped">
@@ -92,9 +106,9 @@
 					<?php [$current, $factory, $cfg] = [$machines->current($row), $machines->factory($row), $machines->inCfg($row)] ?>
 					<tr>
 						<td><a href="<?= View::e($back) ?>&amp;set=<?= urlencode($row) ?>"><?= View::e($row) ?></a><?php if (isset($titles[$row])): ?><br><small><?= View::e($titles[$row]) ?></small><?php endif ?></td>
-						<td <?= $current != $factory ? 'class="changed"' : '' ?>><?= View::e(View::shape($current)) ?></td>
+						<td <?= $current != $factory ? 'class="changed"' : '' ?>><?= View::e(View::shape($current)) ?><?= $machines->priced($row) ? '<br><small>' . View::e(View::price($machines->pricing($row)[0])) . '</small>' : '' ?></td>
 						<td><?= View::e(View::shape($factory)) ?></td>
-						<td <?= $cfg != $current ? 'class="changed"' : '' ?>><?= View::e($cfg == $current ? 'same' : View::shape($cfg)) ?></td>
+						<td <?= $machines->differs($row) ? 'class="changed"' : '' ?>><?= View::e($machines->differs($row) ? View::shape($cfg) : 'same') ?></td>
 						<?php if ($filter === 'unmapped'): ?><td><?= View::e(implode('; ', $machines->unmapped($row))) ?></td><?php endif ?>
 					</tr>
 				<?php endforeach ?>

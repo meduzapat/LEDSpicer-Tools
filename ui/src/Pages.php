@@ -104,6 +104,9 @@ final class Pages {
 			$this->settings->keepRuns = (int) $_POST['keep_runs'];
 			$this->settings->rows     = (int) $_POST['rows'];
 			$this->settings->jobs     = $_POST['jobs'];
+			$this->settings->players  = (int) $_POST['players'];
+			$this->settings->slots    = (int) $_POST['slots'];
+			$this->settings->coinage  = $_POST['coinage'];
 			$this->settings->mame     = $_POST['mame'] === '' ? '' : (realpath(rtrim($_POST['mame'], '/')) ?: throw new \InvalidArgumentException("No such directory: $_POST[mame]"));
 			// Login fields are disabled, so not sent, on a loopback address; an empty password keeps the saved one.
 			if (isset($_POST['user'])) {
@@ -418,8 +421,10 @@ final class Pages {
 	 */
 	public function publish(): void {
 		$folder   = $this->folder();
-		$machines = "{$this->settings->work}/config/machines.txt";
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			// gameData takes each set's profile as Machines resolves it, the cabinet's caps included.
+			$machines = "{$this->settings->work}/cache/$folder/machines.txt";
+			$this->profiles()->export($machines);
 			$this->settings->gameData = $_POST['gamedata'];
 			if ($_POST['dat'] !== $this->settings->dat($folder))
 				$this->settings->dat = $_POST['dat'];
@@ -434,7 +439,7 @@ final class Pages {
 				. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/gamedata/generate.php")
 				. ' --listxml ' . escapeshellarg(Index::dump($mame, "{$this->settings->work}/cache/$folder")) . ' --catver ' . escapeshellarg($mame->catver)
 				. (is_file($mame->nplayers) ? ' --nplayers ' . escapeshellarg($mame->nplayers) : '')
-				. (is_file($machines) ? ' --machines ' . escapeshellarg($machines) : '') . ' --out ' . escapeshellarg($_POST['gamedata']) . "\n"
+				. ' --machines ' . escapeshellarg($machines) . ' --out ' . escapeshellarg($_POST['gamedata']) . "\n"
 				. Run::section($folder)
 				. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/mame-credits/discover.php")
 				. ' --data ' . escapeshellarg($this->settings->work) . ' --dat --gamedata ' . escapeshellarg($_POST['gamedata']) . "\n"
@@ -835,7 +840,7 @@ final class Pages {
 			// The plugin reads its own folder's copy; a link there follows to the published file.
 			"the plugin's credits.dat" => [$mame->plugin() . '/credits.dat', ["{$this->settings->work}/results/{$mame->mame->folder}/results.tsv", $this->settings->gameData]],
 			'gameData'                 => [$this->settings->gameData, [
-				"{$this->settings->work}/config/machines.txt", $mame->mame->binary, $mame->mame->catver, $mame->mame->nplayers,
+				"{$this->settings->work}/config/machines.txt", "{$this->settings->work}/settings.ini", $mame->mame->binary, $mame->mame->catver, $mame->mame->nplayers,
 				...glob("$tools/gamedata/config/*.txt"),
 			]],
 		];
@@ -919,6 +924,7 @@ final class Pages {
 				'test'  => $machines->test($set, $this->settings->mame),
 				'use'   => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false),
 				'all'   => array_map(fn(string $set) => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false), $machines->mismatches()),
+				'write' => array_map($machines->apply(...), $machines->mismatches()),
 			};
 			View::redirect($back . ($set === '' ? '' : '&set=' . urlencode($set)));
 			return;
@@ -926,7 +932,7 @@ final class Pages {
 		$titles = $this->titles($this->folder());
 		$sets   = array_filter(array_map('strval', array_keys($machines->sets)), fn(string $set): bool => match ($filter) {
 			'factory'  => $machines->current($set) != $machines->factory($set),
-			'cfg'      => $machines->current($set) != $machines->inCfg($set),
+			'cfg'      => $machines->differs($set),
 			'unmapped' => $machines->unmapped($set) !== [],
 			default    => true,
 		} && ($search === '' || stripos($set, $search) !== false || stripos($titles[$set] ?? '', $search) !== false));
@@ -957,10 +963,14 @@ final class Pages {
 			$mame->mame->version,
 			new ShapeMap("$tools/gamedata/config/shapes.txt"),
 			ShapeDip::read("$cache/shapes.tsv"),
+			ShapeDip::read("$cache/prices.tsv"),
 			$machines,
 			new Rules(["$tools/gamedata/config/overrides.txt"], true, $mame->mame->version),
 			is_file($mame->mame->nplayers) ? new Nplayers($mame->mame->nplayers) : null,
-			"{$this->settings->work}/machines"
+			"{$this->settings->work}/machines",
+			$this->settings->players,
+			$this->settings->slots,
+			$this->settings->coinage
 		);
 	}
 

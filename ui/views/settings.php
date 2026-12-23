@@ -23,6 +23,15 @@
 		<label>Rows per page <input name="rows" type="number" min="1" value="<?= $settings->rows ?>" required></label>
 		<label>Profiler jobs <input name="jobs" type="number" min="1" value="<?= $settings->jobs ?>" placeholder="CPU count"></label>
 	</div>
+	<fieldset>
+		<legend data-tooltip="Deployment only: Machines and gameData. The profiler always tries a set's most">Cabinet</legend>
+		<div class="grid">
+			<label data-tooltip="Sets take the most players up to this; empty: their factory setting">Most players <input name="players" type="number" min="1" value="<?= $settings->players ?: '' ?>" placeholder="No cap"></label>
+			<label data-tooltip="Sets take the most coin slots up to this; empty: their factory setting">Most coin slots <input name="slots" type="number" min="1" value="<?= $settings->slots ?: '' ?>" placeholder="No cap"></label>
+			<label data-tooltip="Coins/credits, or free: sets that offer it take it, the rest keep their factory coinage">Coinage <input name="coinage" list="coinages" value="<?= View::e($settings->coinage) ?>" pattern="\d+/\d+|free" placeholder="Factory"></label>
+			<datalist id="coinages"><option value="1/1"><option value="2/1"><option value="1/2"><option value="free"></datalist>
+		</div>
+	</fieldset>
 	<p><small>Working directory: <code><?= View::e($settings->work) ?></code>. Address and port apply on the next start of serve.php.</small></p>
 	<button>Save</button>
 </form>

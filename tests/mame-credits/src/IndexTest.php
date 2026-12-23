@@ -17,7 +17,7 @@ final class IndexTest extends TestCase {
 		$machines = Index::load($mame, $this->temp);
 		$this->assertCount(18, $machines);
 		$this->assertSame('bios2', $machines['ok']->bios);
-		$this->assertSame(['coinage.tsv', 'index.tsv', 'listxml.xml.gz', 'shapes.tsv', 'titles.tsv'], array_values(array_diff(scandir($this->temp), ['.', '..'])));
+		$this->assertSame(['coinage.tsv', 'index.tsv', 'listxml.xml.gz', 'prices.tsv', 'shapes.tsv', 'titles.tsv'], array_values(array_diff(scandir($this->temp), ['.', '..'])));
 		$this->assertSame('Runs and reports', Index::titles($mame, $this->temp)['ok']['title']);
 		$this->assertStringStartsWith('<?xml', file_get_contents(Index::dump($mame, $this->temp), length: 5));
 		$this->assertEquals($machines, Index::load($mame, $this->temp));

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace LEDSpicerTools\Common;
 
 /**
- * A DIP switch or configuration setting of -listxml that can change a cabinet's shape: its layout, players or coin
- * slots. MAME's cfg names it by ":<tag>" and mask.
+ * A DIP switch or configuration setting of -listxml of a known kind, by default one that can change a cabinet's shape:
+ * its layout, players or coin slots (Coinage::KINDS name the pricing ones). MAME's cfg names it by ":<tag>" and mask.
  */
 final class ShapeDip {
 
@@ -43,15 +43,16 @@ final class ShapeDip {
 	}
 
 	/**
-	 * The shape DIPs of a `<machine>` element of -listxml.
+	 * The DIPs of a `<machine>` element of -listxml whose names match a kind.
 	 *
+	 * @param array<string, string> $kinds name patterns by kind.
 	 * @return list<self>
 	 */
-	public static function fromXml(\DOMElement $machine): array {
+	public static function fromXml(\DOMElement $machine, array $kinds = self::KINDS): array {
 		$dips = [];
 		foreach (['dipswitch' => 'dipvalue', 'configuration' => 'confsetting'] as $element => $child) {
 			foreach ($machine->getElementsByTagName($element) as $node) {
-				$kind = self::kind($node->getAttribute('name'));
+				$kind = self::kind($node->getAttribute('name'), $kinds);
 				if ($kind === null)
 					continue;
 				$settings = [];
@@ -62,18 +63,17 @@ final class ShapeDip {
 					if ($setting->getAttribute('default') === 'yes')
 						$default = $value;
 				}
-				$dips[] = new self(
-					$kind, $node->getAttribute('name'), self::TYPES[$element], $node->getAttribute('tag'), (int) $node->getAttribute('mask'),
-					$default ?? throw new \UnexpectedValueException($machine->getAttribute('name') . ': ' . $node->getAttribute('name') . ' has no default'),
-					$settings
-				);
+				// No setting marked default: the driver's default value is none of them (waijockey Coinage).
+				if ($default === null)
+					continue;
+				$dips[] = new self($kind, $node->getAttribute('name'), self::TYPES[$element], $node->getAttribute('tag'), (int) $node->getAttribute('mask'), $default, $settings);
 			}
 		}
 		return $dips;
 	}
 
 	/**
-	 * Shape DIPs by set, with each set's parent and driver source file, from the cache MameCredits\Index builds.
+	 * DIPs by set, with each set's parent and driver source file, from the cache MameCredits\Index builds.
 	 *
 	 * @return array<string, array{cloneof: string, sourcefile: string, dips: list<self>}>
 	 */
@@ -95,13 +95,14 @@ final class ShapeDip {
 	}
 
 	/**
-	 * A `<machine>` element's cache rows: one per setting of each shape DIP.
+	 * A `<machine>` element's cache rows: one per setting of each DIP of a kind.
 	 *
+	 * @param array<string, string> $kinds name patterns by kind.
 	 * @return list<string[]>
 	 */
-	public static function rows(\DOMElement $machine): array {
+	public static function rows(\DOMElement $machine, array $kinds = self::KINDS): array {
 		$rows = [];
-		foreach (self::fromXml($machine) as $dip) {
+		foreach (self::fromXml($machine, $kinds) as $dip) {
 			foreach ($dip->settings as $value => $setting) {
 				$rows[] = [
 					$machine->getAttribute('name'), $machine->getAttribute('cloneof'), $machine->getAttribute('sourcefile'),
@@ -113,8 +114,8 @@ final class ShapeDip {
 		return $rows;
 	}
 
-	private static function kind(string $name): ?string {
-		foreach (self::KINDS as $kind => $pattern) {
+	private static function kind(string $name, array $kinds): ?string {
+		foreach ($kinds as $kind => $pattern) {
 			if (preg_match($pattern, trim($name)))
 				return $kind;
 		}

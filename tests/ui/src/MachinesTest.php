@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\Ui;
 
+use LEDSpicerTools\Common\Coinage;
 use LEDSpicerTools\Common\Rules;
 use LEDSpicerTools\Common\ShapeDip;
 use LEDSpicerTools\Common\ShapeMap;
@@ -17,11 +18,15 @@ final class MachinesTest extends TestCase {
 
 	use TempDirectory;
 
-	private function machines(): Machines {
+	private function machines(int $players = 0, int $slots = 0, string $coinage = ''): Machines {
 		file_put_contents("$this->temp/shapes.txt", "cabinet\tUpright\tlayout=upright\ncabinet\tCocktail\tlayout=cocktail\n");
 		file_put_contents("$this->temp/overrides.txt", "turns pm=shared\n");
 		file_put_contents("$this->temp/nplayers.ini", "game=4P sim\nturns=2P alt\n");
 		$dips    = ShapeDip::fromXml(ShapeMachine::element());
+		$xml     = new \DOMDocument();
+		$xml->loadXML('<machine name="game"><dipswitch name="Coin A" tag="DSW3" mask="3"><dipvalue name="2 Coins/1 Credit" value="0"/>'
+			. '<dipvalue name="1 Coin/1 Credit" value="1" default="yes"/><dipvalue name="Free Play" value="3"/></dipswitch></machine>');
+		$prices  = ShapeDip::fromXml($xml->documentElement, Coinage::KINDS);
 		$machine = fn(string $name, string $cloneof, int $players): Machine
 			=> Machine::fromRow([$name, 'x/game.cpp', $cloneof, $cloneof, '', 'good', (string) $players, '2', '0', '0', '0', '1', '']);
 		return new Machines(
@@ -34,15 +39,19 @@ final class MachinesTest extends TestCase {
 				'game'  => ['cloneof' => '', 'sourcefile' => 'x/game.cpp', 'dips' => $dips],
 				'clone' => ['cloneof' => 'game', 'sourcefile' => 'x/game.cpp', 'dips' => $dips],
 			],
+			['game' => ['cloneof' => '', 'sourcefile' => 'x/game.cpp', 'dips' => $prices]],
 			['game' => $machine('game', '', 4), 'clone' => $machine('clone', 'game', 4), 'turns' => $machine('turns', '', 2), 'solo' => $machine('solo', '', 1)],
 			new Rules(["$this->temp/overrides.txt"], true, '0.264'),
 			new Nplayers("$this->temp/nplayers.ini"),
-			"$this->temp/session"
+			"$this->temp/session",
+			$players,
+			$slots,
+			$coinage
 		);
 	}
 
 	public function testSetsWithShapeDipsOrPlayersToChoose(): void {
-		$this->assertSame(['clone', 'game', 'turns'], array_keys($this->machines()->sets));
+		$this->assertSame(['clone', 'game', 'solo', 'turns'], array_keys($this->machines()->sets), 'solo has two coin slots');
 	}
 
 	public function testFactoryTakesListXmlDipsOverridesAndPlayMode(): void {
@@ -74,6 +83,32 @@ final class MachinesTest extends TestCase {
 		$this->assertSame([':DSW1/4' => 4, ':DSW2/1' => 0, ':IN1/128' => 128], $machines->settings('game', ['layout' => 'upright', 'ps' => '4', 'cs' => '1', 'pm' => 'sim']));
 		$this->expectExceptionMessage('No DIP settings of game give');
 		$machines->settings('game', ['layout' => 'upright', 'ps' => '3', 'cs' => '1']);
+	}
+
+	public function testCabinetCapsPickTheWidestShapeWithin(): void {
+		$this->assertSame(['ps' => '2', 'cs' => '1', 'layout' => 'upright', 'pm' => 'sim'], $this->machines(2, 1)->current('game'));
+		$this->assertSame(['ps' => '2', 'cs' => '1', 'pm' => 'shared'], $this->machines(2, 1)->current('turns'), 'no DIP: capped as it is');
+		$this->assertSame(['ps' => '4', 'cs' => '2', 'layout' => 'upright', 'pm' => 'sim'], $this->machines(4)->current('game'));
+		$this->assertCount(2, $this->machines(2, 1)->choices('game'), 'upright or cocktail');
+		$this->assertSame([':DSW1/4' => 4, ':DSW2/1' => 1, ':IN1/128' => 128], $this->machines(2, 1)->settings('game'), 'the slots DIP within the cap');
+		$this->assertSame([':DSW1/4' => 0, ':DSW2/1' => 0, ':IN1/128' => 128], $this->machines(2, 1)->settings('game', ['ps' => '4', 'cs' => '2', 'layout' => 'upright']), 'a line past the caps');
+	}
+
+	public function testPriceFromTheCabinetOrTheLine(): void {
+		$this->assertSame(['free', [':DSW3/3' => 3]], $this->machines(0, 0, 'free')->pricing('game'));
+		$this->assertSame(['', [':DSW3/3' => 1]], $this->machines(0, 0, '5/1')->pricing('game'), 'a price no switch has: factory');
+		$this->assertSame(['', []], $this->machines(0, 0, 'free')->pricing('turns'));
+		$this->machines()->save('game', $this->machines()->settings('game'), ['price' => '2/1'], false);
+		$this->assertSame("game price=2/1\n", file_get_contents("$this->temp/config/machines.txt"));
+		$machines = $this->machines(0, 0, 'free');
+		$this->assertSame(['2/1', [':DSW3/3' => 0]], $machines->pricing('game'));
+		$this->assertSame([':DSW3/3' => 0], $machines->cfgValues('game'));
+		$this->assertSame([], $machines->mismatches());
+		unlink("$this->temp/config/machines.txt");
+		$machines = $this->machines(0, 0, 'free');
+		$this->assertSame(['game'], $machines->mismatches(), 'the cabinet went free play');
+		$machines->apply('game');
+		$this->assertSame([':DSW3/3' => 3], $machines->cfgValues('game'));
 	}
 
 	public function testChosenValuesWithoutADip(): void {

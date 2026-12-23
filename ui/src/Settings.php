@@ -21,13 +21,18 @@ final class Settings {
 		$dat      = '',
 		$gameData,
 		// Where Deploy copies the Deploy list's files, one directory per part.
-		$deploy;
+		$deploy,
+		// The cabinet's coinage: "<coins>/<credits>", "free" where a set offers it, empty = factory.
+		$coinage  = '';
 
 	public int
 		$port     = 16164,
 		$keepRuns = 10,
 		// Rows on one page of a long list.
-		$rows     = 500;
+		$rows     = 500,
+		// The cabinet's most players and coin slots, 0 = no cap.
+		$players  = 0,
+		$slots    = 0;
 
 	private readonly string $path;
 
@@ -49,6 +54,9 @@ final class Settings {
 		$this->mame     = $ini['mame'] ?? '';
 		$this->dat      = $ini['dat'] ?? '';
 		$this->deploy   = $ini['deploy'] ?? $this->deploy;
+		$this->players  = (int) ($ini['players'] ?? 0);
+		$this->slots    = (int) ($ini['slots'] ?? 0);
+		$this->coinage  = $ini['coinage'] ?? '';
 	}
 
 	/**
@@ -75,7 +83,7 @@ final class Settings {
 	public function save(): void {
 		$content = '';
 		foreach (['host' => $this->host, 'port' => $this->port, 'keep_runs' => $this->keepRuns, 'rows' => $this->rows, 'jobs' => $this->jobs, 'user' => $this->user,
-			'password' => $this->password, 'mame' => $this->mame, 'dat' => $this->dat, 'gamedata' => $this->gameData, 'deploy' => $this->deploy] as $key => $value)
+			'password' => $this->password, 'mame' => $this->mame, 'dat' => $this->dat, 'gamedata' => $this->gameData, 'deploy' => $this->deploy, 'players' => $this->players, 'slots' => $this->slots, 'coinage' => $this->coinage] as $key => $value)
 			$content .= is_int($value) ? "$key = $value\n" : "$key = \"$value\"\n";
 		file_put_contents("$this->path.tmp", $content);
 		rename("$this->path.tmp", $this->path);

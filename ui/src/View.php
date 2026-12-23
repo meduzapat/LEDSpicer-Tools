@@ -94,6 +94,16 @@ final class View {
 	}
 
 	/**
+	 * A price as Machines keeps it: "<coins>/<credits>", "free" or "" for factory.
+	 */
+	public static function price(string $price): string {
+		if ($price === '' || $price === 'free')
+			return $price === '' ? 'factory coinage' : 'free play';
+		[$coins, $credits] = explode('/', $price);
+		return "$coins coin" . ($coins === '1' ? '' : 's') . " / $credits credit" . ($credits === '1' ? '' : 's');
+	}
+
+	/**
 	 * This page's address with some query values changed; null removes one.
 	 *
 	 * @param array<string, string|int|null> $changes

@@ -119,6 +119,7 @@ final class Index {
 			'index.tsv'   => [Machine::FIELDS, fn(\DOMElement $machine): array => [Machine::fromXml($machine)->toRow()]],
 			'shapes.tsv'  => [ShapeDip::COLUMNS, ShapeDip::rows(...)],
 			'coinage.tsv' => [Coinage::COLUMNS, fn(\DOMElement $machine): array => [[$machine->getAttribute('name'), Coinage::fromXml($machine)]]],
+			'prices.tsv'  => [ShapeDip::COLUMNS, fn(\DOMElement $machine): array => ShapeDip::rows($machine, Coinage::KINDS)],
 			'titles.tsv'  => [self::TITLES, fn(\DOMElement $machine): array => [[
 				$machine->getAttribute('name'),
 				(string) $machine->getElementsByTagName('description')->item(0)?->textContent,

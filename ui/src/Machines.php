@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LEDSpicerTools\Ui;
 
+use LEDSpicerTools\Common\Coinage;
 use LEDSpicerTools\Common\Rules;
 use LEDSpicerTools\Common\ShapeDip;
 use LEDSpicerTools\Common\ShapeMap;
@@ -11,11 +12,12 @@ use LEDSpicerTools\GameData\Nplayers;
 use LEDSpicerTools\MameCredits\Machine;
 
 /**
- * Machine profiles, the Deployment side: each set's shape (ps, cs, pm; layout and panels name cabinet DIP settings) as
- * the cabinet is set up. Its factory one comes from -listxml, the default DIP settings, the gameData overrides and
- * nplayers.ini; the deviations are in <work>/config/machines.txt, in the overrides line format: a bare set name covers
- * its clones, "=<set>" that set alone. MAME's own nvram and cfg are the Deployment files: started from the Discovery
- * seed, they take the shape DIPs saved here.
+ * Machine profiles, the Deployment side: each set's shape (ps, cs, pm; layout and panels name cabinet DIP settings) and
+ * price as the cabinet is set up. Its factory shape comes from -listxml, the default DIP settings, the gameData
+ * overrides and nplayers.ini; the cabinet's caps and coinage (Settings) come over it; the deviations are in
+ * <work>/config/machines.txt, in the overrides line format: a bare set name covers its clones, "=<set>" that set
+ * alone. MAME's own nvram and cfg are the Deployment files: started from the Discovery seed, they take the shape and
+ * pricing DIPs set here.
  */
 final class Machines {
 
@@ -28,8 +30,11 @@ final class Machines {
 	/// Values a gameData override gives the shape.
 	private const SHAPE = ['ps' => true, 'cs' => true, 'pm' => true];
 
-	/** @var array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> every set with shape DIPs or players to choose */
+	/** @var array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> every set with shape DIPs, pricing DIPs, players or slots to choose */
 	public readonly array $sets;
+
+	/** @var array<string, list<ShapeDip>> pricing DIPs (Coinage::KINDS) by set. */
+	private readonly array $prices;
 
 	/** @var array<string, Machine> -listxml machines by name. */
 	private readonly array $machines;
@@ -44,10 +49,14 @@ final class Machines {
 	 * @param string $nvram MAME's nvram directory.
 	 * @param string $version MAME release, e.g. "0.264".
 	 * @param array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> $sets shape DIPs by set.
+	 * @param array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> $prices pricing DIPs by set.
 	 * @param array<string, Machine> $machines -listxml machines by name.
 	 * @param Rules $overrides gameData's overrides.
 	 * @param ?Nplayers $nplayers play modes, none without nplayers.ini.
 	 * @param string $session where the MAME opened for a set keeps its pid and set name.
+	 * @param int $players the cabinet's most players, 0 = no cap.
+	 * @param int $slots the cabinet's most coin slots, 0 = no cap.
+	 * @param string $coinage the cabinet's price: "<coins>/<credits>", "free", "" = factory.
 	 */
 	public function __construct(
 		public readonly string $file,
@@ -56,16 +65,21 @@ final class Machines {
 		string $version,
 		public readonly ShapeMap $map,
 		array $sets,
+		array $prices,
 		array $machines,
 		private readonly Rules $overrides,
 		private readonly ?Nplayers $nplayers,
 		private readonly string $session,
+		private readonly int $players = 0,
+		private readonly int $slots = 0,
+		public readonly string $coinage = '',
 	) {
 		$this->rules    = new Rules(is_file($file) ? [$file] : [], true, $version);
 		$this->machines = $machines;
-		// Sets without shape DIPs still choose their players when they have more than one.
+		$this->prices   = array_map(fn(array $set): array => $set['dips'], $prices);
+		// Sets without shape DIPs still choose their price, their players or slots when they have more than one.
 		foreach ($machines as $name => $machine) {
-			if ($machine->players > 1 && $machine->isRunnable && !$machine->isBios && !$machine->isDevice)
+			if ((isset($prices[$name]) || $machine->players > 1 || $machine->coins > 1) && $machine->isRunnable && !$machine->isBios && !$machine->isDevice)
 				$sets[$name] ??= ['cloneof' => $machine->cloneof, 'sourcefile' => $machine->sourcefile, 'dips' => []];
 		}
 		ksort($sets, SORT_STRING);
@@ -110,24 +124,28 @@ final class Machines {
 	}
 
 	/**
-	 * Every shape the set's DIPs reach, in FIELDS values (factory ones where the settings give none), with the
-	 * settings giving it: the factory settings first; a shape reached again keeps the first settings.
+	 * Every shape the set's DIPs reach under the cabinet's caps, in FIELDS values (factory ones where the settings give
+	 * none), with the settings giving it: the factory settings first. Shapes with more players than the cap go (all
+	 * but the fewest when none is within); players and slots above a cap take the cap, the settings within it first.
+	 * Uncapped, every shape.
 	 *
 	 * @return list<array{shape: array<string, string>, settings: array<string, int>}>
 	 */
-	public function choices(string $set): array {
-		$combinations = [[]];
-		foreach ($this->sets[$set]['dips'] as $dip) {
-			$values       = array_unique([$dip->default, ...array_keys($dip->settings)]);
-			$combinations = array_merge(...array_map(
-				fn(array $settings): array => array_map(fn(int $value): array => [...$settings, $dip->key() => $value], $values),
-				$combinations
-			));
-		}
+	public function choices(string $set, bool $capped = true): array {
 		$factory = $this->factory($set);
+		$limits  = $capped ? $this->limits() : ['ps' => PHP_INT_MAX, 'cs' => PHP_INT_MAX];
+		$reached = array_map(
+			fn(array $choice): array => ['shape' => self::ordered([...$factory, ...$this->shape($set, $choice['settings'])]), 'settings' => $choice['settings']],
+			$this->map->choices($this->sets[$set]['dips'])
+		);
+		$fewest  = min(array_map(fn(array $choice): int => (int) $choice['shape']['ps'], $reached));
+		$within  = array_filter($reached, fn(array $choice): bool => (int) $choice['shape']['ps'] <= max($limits['ps'], $fewest));
+		// Stable: within the slots cap first, else in the order reached.
+		usort($within, fn(array $a, array $b): int => ((int) $a['shape']['cs'] > $limits['cs']) <=> ((int) $b['shape']['cs'] > $limits['cs']));
 		$choices = [];
-		foreach ($combinations as $settings) {
-			$shape = self::ordered([...$factory, ...$this->shape($set, $settings)]);
+		foreach ($within as ['shape' => $shape, 'settings' => $settings]) {
+			foreach ($limits as $field => $limit)
+				$shape[$field] = (string) min((int) $shape[$field], $limit);
 			$choices[json_encode($shape)] ??= ['shape' => $shape, 'settings' => $settings];
 		}
 		return array_values($choices);
@@ -138,8 +156,8 @@ final class Machines {
 	 *
 	 * @return array<string, list<string>>
 	 */
-	public function fields(string $set): array {
-		$choices = array_column($this->choices($set), 'shape');
+	public function fields(string $set, bool $capped = true): array {
+		$choices = array_column($this->choices($set, $capped), 'shape');
 		$fields  = [];
 		foreach (array_keys(self::FIELDS) as $field) {
 			$values = array_values(array_unique(array_map(fn(array $shape): string => $shape[$field] ?? '', $choices)));
@@ -162,35 +180,112 @@ final class Machines {
 	}
 
 	/**
-	 * The values chosen without a DIP in the set's profile: its play mode, and its players when no DIP sets them.
+	 * The values chosen without a shape DIP in the set's profile: its play mode, its price, and its players when no DIP
+	 * sets them.
 	 *
 	 * @return array<string, string>
 	 */
 	public function chosen(string $set): array {
-		return array_intersect_key($this->current($set), $this->playersDip($set) ? ['pm' => true] : ['pm' => true, 'ps' => true]);
+		return array_intersect_key($this->current($set), $this->playersDip($set) ? ['pm' => true, 'price' => true] : ['pm' => true, 'price' => true, 'ps' => true]);
 	}
 
 	/**
 	 * Whether a DIP sets the set's players: else they are set in the game's own menu, if at all.
 	 */
 	public function playersDip(string $set): bool {
-		return isset($this->fields($set)['ps']);
+		foreach ($this->sets[$set]['dips'] as $dip) {
+			foreach (array_keys($dip->settings) as $value) {
+				if (isset($this->map->values($dip, $value)['ps']))
+					return true;
+			}
+		}
+		return false;
 	}
 
 	/**
-	 * Most players the set has.
+	 * Most players the set may have: its own, up to the cabinet's cap.
 	 */
 	public function players(string $set): int {
-		return $this->machines[$set]->players;
+		return min($this->machines[$set]->players, $this->limits()['ps']);
 	}
 
 	/**
-	 * The shape gameData gets: factory with the deviations over it.
+	 * The shape a set takes without its own line: the factory one, or under the cabinet's caps the choice with the
+	 * most players then slots.
+	 *
+	 * @return array<string, string>
+	 */
+	public function preferred(string $set): array {
+		$factory = $this->factory($set);
+		if (!$this->players && !$this->slots)
+			return $factory;
+		$rank = fn(array $shape): array => [(int) $shape['ps'], (int) $shape['cs']];
+		return [...$factory, ...array_reduce(array_column($this->choices($set), 'shape'), fn(?array $best, array $shape): array => $best === null || $rank($shape) > $rank($best) ? $shape : $best)];
+	}
+
+	/**
+	 * The cabinet's caps by field.
+	 *
+	 * @return array{ps: int, cs: int}
+	 */
+	private function limits(): array {
+		return ['ps' => $this->players ?: PHP_INT_MAX, 'cs' => $this->slots ?: PHP_INT_MAX];
+	}
+
+	/**
+	 * The set's price: its line's, else the cabinet's; "<coins>/<credits>", "free" or "" for factory.
+	 */
+	public function price(string $set): string {
+		return $this->rules->lookup(...$this->keys($set))['price'] ?? $this->coinage;
+	}
+
+	/**
+	 * The price the set gets and its pricing DIP settings: free play where it offers it, coins/credits where a switch
+	 * has that price, else factory ("").
+	 *
+	 * @return array{string, array<string, int>}
+	 */
+	public function pricing(string $set, ?string $price = null): array {
+		$price  ??= $this->price($set);
+		$dips     = $this->prices[$set] ?? [];
+		$defaults = array_combine(array_map(fn(ShapeDip $dip): string => $dip->key(), $dips), array_map(fn(ShapeDip $dip): int => $dip->default, $dips));
+		if ($price === Coinage::FREE && $free = Coinage::free($dips))
+			return [$price, [...$defaults, ...$free]];
+		if (preg_match('#^(\d+)/(\d+)$#', $price, $pair) && ($priced = Coinage::settings($dips, (int) $pair[1], (int) $pair[2]))['slots'])
+			return [$price, $priced['settings']];
+		return ['', $defaults];
+	}
+
+	/**
+	 * Whether the set has pricing DIPs: else its price is set in the game's own menu, if at all.
+	 */
+	public function priced(string $set): bool {
+		return isset($this->prices[$set]);
+	}
+
+	/**
+	 * Prices the set's switches offer, as "<coins>/<credits>".
+	 *
+	 * @return list<string>
+	 */
+	public function offered(string $set): array {
+		return array_map(fn(array $pair): string => implode('/', $pair), Coinage::offered($this->prices[$set] ?? []));
+	}
+
+	/**
+	 * Whether the set offers free play.
+	 */
+	public function free(string $set): bool {
+		return (bool) Coinage::free($this->prices[$set] ?? []);
+	}
+
+	/**
+	 * The shape gameData gets: the preferred one with the deviations over it, and a price when a line sets one.
 	 *
 	 * @return array<string, string>
 	 */
 	public function current(string $set): array {
-		$values = [...$this->factory($set), ...$this->rules->lookup(...$this->keys($set))];
+		$values = [...$this->preferred($set), ...$this->rules->lookup(...$this->keys($set))];
 		// One player neither takes turns nor plays with others, as in gameData.
 		if ($values['ps'] === '1')
 			unset($values['pm']);
@@ -198,12 +293,16 @@ final class Machines {
 	}
 
 	/**
-	 * The shape MAME runs: the profile with the DIPs of MAME's cfg; DIPs the cfg leaves out are at their default.
+	 * The shape MAME runs: the profile with the DIPs of MAME's cfg; DIPs the cfg leaves out are at their default. Its slots
+	 * stop at the cabinet's.
 	 *
 	 * @return array<string, string>
 	 */
 	public function inCfg(string $set): array {
-		return [...$this->current($set), ...$this->map->shape($this->sets[$set]['dips'], $this->cfgValues($set))];
+		$shape       = [...$this->current($set), ...$this->map->shape($this->sets[$set]['dips'], $this->cfgValues($set))];
+		// Slots past the cabinet's are not there, as in choices().
+		$shape['cs'] = (string) min((int) $shape['cs'], $this->limits()['cs']);
+		return $shape;
 	}
 
 	/**
@@ -241,17 +340,19 @@ final class Machines {
 
 	/**
 	 * The DIP settings giving the shape, its current one by default: those of the choice that agrees on every field
-	 * the DIPs change.
+	 * the DIPs change, under the cabinet's caps, else past them (a line may go past).
 	 *
 	 * @param ?array<string, string> $shape
 	 * @return array<string, int> setting value by DIP key.
 	 */
 	public function settings(string $set, ?array $shape = null): array {
-		$shape  ??= $this->current($set);
-		$changed  = $this->fields($set);
-		foreach ($this->choices($set) as $choice) {
-			if (array_intersect_key($choice['shape'], $changed) == array_intersect_key($shape, $changed))
-				return $choice['settings'];
+		$shape   ??= $this->current($set);
+		$changed   = $this->fields($set, false);
+		foreach ([true, false] as $capped) {
+			foreach ($this->choices($set, $capped) as $choice) {
+				if (array_intersect_key($choice['shape'], $changed) == array_intersect_key($shape, $changed))
+					return $choice['settings'];
+			}
 		}
 		throw new \LogicException("No DIP settings of $set give " . View::shape($shape));
 	}
@@ -262,17 +363,40 @@ final class Machines {
 	 * the bare name the set's own "=<set>" line goes: it would win. MAME's cfg of the set takes the DIP settings.
 	 *
 	 * @param array<string, int> $settings setting value by DIP key.
-	 * @param array<string, string> $values ps and pm when chosen without a DIP.
+	 * @param array<string, string> $values ps and pm when chosen without a DIP; price, "" for the cabinet's.
 	 */
 	public function save(string $set, array $settings, array $values, bool $only): void {
-		$keys = $this->keys($set);
-		$key  = $only ? "=$set" : $set;
-		$base = [...$this->factory($set), ...$this->rules->lookup(...array_slice($keys, 0, array_search($key, $keys, true)))];
+		$keys  = $this->keys($set);
+		$key   = $only ? "=$set" : $set;
+		$base  = [...$this->preferred($set), ...$this->rules->lookup(...array_slice($keys, 0, array_search($key, $keys, true)))];
+		$price = array_key_exists('price', $values) ? ($values['price'] ?: $this->coinage) : $this->price($set);
+		if (($values['price'] ?? null) === '')
+			unset($values['price']);
 		if (!$only)
 			$this->write("=$set", []);
 		$this->write($key, array_diff_assoc([...$this->map->shape($this->sets[$set]['dips'], $settings), ...$values], $base));
-		if ($this->sets[$set]['dips'])
-			$this->writeCfg($set, $settings);
+		$this->writeCfg($set, [...$settings, ...$this->pricing($set, $price)[1]]);
+	}
+
+	/**
+	 * Writes every set's shape as gameData takes it, one "=<set> ps= cs= pm=" line each: the profile resolved, caps
+	 * included, for the generator's --machines.
+	 */
+	public function export(string $path): void {
+		$lines = [];
+		foreach (array_map('strval', array_keys($this->sets)) as $set) {
+			$values  = array_intersect_key($this->current($set), self::SHAPE);
+			$lines[] = "=$set " . implode(' ', array_map(fn(string $name, string $value): string => "$name=$value", array_keys($values), $values));
+		}
+		file_put_contents("$path.tmp", implode("\n", $lines) . "\n");
+		rename("$path.tmp", $path);
+	}
+
+	/**
+	 * Sets the profile's shape and pricing DIPs in the set's MAME cfg.
+	 */
+	public function apply(string $set): void {
+		$this->writeCfg($set, [...$this->settings($set), ...$this->pricing($set)[1]]);
 	}
 
 	/**
@@ -295,8 +419,7 @@ final class Machines {
 			copy("$seeds/cfg/$set.cfg", "$this->cfg/$set.cfg");
 		}
 		unset($this->cfgValues[$set]);
-		if ($this->sets[$set]['dips'])
-			$this->writeCfg($set, $this->settings($set));
+		$this->apply($set);
 	}
 
 	/**
@@ -329,20 +452,27 @@ final class Machines {
 	 * @return string[]
 	 */
 	public function mismatches(): array {
-		// Only DIPs make MAME's cfg differ.
-		return array_values(array_filter(
-			array_keys($this->sets),
-			fn(string|int $set): bool => $this->sets[$set]['dips'] && $this->inCfg((string) $set) != $this->current((string) $set)
-		));
+		return array_values(array_filter(array_map('strval', array_keys($this->sets)), fn(string $set): bool => $this->differs($set)));
 	}
 
 	/**
-	 * Sets the shape DIPs in the set's MAME cfg: a port per setting away from its default, as MAME writes them; the
-	 * rest of the cfg stays.
+	 * Whether MAME's cfg has other shape or pricing DIP settings than the profile.
+	 */
+	public function differs(string $set): bool {
+		$pricing = $this->pricing($set)[1];
+		return $this->inCfg($set) != $this->current($set) || array_intersect_key($this->cfgValues($set), $pricing) + $pricing != $pricing;
+	}
+
+	/**
+	 * Sets the shape and pricing DIPs in the set's MAME cfg: a port per setting away from its default, as MAME writes
+	 * them; the rest of the cfg stays. A set without DIPs keeps its cfg as it is.
 	 *
 	 * @param array<string, int> $settings setting value by DIP key.
 	 */
 	private function writeCfg(string $set, array $settings): void {
+		$dips = [...$this->sets[$set]['dips'], ...$this->prices[$set] ?? []];
+		if (!$dips)
+			return;
 		$path     = "$this->cfg/$set.cfg";
 		$document = new \DOMDocument();
 		$document->preserveWhiteSpace = false;
@@ -354,7 +484,7 @@ final class Machines {
 		$xpath  = new \DOMXPath($document);
 		$system = $xpath->query('/mameconfig/system')->item(0);
 		$input  = $xpath->query('input', $system)->item(0) ?? $system->appendChild($document->createElement('input'));
-		foreach ($this->sets[$set]['dips'] as $dip) {
+		foreach ($dips as $dip) {
 			foreach ($xpath->query('port', $input) as $port) {
 				if ($port->getAttribute('tag') . '/' . $port->getAttribute('mask') === $dip->key())
 					$input->removeChild($port);
