@@ -52,6 +52,7 @@ final class Job {
 	 * @param string[] $command full MAME command line.
 	 * @param array<string, string> $env variables for the script.
 	 * @param array<string, string> $blank every column of the result row, the script's values go over it.
+	 * @param bool $factory booted at the factory shape, the widest failed.
 	 */
 	public function __construct(
 		public readonly Machine $machine,
@@ -61,6 +62,7 @@ final class Job {
 		private readonly array $blank,
 		private readonly int $timeout,
 		public readonly bool $powerCycled = false,
+		public readonly bool $factory = false,
 	) {
 		$this->started = microtime(true);
 		$this->killAt  = $this->started + $timeout;
@@ -117,7 +119,7 @@ final class Job {
 	public function powerCycle(bool $keepHints): self {
 		unlink($this->resultFile());
 		$env = [...($keepHints ? $this->env : array_diff_key($this->env, ['MAMECREDITS_HINTS' => true])), 'MAMECREDITS_POWER_CYCLED' => '1'];
-		return new self($this->machine, $this->tempDir, $this->command, $env, $this->blank, $this->timeout, true);
+		return new self($this->machine, $this->tempDir, $this->command, $env, $this->blank, $this->timeout, true, $this->factory);
 	}
 
 	/**

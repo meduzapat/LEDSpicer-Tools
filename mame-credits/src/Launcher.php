@@ -23,6 +23,9 @@ final class Launcher {
 	/// coins during boot may have confused the search.
 	private const POWER_CYCLE = ['no_reaction', 'no_spend', 'no_start'];
 
+	/// Failures of the widest machine that the factory shape may not have (footchmp's 4 slots: the coin joins the player).
+	private const FACTORY = ['no_spend', 'no_start', 'coinage_mismatch', 'implausible'];
+
 	/// Columns that place every player's counter: a verify run finds each at the stored place.
 	private const PLACE = ['cpu' => true, 'space' => true, 'address' => true];
 
@@ -229,6 +232,12 @@ final class Launcher {
 				// Still deaf after a power cycle: waiting for a first-boot setup (calibration, settings), or broken.
 				if ($job->powerCycled && $row['reason'] === 'no_reaction')
 					$row['reason'] = 'needs_setup';
+				if (!$this->interrupted && !$this->options->verify && !$job->factory && $this->shape->lua($job->machine->name) !== ''
+					&& $row['status'] === Status::Found->value && in_array($row['reason'], self::FACTORY, true)) {
+					Seeds::remove($job->tempDir);
+					$running[] = $this->start($job->machine, $results, true, true);
+					continue;
+				}
 				// interrupted runs are incomplete, they are run again next time
 				if (!$this->interrupted) {
 					$this->finish($job, $row, $results, $written);
@@ -258,7 +267,10 @@ final class Launcher {
 		return null;
 	}
 
-	private function start(Machine $machine, Results $results, bool $hinted = true): Job {
+	/**
+	 * @param bool $factory the factory shape instead of the widest, also for a verify or playing run of a set it profiled.
+	 */
+	private function start(Machine $machine, Results $results, bool $hinted = true, bool $factory = false): Job {
 		$tempDir = "$this->tempRoot/{$machine->name}";
 		mkdir($tempDir, 0700, true);
 		$this->seeds->place($machine, $tempDir);
@@ -271,13 +283,17 @@ final class Launcher {
 			? [...array_fill_keys(Results::PLAYING, ''), 'set' => $machine->name]
 			: [...array_fill_keys(Results::COLUMNS, ''), 'set' => $machine->name, 'driver_status' => $machine->driverStatus, 'bios' => $machine->bios];
 		[$seconds, $timeout] = $this->tuning->limits($machine, $this->options->seconds, $this->options->timeout);
+		$factory             = $factory || ($this->options->verify || $this->options->playing)
+			&& $results->row($machine->name)['reason'] === 'shape_fallback';
 		return new Job(
 			$machine,
 			$tempDir,
 			Job::command($this->mame, $machine, $tempDir, $this->script, $seconds, [...$this->tuning->arguments($machine), ...$this->options->extra]),
-			[...$env, 'MAMECREDITS_TUNING' => $this->tuning->lua($machine), 'MAMECREDITS_SHAPE' => $this->shape->lua($machine->name)],
+			[...$env, 'MAMECREDITS_TUNING' => $this->tuning->lua($machine), 'MAMECREDITS_SHAPE' => $factory ? '' : $this->shape->lua($machine->name)],
 			$blank,
-			$timeout
+			$timeout,
+			false,
+			$factory
 		);
 	}
 
@@ -329,7 +345,9 @@ final class Launcher {
 		// listxml has. Fewer than the DIP needs research (viostorm); fewer than listxml may need a seed with its players
 		// setting raised in NVRAM.
 		$players = $this->shape->players($job->machine->name);
-		if ($row['status'] === Status::Success->value && $row['reason'] === ''
+		if ($row['status'] === Status::Success->value && $row['reason'] === '' && $job->factory)
+			$row['reason'] = 'shape_fallback';
+		elseif ($row['status'] === Status::Success->value && $row['reason'] === '' && $row['profile'] !== 'coin'
 			&& count(array_filter(explode('|', $row['start_field']))) < ($players ?? $job->machine->players))
 			$row['reason'] = $players === null ? 'fewer_players' : 'fewer_than_dip';
 		$this->hints->record($row);

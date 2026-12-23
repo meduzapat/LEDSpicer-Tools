@@ -776,6 +776,20 @@ local function recoin(run, coin, paid)
 	return ready(paid, coin, START_CREDITS, run.boot, run.excluded)
 end
 
+-- Whether a coin joins its player (footchmp's 4 slots): from a reset, the first coin adds no credit, the next one
+-- its credits (blasted's noise byte jumps 4).
+local function joins(found, coin, boot)
+	softReset()
+	wait(boot)
+	local credits = {value(found)}
+	for _ = 1, 2 do
+		press(coin, HOLD)
+		wait(SETTLE + COIN_LATE)
+		credits[#credits + 1] = value(found)
+	end
+	return credits[2] == credits[1] and credits[3] - credits[2] == found.credits
+end
+
 -- start()'s menu check, from two resets with `coin`: the presses spend only with Start. Once per run: the other players'
 -- Start opens the same menu, and the resets cost the time cap (futari, espgal2).
 local function menuCheck(run, coin)
@@ -986,7 +1000,12 @@ local function discover()
 	result.max_credits          = chosen.limit and Search.decode(chosen.limit, chosen.encoding) or ""
 	result.coins_per_credit     = chosen.spacing .. "/" .. chosen.credits
 	result.candidates           = #candidates
-	-- No credit spent: Start missed, or coins buy health or time (profile=extend, an override after review).
+	-- No credit spent: the coin joined the player (profile=coin), Start missed, or coins buy health or time
+	-- (profile=extend, an override after review).
+	if not started and not changed and chosen.spacing == 1 and joins(chosen, run.coin, run.boot) then
+		result.status, result.reason, result.method, result.profile = "success", "", run.method, "coin"
+		return result
+	end
 	if not started then
 		result.reason = changed and "no_start" or "no_spend"
 		return result

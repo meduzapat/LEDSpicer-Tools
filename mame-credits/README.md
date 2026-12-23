@@ -80,7 +80,8 @@ One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search
    without them. A game that starts by itself is started again from a reset, coin then Start at once.
    A button that spends after Start may answer Start's menu (pspikes: players, fax: category then level):
    from two resets, the round's presses without Start spending nothing and with Start spending make Start
-   the start input.
+   the start input. No start spending: from a reset, a first coin adding no credit and a second adding one
+   is a coin joining its player, `profile=coin` (footchmp's 4 slots).
 6. **Second player**: shared credits, or its own counter fed by its own coin slot, then its start input.
 7. A set with no reaction, no credit spent or no start runs once more after a **power cycle** (the NVRAM the
    first run saved, booting without coins first); still deaf, it is `needs_setup`.
@@ -151,6 +152,7 @@ records no test and keeps its evidence.
 | `success:override` | Found, completed from `overrides.txt`. |
 | `success:partial` | A time limit ended the run: the players proven before it. |
 | `success:fewer_players` | No players DIP, fewer players proven than listxml has: a players setting in NVRAM may need a seed. |
+| `success:shape_fallback` | The widest machine failed (no_spend, no_start, coinage_mismatch, implausible); profiled at the factory shape. The wide mode needs research (footchmp's 4 slots: the coin joins the player). |
 | `success:fewer_than_dip` | Fewer players proven than the players DIP boots: the extra players start another way, research. |
 | `found:coinage_mismatch` | Every coinage switch set to 1 coin 1 credit, yet player 1's slot read otherwise: the counter is misread. A counter stepping N a credit whose start costs N passes. |
 | `found:no_spend` | Counter found, no input spent a credit: missed start, coins buying time, or a start by coin. |
