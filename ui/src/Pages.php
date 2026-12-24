@@ -1048,6 +1048,7 @@ final class Pages {
 			new ShapeMap("$tools/gamedata/config/shapes.txt"),
 			ShapeDip::read("$cache/shapes.tsv"),
 			ShapeDip::read("$cache/prices.tsv"),
+			Requires::load("{$this->settings->work}/results/{$this->folder()}/results.tsv", Index::dump($mame->mame, $cache), $cache),
 			$machines,
 			new Rules(["$tools/gamedata/config/overrides.txt"], true, $mame->mame->version),
 			is_file($mame->mame->nplayers) ? new Nplayers($mame->mame->nplayers) : null,

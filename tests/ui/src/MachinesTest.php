@@ -18,7 +18,7 @@ final class MachinesTest extends TestCase {
 
 	use TempDirectory;
 
-	private function machines(int $players = 0, int $slots = 0, string $coinage = ''): Machines {
+	private function machines(int $players = 0, int $slots = 0, string $coinage = '', array $requires = []): Machines {
 		file_put_contents("$this->temp/shapes.txt", "cabinet\tUpright\tlayout=upright\ncabinet\tCocktail\tlayout=cocktail\n");
 		file_put_contents("$this->temp/overrides.txt", "turns pm=shared\n");
 		file_put_contents("$this->temp/nplayers.ini", "game=4P sim\nturns=2P alt\n");
@@ -40,6 +40,7 @@ final class MachinesTest extends TestCase {
 				'clone' => ['cloneof' => 'game', 'sourcefile' => 'x/game.cpp', 'dips' => $dips],
 			],
 			['game' => ['cloneof' => '', 'sourcefile' => 'x/game.cpp', 'dips' => $prices]],
+			$requires,
 			['game' => $machine('game', '', 4), 'clone' => $machine('clone', 'game', 4), 'turns' => $machine('turns', '', 2), 'solo' => $machine('solo', '', 1)],
 			new Rules(["$this->temp/overrides.txt"], true, '0.264'),
 			new Nplayers("$this->temp/nplayers.ini"),
@@ -143,6 +144,16 @@ final class MachinesTest extends TestCase {
 		$machines->save('game', $machines->cfgValues('game'), $machines->chosen('game'), false);
 		$this->assertStringContainsString('type="P1_BUTTON1"', file_get_contents("$this->temp/cfg/game.cfg"), 'the rest of the cfg stays');
 		$this->assertSame(['clone'], $this->machines()->mismatches());
+	}
+
+	public function testRequiredDipsWinAndCountAsDiffering(): void {
+		$source   = new ShapeDip('requires', 'Coinage Source', 'DIPSWITCH', 'DSW', 128, 128, [128 => 'CMOS', 0 => 'Dipswitch']);
+		$requires = ['solo' => ['dips' => [$source], 'settings' => [':DSW/128' => 0]]];
+		$machines = $this->machines(requires: $requires);
+		$this->assertContains('solo', $machines->mismatches(), 'a missing port is the CMOS default');
+		$machines->apply('solo');
+		$this->assertStringContainsString('<port tag=":DSW" type="DIPSWITCH" mask="128" defvalue="128" value="0"/>', file_get_contents("$this->temp/cfg/solo.cfg"));
+		$this->assertNotContains('solo', $this->machines(requires: $requires)->mismatches());
 	}
 
 	public function testStartFromDiscoveryCopiesTheSeedThenTheDips(): void {

@@ -50,6 +50,8 @@ final class Machines {
 	 * @param string $version MAME release, e.g. "0.264".
 	 * @param array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> $sets shape DIPs by set.
 	 * @param array<string, array{cloneof: string, sourcefile: string, dips: list<ShapeDip>}> $prices pricing DIPs by set.
+	 * @param array<string, array{dips: list<ShapeDip>, settings: array<string, int>}> $requires DIP settings the set's
+	 *        profiler result needs, as Requires gives them.
 	 * @param array<string, Machine> $machines -listxml machines by name.
 	 * @param Rules $overrides gameData's overrides.
 	 * @param ?Nplayers $nplayers play modes, none without nplayers.ini.
@@ -66,6 +68,7 @@ final class Machines {
 		public readonly ShapeMap $map,
 		array $sets,
 		array $prices,
+		private readonly array $requires,
 		array $machines,
 		private readonly Rules $overrides,
 		private readonly ?Nplayers $nplayers,
@@ -79,7 +82,7 @@ final class Machines {
 		$this->prices   = array_map(fn(array $set): array => $set['dips'], $prices);
 		// Sets without shape DIPs still choose their price, their players or slots when they have more than one.
 		foreach ($machines as $name => $machine) {
-			if ((isset($prices[$name]) || $machine->players > 1 || $machine->coins > 1) && $machine->isRunnable && !$machine->isBios && !$machine->isDevice)
+			if ((isset($prices[$name]) || isset($requires[$name]) || $machine->players > 1 || $machine->coins > 1) && $machine->isRunnable && !$machine->isBios && !$machine->isDevice)
 				$sets[$name] ??= ['cloneof' => $machine->cloneof, 'sourcefile' => $machine->sourcefile, 'dips' => []];
 		}
 		ksort($sets, SORT_STRING);
@@ -526,21 +529,28 @@ final class Machines {
 	}
 
 	/**
-	 * Whether MAME's cfg has other shape or pricing DIP settings than the profile.
+	 * Whether MAME's cfg has other shape or pricing DIP settings than the profile, or not those its result requires.
 	 */
 	public function differs(string $set): bool {
 		$pricing = $this->pricing($set)[1];
-		return $this->inCfg($set) != $this->current($set) || array_intersect_key($this->cfgValues($set), $pricing) + $pricing != $pricing;
+		$cfg     = $this->cfgValues($set);
+		foreach ($this->requires[$set]['dips'] ?? [] as $dip) {
+			// MAME's cfg leaves out a DIP at its default.
+			if (($cfg[$dip->key()] ?? $dip->default) !== $this->requires[$set]['settings'][$dip->key()])
+				return true;
+		}
+		return $this->inCfg($set) != $this->current($set) || array_intersect_key($cfg, $pricing) + $pricing != $pricing;
 	}
-
 	/**
-	 * Sets the shape and pricing DIPs in the set's MAME cfg: a port per setting away from its default, as MAME writes
-	 * them; the rest of the cfg stays. A set without DIPs keeps its cfg as it is.
+	 * Sets the shape, pricing and required DIPs in the set's MAME cfg: a port per setting away from its default, as MAME
+	 * writes them; the rest of the cfg stays. A set without DIPs keeps its cfg as it is.
 	 *
 	 * @param array<string, int> $settings setting value by DIP key.
 	 */
 	private function writeCfg(string $set, array $settings): void {
-		$dips = [...$this->sets[$set]['dips'], ...$this->prices[$set] ?? []];
+		$dips     = [...$this->sets[$set]['dips'], ...$this->prices[$set] ?? [], ...$this->requires[$set]['dips'] ?? []];
+		// What the result requires wins over the profile: the plugin's data holds only with it.
+		$settings = [...$settings, ...$this->requires[$set]['settings'] ?? []];
 		if (!$dips)
 			return;
 		$path     = "$this->cfg/$set.cfg";
