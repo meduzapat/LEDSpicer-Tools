@@ -345,8 +345,11 @@ final class Launcher {
 		// listxml has. Fewer than the DIP needs research (viostorm); fewer than listxml may need a seed with its players
 		// setting raised in NVRAM.
 		$players = $this->shape->players($job->machine->name);
-		if ($row['status'] === Status::Success->value && $row['reason'] === '' && $job->factory)
-			$row['reason'] = 'shape_fallback';
+		// The factory shape's data is wrong on the widest machine: requires= makes the plugin warn there.
+		if ($row['status'] === Status::Success->value && $row['reason'] === '' && $job->factory) {
+			$row['reason']   = 'shape_fallback';
+			$row['requires'] = implode(';', array_filter([$row['requires'], $this->shape->factory($job->machine->name)]));
+		}
 		elseif ($row['status'] === Status::Success->value && $row['reason'] === '' && $row['profile'] !== 'coin'
 			&& count(array_filter(explode('|', $row['start_field']))) < ($players ?? $job->machine->players))
 			$row['reason'] = $players === null ? 'fewer_players' : 'fewer_than_dip';

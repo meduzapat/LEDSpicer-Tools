@@ -35,7 +35,8 @@ final class Dat {
 		;                    once: any drop (an in-play coin repeats started)
 		; startN=input,cost  input that starts player N and the credits it takes; inputs/inputs: any of them starts
 		; coinage=           coins/credits per coin slot, at the default settings
-		; dips=kind=port/mask,...  switches to report at launch: freeplay, coinage, coin_<slot>, cabinet, coin_slots, players
+		; dips=kind=port/mask,...  switches the plugin reads at launch for free play (freeplay, coinage, coin_<slot>);
+		;   cabinet, coin_slots and players are for the tools
 		; requires=port/mask=setting;...  settings the entry was found with; other live settings make it wrong
 
 		TXT;

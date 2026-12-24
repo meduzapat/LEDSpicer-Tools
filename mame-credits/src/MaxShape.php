@@ -11,7 +11,8 @@ use LEDSpicerTools\Common\ShapeMap;
  * The widest paid machine a set can be: each shape DIP at its setting with the most players, then coin slots, the
  * default on a tie, the layout (upright, cocktail) kept as the default has it. Profiling it proves every player and slot
  * a cabinet may use; a deployment with fewer is trimmed at publish. Not part of requires=: the counters do not depend
- * on it. Whether slots are common or individual is a payment choice, not a count: it stays as the factory set it.
+ * on it, unless the widest failed and the factory shape was profiled instead. Whether slots are common or individual
+ * is a payment choice, not a count: it stays as the factory set it.
  */
 final class MaxShape {
 
@@ -28,6 +29,17 @@ final class MaxShape {
 		foreach ($this->widest($set) as [$dip, $best])
 			if ($best !== $dip->default)
 				$settings[] = $dip->key() . "=$best";
+		return implode(';', $settings);
+	}
+
+	/**
+	 * requires= entries of the factory shape where it is not the widest, "<port>/<mask>=<setting>;...".
+	 */
+	public function factory(string $set): string {
+		$settings = [];
+		foreach ($this->widest($set) as [$dip, $best])
+			if ($best !== $dip->default)
+				$settings[] = sprintf(':%s/%x=%s', $dip->tag, $dip->mask, $dip->settings[$dip->default]);
 		return implode(';', $settings);
 	}
 

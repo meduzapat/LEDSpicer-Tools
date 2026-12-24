@@ -25,6 +25,12 @@ final class MaxShapeTest extends TestCase {
 		$this->assertSame('', $shape->lua('other'));
 	}
 
+	public function testFactoryRequiresWhereTheWidestDiffers(): void {
+		$shape = $this->shape("cabinet\tCocktail\tlayout=cocktail\ncabinet\tUpright\tlayout=upright\n", ShapeMachine::element());
+		$this->assertSame(':DSW2/1=2', $shape->factory('game'));
+		$this->assertSame('', $shape->factory('other'));
+	}
+
 	public function testPlayersTheWidestMachineBoots(): void {
 		$shape = $this->shape("cabinet\tUpright\tlayout=upright\n", ShapeMachine::element());
 		$this->assertSame(4, $shape->players('game'));

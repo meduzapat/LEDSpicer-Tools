@@ -56,7 +56,8 @@ One MAME run per set (`lua/discover.lua`, with the pattern search in `lua/search
    Then the widest paid machine (`src/MaxShape.php`): every shape DIP (`common/src/ShapeDip.php`, mapped by
    `gamedata/config/shapes.txt`) at its setting with the most players, then coin slots, the layout kept (gijoe,
    rungun: 2 to 4 players). Not stored as `requires`: the counters do not depend on it, a smaller cabinet is trimmed
-   at publish.
+   at publish. A `shape_fallback` result stores its factory settings of those switches, so the plugin warns on the
+   widest machine.
    Then the coinage switches at 1 coin 1 credit, the profiling base, the default setting when several are named so.
    Not stored as `requires`: the plugin reads the credits the game counts, whatever its pricing.
    Then free play switches are turned off; a game with no paid setting ends as `freeplay_only`.
