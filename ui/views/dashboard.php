@@ -2,8 +2,25 @@
 <?php if ($folder === null): ?>
 	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php endif ?>
-<?php require __DIR__ . '/behind.php' ?>
-<?php require __DIR__ . '/outdated.php' ?>
+<?php if ($folder !== null): ?>
+	<h2>To do</h2>
+	<?php if (!$todo): ?>
+		<p>Nothing needs you.</p>
+	<?php else: ?>
+		<table>
+			<?php foreach ($todo as $item): ?>
+				<tr>
+					<td><a href="<?= View::e($item['link']) ?>"><?= View::e($item['label']) ?></a></td>
+					<td class="number"><?= $item['count'] ?></td>
+					<td><?php if ($item['action'] !== null): ?>
+						<?php [$url, $action, $button] = $item['action'] ?>
+						<form method="post" action="<?= $url ?>" class="inline"><button name="action" value="<?= $action ?>" class="secondary" <?= $busy ? 'disabled data-tooltip="A run is in progress"' : 'data-busy="Starting…"' ?>><?= View::e($button) ?></button></form>
+					<?php endif ?></td>
+				</tr>
+			<?php endforeach ?>
+		</table>
+	<?php endif ?>
+<?php endif ?>
 <?php if ($current): ?>
 	<article>
 		<header>Running: <a href="/run?name=current"><?= View::e($current->title()) ?></a></header>
@@ -11,9 +28,6 @@
 	</article>
 <?php else: ?>
 	<p>Nothing is running.</p>
-<?php endif ?>
-<?php if ($cfgDiffer): ?>
-	<p class="warning"><a href="/machines?filter=cfg"><?= $cfgDiffer ?> sets</a>: MAME's settings differ from their machine profiles.</p>
 <?php endif ?>
 <?php if ($seeding !== null): ?>
 	<p>Seeding <a href="/seeds"><?= View::e($seeding) ?></a>: it waits for MAME to quit, then for an outcome.</p>

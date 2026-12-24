@@ -98,14 +98,35 @@ final class Pages {
 			'archived'  => $this->runs->archive(),
 			'current'   => $this->runs->current(),
 			'seeding'   => (new Seeder($this->settings->work))->active(),
-			'cfgDiffer' => $folder === null ? 0 : count($this->profiles()->mismatches()),
 			'folder'    => $folder,
 			'counts'    => $this->table($folder)?->counts(),
 			'history'   => $this->runs->history(),
-			'behind'    => $this->behind(),
-			'outdated'  => $folder === null ? [] : $this->outdated(),
+			'todo'      => $folder === null ? [] : $this->todo($folder),
 			'busy'      => $this->runs->current()?->state() === RunState::Running,
 		]);
+	}
+
+	/**
+	 * What needs a hand, by kind: how many sets, where to see them and the one action that clears them, if there is
+	 * one. Kinds with none are left out.
+	 *
+	 * @return list<array{label: string, count: int, link: string, action: ?array{string, string, string}}>
+	 */
+	private function todo(string $folder): array {
+		$counts   = $this->table($folder)?->counts() ?? [];
+		$machines = $this->profiles();
+		$behind   = $this->behind();
+		$todo     = [];
+		foreach (self::QUEUES as $result => $label)
+			$todo[] = ['label' => $label, 'count' => $counts[$result] ?? 0, 'link' => '/seeds?tab=queue&source=' . urlencode($result), 'action' => null];
+		return array_values(array_filter([
+			...$todo,
+			['label' => 'Seed newer than the result, or no result', 'count' => count($this->outdated()), 'link' => '/results', 'action' => ['/', 'profile', 'Profile them']],
+			['label' => 'Seeded, without Deployment files', 'count' => count(Machines::undeployed($this->discovery(), $this->mame()->nvram(), $this->mame()->cfg())), 'link' => '/machines#undeployed', 'action' => ['/machines', 'starts', 'Start from Discovery']],
+			['label' => "MAME's cfg differs from Machines", 'count' => count($machines->mismatches()), 'link' => '/machines?filter=cfg', 'action' => null],
+			['label' => 'Plugin test failed', 'count' => count(array_filter((new PluginTest($this->settings->work))->results($folder), fn(array $test): bool => $test['result'] === 'fail')), 'link' => '/plugin', 'action' => null],
+			['label' => 'Published files behind: ' . implode('; ', $behind), 'count' => count($behind), 'link' => '/publish', 'action' => ['/publish', 'publish', 'Publish now']],
+		], fn(array $item): bool => $item['count'] > 0));
 	}
 
 	public function settings(): void {
