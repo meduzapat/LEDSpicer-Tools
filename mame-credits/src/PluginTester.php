@@ -25,9 +25,9 @@ final class PluginTester {
 
 	private bool $interrupted = false;
 
-	private readonly Seeds
-		$discovery,
-		$deployment;
+	private readonly Seeds $deployment;
+
+	private Seeds $discovery;
 
 	private readonly PluginTests $tests;
 
@@ -48,7 +48,6 @@ final class PluginTester {
 	) {
 		$this->resultsDir = "{$options->data}/results/{$mame->folder}";
 		$this->tempRoot   = sys_get_temp_dir() . '/mame-credits-' . getmypid();
-		$this->discovery  = new Seeds("{$options->data}/seeds/nvram", "{$options->data}/seeds/cfg");
 		$this->deployment = new Seeds($mame->nvram, $mame->cfg);
 		$this->tests      = new PluginTests("$this->resultsDir/plugin-tests.tsv");
 		// The plugin's own data: MAME loads the plugin from the first plugins path holding it.
@@ -73,7 +72,8 @@ final class PluginTester {
 		$cache = "{$this->options->data}/cache/{$this->mame->folder}";
 		if (!is_dir($cache))
 			mkdir($cache, 0755, true);
-		$machines = Index::load($this->mame, $cache);
+		$machines        = Index::load($this->mame, $cache);
+		$this->discovery = new Seeds("{$this->options->data}/seeds/nvram", "{$this->options->data}/seeds/cfg", $machines);
 		[$queue, $counts] = $this->queue($machines);
 		echo Launcher::queueLine(count($queue), $counts);
 
@@ -211,7 +211,7 @@ final class PluginTester {
 				Seeds::copy("$booted/$saved", "$tempDir/$saved");
 		}
 		else {
-			$this->deployment->place($machine, $tempDir);
+			$this->deployment->place($machine, "$tempDir/nvram", "$tempDir/cfg");
 		}
 		$port = self::freePort();
 		file_put_contents("$tempDir/home/coinop/plugin.cfg", json_encode(['port' => $port]));

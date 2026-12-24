@@ -10,6 +10,7 @@ use LEDSpicerTools\Common\ShapeDip;
 use LEDSpicerTools\Common\ShapeMap;
 use LEDSpicerTools\GameData\Nplayers;
 use LEDSpicerTools\MameCredits\Machine;
+use LEDSpicerTools\MameCredits\Seeds;
 use LEDSpicerTools\Tests\ShapeMachine;
 use LEDSpicerTools\Tests\TempDirectory;
 use PHPUnit\Framework\TestCase;
@@ -17,6 +18,10 @@ use PHPUnit\Framework\TestCase;
 final class MachinesTest extends TestCase {
 
 	use TempDirectory;
+
+	private function seeds(): Seeds {
+		return new Seeds("$this->temp/seeds/nvram", "$this->temp/seeds/cfg");
+	}
 
 	private function machines(int $players = 0, int $slots = 0, string $coinage = '', array $requires = []): Machines {
 		file_put_contents("$this->temp/shapes.txt", "cabinet\tUpright\tlayout=upright\ncabinet\tCocktail\tlayout=cocktail\n");
@@ -28,7 +33,7 @@ final class MachinesTest extends TestCase {
 			. '<dipvalue name="1 Coin/1 Credit" value="1" default="yes"/><dipvalue name="Free Play" value="3"/></dipswitch></machine>');
 		$prices  = ShapeDip::fromXml($xml->documentElement, Coinage::KINDS);
 		$machine = fn(string $name, string $cloneof, int $players): Machine
-			=> Machine::fromRow([$name, 'x/game.cpp', $cloneof, $cloneof, '', 'good', (string) $players, '2', '0', '0', '0', '1', '']);
+			=> Machine::fromRow([$name, 'x/game.cpp', $cloneof, $cloneof, '', 'good', (string) $players, '2', '0', '0', '0', '1', '', '']);
 		return new Machines(
 			"$this->temp/config/machines.txt",
 			"$this->temp/cfg",
@@ -165,10 +170,10 @@ final class MachinesTest extends TestCase {
 		$this->assertFalse($machines->deployed('clone'));
 		$this->expectExceptionMessage('tick Replace');
 		try {
-			$machines->fromDiscovery('game', "$this->temp/seeds", false);
+			$machines->fromDiscovery('game', $this->seeds(), false);
 		}
 		finally {
-			$machines->fromDiscovery('game', "$this->temp/seeds", true);
+			$machines->fromDiscovery('game', $this->seeds(), true);
 			$this->assertSame('seed', file_get_contents("$this->temp/nvram/game/eeprom"));
 			$this->assertSame([':IN1/128' => 0], $machines->cfgValues('game'));
 		}
@@ -177,12 +182,12 @@ final class MachinesTest extends TestCase {
 	public function testStartFromDiscoveryEverySeededSetMameLacks(): void {
 		mkdir("$this->temp/seeds/nvram/game", 0777, true);
 		mkdir("$this->temp/seeds/cfg", 0777, true);
-		file_put_contents("$this->temp/seeds/cfg/other.cfg", '<mameconfig/>');
+		file_put_contents("$this->temp/seeds/cfg/turns.cfg", '<mameconfig/>');
 		mkdir("$this->temp/nvram/game", 0777, true);
-		$this->assertSame(['other'], Machines::undeployed("$this->temp/seeds", "$this->temp/nvram", "$this->temp/cfg"));
-		$this->machines()->fromDiscoveryAll("$this->temp/seeds");
-		$this->assertFileExists("$this->temp/cfg/other.cfg", 'a set without shape or pricing DIPs');
-		$this->assertSame([], Machines::undeployed("$this->temp/seeds", "$this->temp/nvram", "$this->temp/cfg"));
+		$this->assertSame(['turns'], Machines::undeployed($this->seeds(), "$this->temp/nvram", "$this->temp/cfg"));
+		$this->machines()->fromDiscoveryAll($this->seeds());
+		$this->assertFileExists("$this->temp/cfg/turns.cfg", 'a set without shape or pricing DIPs');
+		$this->assertSame([], Machines::undeployed($this->seeds(), "$this->temp/nvram", "$this->temp/cfg"));
 	}
 
 	public function testCleanMovesMamesFilesToOldAndRestoreCopiesThemBack(): void {

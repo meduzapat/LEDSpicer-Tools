@@ -14,7 +14,7 @@ final class JobTest extends TestCase {
 	use TempDirectory;
 
 	private function runJob(string $set, int $timeout): array {
-		$machine = Machine::fromRow([$set, '', '', '', '', 'good', '1', '1', '0', '0', '0', '1', '']);
+		$machine = Machine::fromRow([$set, '', '', '', '', 'good', '1', '1', '0', '0', '0', '1', '', '']);
 		mkdir("$this->temp/$set");
 		$job     = new Job($machine, "$this->temp/$set", [__DIR__ . '/../../mocks/mame', $set], [], ['set' => $set], $timeout);
 		while (($row = $job->poll()) === null)
@@ -44,7 +44,7 @@ final class JobTest extends TestCase {
 	}
 
 	public function testCommand(): void {
-		$machine = Machine::fromRow(['ok', '', '', '', 'bios2', 'good', '2', '2', '0', '0', '0', '1', '']);
+		$machine = Machine::fromRow(['ok', '', '', '', 'bios2', 'good', '2', '2', '0', '0', '0', '1', '', '']);
 		$command = Job::command(new Mame(__DIR__ . '/../../mocks/mame'), $machine, '/t', 's.lua', 30, ['-extra']);
 		$this->assertSame('ok', $command[1]);
 		$this->assertContains('-noreadconfig', $command);

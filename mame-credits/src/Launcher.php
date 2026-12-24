@@ -35,7 +35,7 @@ final class Launcher {
 
 	private MaxShape $shape;
 
-	private readonly Seeds $seeds;
+	private Seeds $seeds;
 
 	private string
 		$resultsDir,
@@ -51,7 +51,6 @@ final class Launcher {
 	) {
 		$this->resultsDir = "{$options->data}/results/{$mame->folder}";
 		$this->tempRoot   = sys_get_temp_dir() . '/mame-credits-' . getmypid();
-		$this->seeds      = new Seeds("{$options->data}/seeds/nvram", "{$options->data}/seeds/cfg");
 	}
 
 	/**
@@ -83,6 +82,7 @@ final class Launcher {
 			return 0;
 		}
 		$this->hints = new Hints($machines, $this->options->hints, $results);
+		$this->seeds = new Seeds("{$this->options->data}/seeds/nvram", "{$this->options->data}/seeds/cfg", $machines);
 		$this->shape = new MaxShape(ShapeDip::read("$cache/shapes.tsv"), new ShapeMap(dirname(__DIR__, 2) . '/gamedata/config/shapes.txt'));
 		[$queue, $skipped, $left] = $this->queue($machines, $results, $written);
 		echo self::queueLine(count($queue), [...$skipped, ...$left]);
@@ -225,7 +225,7 @@ final class Launcher {
 				if (!$this->interrupted && !$job->powerCycled && in_array($row['reason'], self::POWER_CYCLE, true)) {
 					// A seeded set powers up on its seed again: the first run's coins stay in its NVRAM (term2: a
 					// wrong hint's coins left it at its credit limit).
-					$this->seeds->place($job->machine, $job->tempDir);
+					$this->seeds->place($job->machine, "{$job->tempDir}/nvram", "{$job->tempDir}/cfg");
 					$running[] = $job->powerCycle($this->options->verify);
 					continue;
 				}
@@ -273,7 +273,7 @@ final class Launcher {
 	private function start(Machine $machine, Results $results, bool $hinted = true, bool $factory = false): Job {
 		$tempDir = "$this->tempRoot/{$machine->name}";
 		mkdir($tempDir, 0700, true);
-		$this->seeds->place($machine, $tempDir);
+		$this->seeds->place($machine, "$tempDir/nvram", "$tempDir/cfg");
 		$env   = match (true) {
 			$this->options->playing => self::playing($results->row($machine->name)),
 			$this->options->verify  => ['MAMECREDITS_MODE' => 'verify', 'MAMECREDITS_HINTS' => 'verify,' . Hints::location($results->row($machine->name))],

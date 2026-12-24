@@ -44,7 +44,7 @@ final class SeederTest extends TestCase {
 	public function testSessionGoodAndSeedList(): void {
 		$seeder = $this->seeder();
 		$this->assertNull($seeder->session('game'));
-		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", null);
 		$session = $this->closed($seeder, 'game');
 		$this->assertSame(
 			['mame_0999', 0, ['eeprom' => 5], 1, "ran from $this->temp/mame\n"],
@@ -61,28 +61,29 @@ final class SeederTest extends TestCase {
 		$this->assertSame([], $seeder->seeds());
 	}
 
-	public function testCopyToTheFamilyAndCleanStartsOver(): void {
+	public function testEditFromTheGroupsSeedAndCleanStartsOver(): void {
 		$seeder = $this->seeder();
-		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", null);
 		$this->closed($seeder, 'game');
 		$seeder->good('game', 'mame_0999');
-		$seeder->copy('game', ['clone'], 'mame_0999');
-		$this->assertSame('setup', file_get_contents("$this->temp/seeds/nvram/clone/eeprom"));
-		$this->assertCfg('clone');
-		$this->assertSame(['other'], $seeder->queue(['clone', 'other']), 'recorded as good');
+		$seeder->open('clone', 'mame_0999', "$this->temp/mame", 'game');
+		$this->assertSame('setup', file_get_contents("$this->temp/seeds/scratch/clone/nvram/clone/eeprom"), 'starts from the group\'s seed');
+		$this->assertStringContainsString('<system name="clone">', file_get_contents("$this->temp/seeds/scratch/clone/cfg/clone.cfg"));
+		$this->closed($seeder, 'clone');
+		$seeder->discard('clone');
 		$this->assertNull($seeder->cleaned());
 		$seeder->clean();
 		$this->assertSame([], $seeder->seeds());
-		$this->assertSame(['clone', 'other'], $seeder->queue(['clone', 'other']));
+		$this->assertSame(['game'], $seeder->queue(['game']));
 		$this->assertFileExists("$this->temp/seeds_old/nvram/game/eeprom");
 		$this->assertNotNull($seeder->cleaned());
 	}
 
 	public function testRerunKeepsWhereTheSessionGoesBack(): void {
 		$seeder = $this->seeder();
-		$seeder->open('game', 'mame_0999', "$this->temp/mame", false, '/set?set=game');
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", null, '/set?set=game');
 		$this->closed($seeder, 'game');
-		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", null);
 		$this->closed($seeder, 'game');
 		$this->assertSame('/set?set=game', $seeder->back('game'));
 	}
@@ -94,7 +95,7 @@ final class SeederTest extends TestCase {
 		file_put_contents("$this->temp/seeds/nvram/game/eeprom", 'seed');
 		file_put_contents("$this->temp/seeds/cfg/game.cfg", '<old/>');
 		$this->assertTrue($seeder->seeded('game'));
-		$seeder->open('game', 'mame_0999', "$this->temp/mame", true);
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", 'game');
 		$this->assertSame('seed', $this->closed($seeder, 'game')['from']);
 		$seeder->good('game', 'mame_0999');
 		$this->assertSame('seedsetup', file_get_contents("$this->temp/seeds/nvram/game/eeprom"));
@@ -103,7 +104,7 @@ final class SeederTest extends TestCase {
 
 	public function testAbortStopsMameAndDropsTheRecording(): void {
 		$seeder = $this->seeder();
-		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", null);
 		$this->assertTrue($seeder->session('game')['open']);
 		$seeder->abort('game');
 		$this->assertNull($seeder->active());
@@ -112,7 +113,7 @@ final class SeederTest extends TestCase {
 
 	public function testDeleteCfgKeepsTheNvram(): void {
 		$seeder = $this->seeder();
-		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", null);
 		$this->closed($seeder, 'game');
 		$seeder->good('game', 'mame_0999');
 		$seeder->deleteCfg('game');
@@ -121,7 +122,7 @@ final class SeederTest extends TestCase {
 
 	public function testAMachineWithoutNvramKeepsItsDipSettings(): void {
 		$seeder = $this->seeder();
-		$seeder->open('dips', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('dips', 'mame_0999', "$this->temp/mame", null);
 		$this->assertSame([[], 1], array_values(array_intersect_key($this->closed($seeder, 'dips'), ['nvram' => 0, 'settings' => 0])));
 		$probe = new NvramProbe("$this->temp/cache/nvram.tsv", '/nowhere');
 		$seeder->teach('dips', $probe);
@@ -133,7 +134,7 @@ final class SeederTest extends TestCase {
 
 	public function testFactoryDipsAndNoNvramLeaveNothingToKeep(): void {
 		$seeder = $this->seeder();
-		$seeder->open('plain', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('plain', 'mame_0999', "$this->temp/mame", null);
 		$this->assertSame(0, $this->closed($seeder, 'plain')['settings']);
 		$this->expectException(\LogicException::class);
 		$seeder->good('plain', 'mame_0999');
@@ -141,9 +142,9 @@ final class SeederTest extends TestCase {
 
 	public function testOneSessionAtATime(): void {
 		$seeder = $this->seeder();
-		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", null);
 		$this->assertSame('game', $seeder->active());
-		foreach ([fn() => $seeder->open('game', 'mame_0999', "$this->temp/mame", false), fn() => $seeder->open('other', 'mame_0999', "$this->temp/mame", false)] as $refused) {
+		foreach ([fn() => $seeder->open('game', 'mame_0999', "$this->temp/mame", null), fn() => $seeder->open('other', 'mame_0999', "$this->temp/mame", null)] as $refused) {
 			try {
 				$refused();
 				$this->fail('A second open while MAME runs');
@@ -152,15 +153,15 @@ final class SeederTest extends TestCase {
 			}
 		}
 		$this->closed($seeder, 'game');
-		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", null);
 		$this->closed($seeder, 'game');
 		$this->expectException(\LogicException::class);
-		$seeder->open('other', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('other', 'mame_0999', "$this->temp/mame", null);
 	}
 
 	public function testTestPlaysAThrowawayCopy(): void {
 		$seeder = $this->seeder();
-		$seeder->open('game', 'mame_0999', "$this->temp/mame", false);
+		$seeder->open('game', 'mame_0999', "$this->temp/mame", null);
 		$this->closed($seeder, 'game');
 		$seeder->test('game', "$this->temp/mame");
 		$this->assertTrue($seeder->session('game')['testing']);

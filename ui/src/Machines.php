@@ -10,6 +10,7 @@ use LEDSpicerTools\Common\ShapeDip;
 use LEDSpicerTools\Common\ShapeMap;
 use LEDSpicerTools\GameData\Nplayers;
 use LEDSpicerTools\MameCredits\Machine;
+use LEDSpicerTools\MameCredits\Seeds;
 
 /**
  * Machine profiles, the Deployment side: each set's shape (ps, cs, pm; layout and panels name cabinet DIP settings) and
@@ -403,24 +404,15 @@ final class Machines {
 	}
 
 	/**
-	 * Starts the set's Deployment files from its Discovery seed: MAME's own nvram and cfg take the seed's, then the
-	 * profile's DIP settings. Files MAME has already are replaced only when asked.
+	 * Starts the set's Deployment files from its Discovery seed, its own or its group's: MAME's own nvram and cfg take
+	 * the seed's, then the profile's DIP settings. Files MAME has already are replaced only when asked.
 	 */
-	public function fromDiscovery(string $set, string $seeds, bool $replace): void {
+	public function fromDiscovery(string $set, Seeds $seeds, bool $replace): void {
 		$this->idle();
 		if (!$replace && $this->deployed($set))
 			throw new \LogicException("MAME has its own files for $set already: tick Replace to start over");
 		exec('rm -rf ' . implode(' ', array_map('escapeshellarg', $this->files($set))));
-		if (is_dir("$seeds/nvram/$set")) {
-			if (!is_dir($this->nvram))
-				mkdir($this->nvram, 0777, true);
-			exec('cp -a ' . escapeshellarg("$seeds/nvram/$set") . ' ' . escapeshellarg("$this->nvram/"));
-		}
-		if (is_file("$seeds/cfg/$set.cfg")) {
-			if (!is_dir($this->cfg))
-				mkdir($this->cfg, 0777, true);
-			copy("$seeds/cfg/$set.cfg", "$this->cfg/$set.cfg");
-		}
+		$seeds->place($this->machines[$set], $this->nvram, $this->cfg);
 		unset($this->cfgValues[$set]);
 		// A seeded set may have no shape or pricing to set.
 		if (isset($this->sets[$set]))
@@ -430,19 +422,18 @@ final class Machines {
 	/**
 	 * Starts from Discovery every seeded set MAME has no own files for.
 	 */
-	public function fromDiscoveryAll(string $seeds): void {
+	public function fromDiscoveryAll(Seeds $seeds): void {
 		foreach (self::undeployed($seeds, $this->nvram, $this->cfg) as $set)
 			$this->fromDiscovery($set, $seeds, false);
 	}
 
 	/**
-	 * Seeded sets, with Discovery files in $seeds, that MAME has no own nvram or cfg for.
+	 * Sets with a Discovery seed, their own or their group's, that MAME has no own nvram or cfg for.
 	 *
 	 * @return string[]
 	 */
-	public static function undeployed(string $seeds, string $nvram, string $cfg): array {
-		$seeded = [...array_map('basename', glob("$seeds/nvram/*", GLOB_ONLYDIR)), ...array_map(fn(string $path): string => basename($path, '.cfg'), glob("$seeds/cfg/*.cfg"))];
-		return array_values(array_filter(array_unique($seeded), fn(string $set): bool => !file_exists("$nvram/$set") && !file_exists("$cfg/$set.cfg")));
+	public static function undeployed(Seeds $seeds, string $nvram, string $cfg): array {
+		return array_values(array_filter(array_map('strval', array_keys($seeds->covered())), fn(string $set): bool => !file_exists("$nvram/$set") && !file_exists("$cfg/$set.cfg")));
 	}
 
 	/**

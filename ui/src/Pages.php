@@ -17,6 +17,7 @@ use LEDSpicerTools\GameData\Nplayers;
 use LEDSpicerTools\MameCredits\Index;
 use LEDSpicerTools\MameCredits\Machine;
 use LEDSpicerTools\MameCredits\Results;
+use LEDSpicerTools\MameCredits\Seeds;
 
 /**
  * One method per page; a POST does its action and redirects (post/redirect/get).
@@ -41,6 +42,8 @@ final class Pages {
 	private readonly Lists $lists;
 
 	private ?MameDirectory $mame = null;
+
+	private ?Seeds $discovery = null;
 
 	public function __construct(private readonly Settings $settings) {
 		$this->runs  = new Runs($settings->work, $settings->keepRuns);
@@ -636,11 +639,10 @@ final class Pages {
 			// A session opened from another page (a set's) goes back there once it has an outcome.
 			$return = $set === '' ? '' : $seeder->back($set);
 			match ($_POST['action']) {
-				'open'       => $seeder->open($set, $version, $this->settings->mame, false, View::from($_POST['back'] ?? null) ?? ''),
-				'open_seed'  => $seeder->open($set, $version, $this->settings->mame, true, View::from($_POST['back'] ?? null) ?? ''),
+				'open'       => $seeder->open($set, $version, $this->settings->mame, null, View::from($_POST['back'] ?? null) ?? ''),
+				'open_seed'  => $seeder->open($set, $version, $this->settings->mame, $this->seedOf($set), View::from($_POST['back'] ?? null) ?? ''),
 				'guide'      => SeedingGuide::add("{$this->settings->work}/config/seeding.txt", trim($_POST['key']), $_POST['kind'], $_POST['text']),
 				'good'       => $this->good($seeder, $set, $version),
-				'copy'       => $this->copySeed($seeder, $set, $_POST['family'] ?? [], $version),
 				'clean'      => $seeder->clean(),
 				'not_needed' => $seeder->notNeeded($set, $version, $_POST['note']),
 				'ignore'     => $seeder->ignore($set, $version, $_POST['cause'], $_POST['note']),
@@ -663,7 +665,9 @@ final class Pages {
 			return;
 		}
 		$sets    = !$running ? [] : (isset(self::QUEUES[$source]) ? $this->resultSets($version, $source) : $this->lists->get($source));
-		$queue   = $all ? $sets : $seeder->queue($sets);
+		// A list's set with its group's seed needs nothing here; one a result brings back may need its own after all.
+		$covered = $all || isset(self::QUEUES[$source]) ? [] : $this->discovery()->covered();
+		$queue   = $all ? $sets : array_values(array_filter($seeder->queue($sets), fn(string $set): bool => !isset($covered[$set])));
 		$after   = array_search($_GET['after'] ?? null, $queue, true);
 		$set     = $active ?? $_GET['set'] ?? ($tab === 'queue' ? $queue[$after === false ? 0 : $after + 1] ?? null : null);
 		// The set's kind: NVRAM, DIP settings alone, or MAME's output when it fails on the set.
@@ -701,8 +705,8 @@ final class Pages {
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
 			'titles'   => $this->titles($version),
 			'queues'   => self::QUEUES,
-			// The set's family without a seed, to copy its seed to.
-			'family'   => $set === null || !$seeder->seeded((string) $set) ? [] : array_values(array_filter($this->family((string) $set), fn(string $member): bool => !$seeder->seeded($member))),
+			// The set whose seed it takes: its own or its group's.
+			'source'   => $set === null ? null : $this->seedOf((string) $set),
 			'guide'    => fn(string $set): array => [...$this->preparation($version, $set), ...$this->guide()->notes($this->ruleKeys($version, $set))],
 		]);
 	}
@@ -861,7 +865,7 @@ final class Pages {
 		if (!is_file($mame->plugin() . '/credits.dat'))
 			return [["No credits.dat in the plugin folder", '/publish', true]];
 		// Plugin test plays MAME's own files: a seeded set without them boots blank.
-		$undeployed = count(Machines::undeployed("{$this->settings->work}/seeds", $mame->nvram(), $mame->cfg()));
+		$undeployed = count(Machines::undeployed($this->discovery(), $mame->nvram(), $mame->cfg()));
 		return $undeployed ? [["Seeded sets without Deployment files, which boot blank: $undeployed", '/machines#undeployed', false]] : [];
 	}
 
@@ -941,40 +945,31 @@ final class Pages {
 	}
 
 	/**
-	 * Copies the set's seed to members of its family, as good seeds of theirs.
-	 *
-	 * @param string[] $sets
+	 * The Discovery seeds, each serving its family's sets on the same hardware too.
 	 */
-	private function copySeed(Seeder $seeder, string $set, array $sets, string $version): void {
-		$sets = array_intersect($sets, $this->family($set));
-		$seeder->copy($set, $sets, $version);
-		$machines = $this->profiles();
-		foreach ($sets as $member) {
-			if (!$machines->deployed($member))
-				$machines->fromDiscovery($member, "{$this->settings->work}/seeds", false);
-		}
+	private function discovery(): Seeds {
+		return $this->discovery ??= new Seeds("{$this->settings->work}/seeds/nvram", "{$this->settings->work}/seeds/cfg", Index::load($this->mame()->mame, "{$this->settings->work}/cache/{$this->folder()}"));
 	}
 
 	/**
-	 * The set's family, the same hardware: its parent and the parent's clones, the set itself left out.
-	 *
-	 * @return list<string>
+	 * The set whose Discovery seed the set starts from, its own or its group's; null for none.
 	 */
-	private function family(string $set): array {
-		$machines = Index::load($this->mame()->mame, "{$this->settings->work}/cache/{$this->folder()}");
-		$parent   = $machines[$set]->cloneof ?: $set;
-		$family   = array_filter($machines, fn(Machine $machine, int|string $name): bool => ($machine->cloneof ?: (string) $name) === $parent, ARRAY_FILTER_USE_BOTH);
-		return array_values(array_diff(array_map('strval', array_keys($family)), [$set]));
+	private function seedOf(string $set): ?string {
+		return $this->discovery()->source(Index::load($this->mame()->mame, "{$this->settings->work}/cache/{$this->folder()}")[$set]
+			?? throw new \InvalidArgumentException("No set $set in MAME {$this->folder()}"));
 	}
 
 	/**
-	 * Records the seed as good; a set MAME has no own files for gets its Deployment files started from it.
+	 * Records the seed as good; the sets it serves, itself and its group's without a seed, get their Deployment files
+	 * started from it when MAME has none of theirs.
 	 */
 	private function good(Seeder $seeder, string $set, string $version): void {
 		$seeder->good($set, $version);
 		$machines = $this->profiles();
-		if (!$machines->deployed($set))
-			$machines->fromDiscovery($set, "{$this->settings->work}/seeds", false);
+		foreach (array_keys($this->discovery()->covered(), $set, true) as $served) {
+			if (!$machines->deployed((string) $served))
+				$machines->fromDiscovery((string) $served, $this->discovery(), false);
+		}
 	}
 
 	/**
@@ -996,8 +991,8 @@ final class Pages {
 			match ($_POST['action']) {
 				'save'     => $machines->save($set, $machines->settings($set, [...$machines->current($set), ...$_POST['shape'] ?? []]), $_POST['values'] ?? [], isset($_POST['only'])),
 				'reset'    => $machines->reset($set),
-				'start'    => $machines->fromDiscovery($set, "{$this->settings->work}/seeds", isset($_POST['replace'])),
-				'starts'   => $machines->fromDiscoveryAll("{$this->settings->work}/seeds"),
+				'start'    => $machines->fromDiscovery($set, $this->discovery(), isset($_POST['replace'])),
+				'starts'   => $machines->fromDiscoveryAll($this->discovery()),
 				'open'     => $machines->open($set, $this->settings->mame),
 				'test'     => $machines->test($set, $this->settings->mame),
 				'use'      => $machines->save($set, $machines->cfgValues($set), $machines->chosen($set), false),
@@ -1021,7 +1016,7 @@ final class Pages {
 		View::render('machines', 'Machines', [
 			'machines'   => $machines,
 			'lists'      => array_keys($this->lists->all()),
-			'undeployed' => count(Machines::undeployed("{$this->settings->work}/seeds", $this->mame()->nvram(), $this->mame()->cfg())),
+			'undeployed' => count(Machines::undeployed($this->discovery(), $this->mame()->nvram(), $this->mame()->cfg())),
 			'filter'     => $filter,
 			'search'     => $search,
 			'back'       => $back,

@@ -52,11 +52,11 @@ final class Seeder {
 	}
 
 	/**
-	 * Opens the set in a MAME window recording into a scratch directory, empty or holding a copy of the set's seed
-	 * (to change its settings); MAME runs from its own directory. Only the active set may open again (Rerun), once
+	 * Opens the set in a MAME window recording into a scratch directory, empty or holding a copy of a seed, the set's
+	 * own or its group's (to change its settings); MAME runs from its own directory. Only the active set may open again (Rerun), once
 	 * its MAME has quit.
 	 */
-	public function open(string $set, string $version, string $mame, bool $fromSeed, string $back = ''): void {
+	public function open(string $set, string $version, string $mame, ?string $from, string $back = ''): void {
 		$active = $this->active();
 		if ($active !== null && $active !== $set)
 			throw new \LogicException("Seeding $active: give it an outcome first");
@@ -67,13 +67,20 @@ final class Seeder {
 		mkdir("$scratch/nvram", 0777, true);
 		mkdir("$scratch/cfg");
 		file_put_contents("$scratch/version", $version);
-		file_put_contents("$scratch/from", $fromSeed ? 'seed' : 'empty');
+		file_put_contents("$scratch/from", $from === null ? 'empty' : 'seed');
 		file_put_contents("$scratch/back", $back);
-		if ($fromSeed) {
-			if (is_dir("$this->directory/nvram/$set"))
-				exec('cp -a ' . escapeshellarg("$this->directory/nvram/$set") . ' ' . escapeshellarg("$scratch/nvram/"));
-			if (is_file("$this->directory/cfg/$set.cfg"))
+		if ($from !== null) {
+			if (is_dir("$this->directory/nvram/$from"))
+				exec('cp -a ' . escapeshellarg("$this->directory/nvram/$from") . ' ' . escapeshellarg("$scratch/nvram/$set"));
+			if ($from === $set && is_file("$this->directory/cfg/$set.cfg"))
 				copy("$this->directory/cfg/$set.cfg", "$scratch/cfg/$set.cfg");
+			// MAME reads a CFG of the set's own name only.
+			elseif (is_file("$this->directory/cfg/$from.cfg")) {
+				$cfg = new \DOMDocument();
+				$cfg->load("$this->directory/cfg/$from.cfg");
+				$cfg->getElementsByTagName('system')->item(0)->setAttribute('name', $set);
+				$cfg->save("$scratch/cfg/$set.cfg");
+			}
 		}
 		Detached::start($scratch, '(cd ' . escapeshellarg($mame) . ' && ./mame ' . escapeshellarg($set) . ' -window'
 			. ' -nvram_directory ' . escapeshellarg("$scratch/nvram") . ' -cfg_directory ' . escapeshellarg("$scratch/cfg") . ') > log 2>&1; echo $? > exit');
@@ -225,28 +232,6 @@ final class Seeder {
 			$seed['date'] = max(array_map('filemtime', glob("$this->directory/{nvram/$set,cfg/$set.cfg}", GLOB_BRACE)));
 		}
 		return $seeds;
-	}
-
-	/**
-	 * Copies the set's seed to sets of the same hardware, recorded as good: the NVRAM under their name, the CFG with
-	 * its system renamed.
-	 *
-	 * @param string[] $sets without a seed.
-	 */
-	public function copy(string $set, array $sets, string $version): void {
-		foreach ($sets as $target) {
-			if ($this->seeded($target))
-				throw new \LogicException("$target has a seed already");
-			if (is_dir("$this->directory/nvram/$set"))
-				exec('cp -a ' . escapeshellarg("$this->directory/nvram/$set") . ' ' . escapeshellarg("$this->directory/nvram/$target"));
-			if (is_file("$this->directory/cfg/$set.cfg")) {
-				$cfg = new \DOMDocument();
-				$cfg->load("$this->directory/cfg/$set.cfg");
-				$cfg->getElementsByTagName('system')->item(0)->setAttribute('name', $target);
-				$cfg->save("$this->directory/cfg/$target.cfg");
-			}
-			$this->record($target, $version, 'good', "copied from $set");
-		}
 	}
 
 	/**

@@ -34,7 +34,7 @@ final class ListsTest extends TestCase {
 
 	public function testFamilyMatchesNameParentSourceOrBios(): void {
 		$row = fn(string $name, string $source, string $parent, string $bios): array
-			=> [$name, $source, $parent, $parent, $bios, 'good', '2', '2', '0', '0', '0', '1', 'joy'];
+			=> [$name, $source, $parent, $parent, $bios, 'good', '2', '2', '0', '0', '0', '1', 'joy', ''];
 		Tsv::write("$this->temp/index.tsv", Machine::FIELDS, [
 			$row('sf2', 'capcom/cps1.cpp', '', ''),
 			$row('sf2ce', 'capcom/cps1.cpp', 'sf2', ''),

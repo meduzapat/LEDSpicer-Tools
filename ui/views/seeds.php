@@ -69,11 +69,12 @@
 				<?php $saved = $seeded ? $seeder->seeds()[$set] : null ?>
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
-					<p><strong>Saved:</strong> <?= $saved === null ? 'nothing' : implode(' and ', array_keys(array_filter(['NVRAM' => $saved['nvram'] !== null, 'DIP settings' => $saved['cfg']]))) ?></p>
-					<?php if ($seeded): ?>
-						<button name="action" value="open_seed" data-tooltip="Open MAME from a copy of what is saved, to change its settings">Edit <?= $what ?></button>
+					<p><strong>Saved:</strong> <?= $saved === null ? 'nothing' : implode(' and ', array_keys(array_filter(['NVRAM' => $saved['nvram'] !== null, 'DIP settings' => $saved['cfg']]))) ?>
+						<?php if ($source !== null && !$seeded): ?><br><span data-tooltip="Same family and hardware: it starts from that seed until it has its own. Edit saves one of its own">Inherits the seed of <a href="/seeds?tab=set&set=<?= View::e($source) ?>"><?= View::e($source) ?></a></span><?php endif ?></p>
+					<?php if ($source !== null): ?>
+						<button name="action" value="open_seed" data-tooltip="Open MAME from a copy of <?= $seeded ? 'what is saved' : "$source's seed" ?>, to change its settings">Edit <?= $what ?></button>
 					<?php endif ?>
-					<button name="action" value="open" class="<?= $seeded ? 'secondary' : '' ?>" data-tooltip="<?= $what === 'CFG' ? 'Open MAME with factory DIP switches' : 'Open MAME from empty NVRAM, as a first boot' ?>">Create <?= $what ?></button>
+					<button name="action" value="open" class="<?= $source !== null ? 'secondary' : '' ?>" data-tooltip="<?= $what === 'CFG' ? 'Open MAME with factory DIP switches' : 'Open MAME from empty NVRAM, as a first boot' ?>">Create <?= $what ?></button>
 					<?php if ($seeded): ?>
 						<button name="action" value="delete" class="danger" data-tooltip="<?= $what === 'CFG' ? 'Delete the CFG: the profiler boots factory DIP switches' : 'Delete the NVRAM and CFG: the profiler boots the set empty' ?>">Delete <?= $what ?></button>
 						<?php if ($what === 'NVRAM' && $saved['cfg']): ?>
@@ -84,20 +85,6 @@
 						<button <?= $tab === 'queue' ? 'data-busy="Finding the next set…"' : '' ?> name="action" value="skip" class="secondary">Skip</button>
 					<?php endif ?>
 				</form>
-				<?php if ($family): ?>
-					<hr>
-					<form method="post">
-						<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
-						<fieldset>
-							<legend>Copy this seed to its family</legend>
-							<small>Clones and their parent share the hardware: the same NVRAM and DIP settings usually fit. One that still boots into its setup shows as needs_setup after profiling.</small>
-							<?php foreach ($family as $member): ?>
-								<label><input type="checkbox" name="family[]" value="<?= View::e($member) ?>" checked> <?= View::e($member) ?><?= isset($titles[$member]) ? ': ' . View::e($titles[$member]) : '' ?></label>
-							<?php endforeach ?>
-						</fieldset>
-						<button name="action" value="copy" class="secondary">Copy seed</button>
-					</form>
-				<?php endif ?>
 			<?php elseif ($session['open']): ?>
 				<p id="reload" aria-busy="true">Waiting for MAME results.</p>
 				<?php if ($what === 'CFG'): ?>

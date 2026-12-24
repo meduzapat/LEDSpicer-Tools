@@ -12,7 +12,7 @@ final class Machine {
 	/// Serialized field order in the index cache.
 	public const FIELDS = [
 		'name', 'sourcefile', 'cloneof', 'romof', 'bios', 'driver_status',
-		'players', 'coins', 'isbios', 'isdevice', 'ismechanical', 'runnable', 'controls',
+		'players', 'coins', 'isbios', 'isdevice', 'ismechanical', 'runnable', 'controls', 'hardware',
 	];
 
 	/// MAME driver statuses, best first.
@@ -41,6 +41,8 @@ final class Machine {
 		public readonly bool $isRunnable,
 		/** @var string[] -listxml control types */
 		public readonly array $controls,
+		/** Driver source and DIP list: clones of one family with the same one share their seed. */
+		public readonly string $hardware = '',
 	) {}
 
 	/**
@@ -111,7 +113,21 @@ final class Machine {
 				fn(\DOMElement $control): string => $control->getAttribute('type'),
 				iterator_to_array($input->getElementsByTagName('control'))
 			))) : [],
+			self::hardware($node),
 		);
+	}
+
+	/**
+	 * The machine's hardware key: its driver source and the tag, mask and name of every DIP switch and configuration
+	 * setting, as -listxml gives them.
+	 */
+	private static function hardware(\DOMElement $node): string {
+		$dips = [];
+		foreach (['dipswitch', 'configuration'] as $element) {
+			foreach ($node->getElementsByTagName($element) as $dip)
+				$dips[] = $dip->getAttribute('tag') . '/' . $dip->getAttribute('mask') . ':' . $dip->getAttribute('name');
+		}
+		return substr(md5($node->getAttribute('sourcefile') . "\n" . implode("\n", $dips)), 0, 8);
 	}
 
 	/**
@@ -123,6 +139,7 @@ final class Machine {
 			(int) $row[6], (int) $row[7],
 			$row[8] === '1', $row[9] === '1', $row[10] === '1', $row[11] === '1',
 			$row[12] === '' ? [] : explode(',', $row[12]),
+			$row[13],
 		);
 	}
 
@@ -136,6 +153,7 @@ final class Machine {
 			(string) (int) $this->isBios, (string) (int) $this->isDevice,
 			(string) (int) $this->isMechanical, (string) (int) $this->isRunnable,
 			implode(',', $this->controls),
+			$this->hardware,
 		];
 	}
 }
