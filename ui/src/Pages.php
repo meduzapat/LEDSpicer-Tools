@@ -89,6 +89,11 @@ final class Pages {
 	 */
 	public function dashboard(): void {
 		$folder = $this->folder();
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$this->profileNow(implode(',', $this->outdated()), $folder, '/');
+			View::redirect('/run?name=current');
+			return;
+		}
 		View::render('dashboard', 'Dashboard', [
 			'archived'  => $this->runs->archive(),
 			'current'   => $this->runs->current(),
@@ -98,6 +103,8 @@ final class Pages {
 			'counts'    => $this->table($folder)?->counts(),
 			'history'   => $this->runs->history(),
 			'behind'    => $this->behind(),
+			'outdated'  => $folder === null ? [] : $this->outdated(),
+			'busy'      => $this->runs->current()?->state() === RunState::Running,
 		]);
 	}
 
@@ -331,11 +338,7 @@ final class Pages {
 		$listed   = $filter->values['list'] === '' ? [] : array_fill_keys($this->lists->get($filter->values['list']), true);
 		$sets     = match ($source) {
 			'results' => array_map('strval', array_keys($table?->rows ?? [])),
-			'romset'  => SetFilter::romSet($machines, $mame->present(), new Rules(
-				array_filter([dirname(__DIR__, 2) . '/mame-credits/config/ignore.txt', "{$this->settings->work}/config/ignore.txt"], 'is_file'),
-				false,
-				$mame->version
-			)),
+			'romset'  => $this->collection($machines),
 			default   => $this->lists->get($source),
 		};
 		$columns = [...$table?->columns ?? ['set', 'status', 'reason'], 'year', 'manufacturer', 'category'];
@@ -459,12 +462,15 @@ final class Pages {
 	public function publish(): void {
 		$folder   = $this->folder();
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			// "Publish now" elsewhere sends no paths: the saved ones.
+			$gameData = $_POST['gamedata'] ?? $this->settings->gameData;
+			$dat      = $_POST['dat'] ?? $this->settings->dat($folder);
 			// gameData takes each set's profile as Machines resolves it, the cabinet's caps included.
 			$machines = "{$this->settings->work}/cache/$folder/machines.txt";
 			$this->profiles()->export($machines);
-			$this->settings->gameData = $_POST['gamedata'];
-			if ($_POST['dat'] !== $this->settings->dat($folder))
-				$this->settings->dat = $_POST['dat'];
+			$this->settings->gameData = $gameData;
+			if ($dat !== $this->settings->dat($folder))
+				$this->settings->dat = $dat;
 			$this->settings->save();
 			$directory = escapeshellarg($this->settings->mame);
 			$tools     = dirname(__DIR__, 2);
@@ -472,16 +478,16 @@ final class Pages {
 			// The generator reads the cached -listxml dump instead of asking MAME again.
 			$this->runs->start("Publish $folder", "cd $directory\n"
 				. Run::section('gamedata')
-				. 'mkdir -p ' . escapeshellarg(dirname($_POST['gamedata'])) . "\n"
+				. 'mkdir -p ' . escapeshellarg(dirname($gameData)) . "\n"
 				. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/gamedata/generate.php")
 				. ' --listxml ' . escapeshellarg(Index::dump($mame, "{$this->settings->work}/cache/$folder")) . ' --catver ' . escapeshellarg($mame->catver)
 				. (is_file($mame->nplayers) ? ' --nplayers ' . escapeshellarg($mame->nplayers) : '')
-				. ' --machines ' . escapeshellarg($machines) . ' --out ' . escapeshellarg($_POST['gamedata']) . "\n"
+				. ' --machines ' . escapeshellarg($machines) . ' --out ' . escapeshellarg($gameData) . "\n"
 				. Run::section($folder)
 				. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/mame-credits/discover.php")
-				. ' --data ' . escapeshellarg($this->settings->work) . ' --dat --gamedata ' . escapeshellarg($_POST['gamedata']) . "\n"
-				. 'mkdir -p ' . escapeshellarg(dirname($_POST['dat'])) . "\n"
-				. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($_POST['dat']) . "\n", '/publish');
+				. ' --data ' . escapeshellarg($this->settings->work) . ' --dat --gamedata ' . escapeshellarg($gameData) . "\n"
+				. 'mkdir -p ' . escapeshellarg(dirname($dat)) . "\n"
+				. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($dat) . "\n", '/publish');
 			View::redirect('/run?name=current');
 			return;
 		}
@@ -705,6 +711,7 @@ final class Pages {
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
 			'titles'   => $this->titles($version),
 			'queues'   => self::QUEUES,
+			'outdated' => $version === null || $active !== null ? [] : $this->outdated(),
 			// The set whose seed it takes: its own or its group's.
 			'source'   => $set === null ? null : $this->seedOf((string) $set),
 			'guide'    => fn(string $set): array => [...$this->preparation($version, $set), ...$this->guide()->notes($this->ruleKeys($version, $set))],
@@ -897,6 +904,44 @@ final class Pages {
 						break;
 					}
 		return $behind;
+	}
+
+	/**
+	 * The ROM set: what the rompath holds, ignored sets left out.
+	 *
+	 * @param array<string, Machine> $machines
+	 * @return list<string>
+	 */
+	private function collection(array $machines): array {
+		$mame = $this->mame()->mame;
+		return SetFilter::romSet($machines, $mame->present(), new Rules(
+			array_filter([dirname(__DIR__, 2) . '/mame-credits/config/ignore.txt', "{$this->settings->work}/config/ignore.txt"], 'is_file'),
+			false,
+			$mame->version
+		));
+	}
+
+	/**
+	 * Sets of the collection whose Discovery seed, their own or their group's, is newer than their result, or that
+	 * have none. Results from before results had a date count as current.
+	 *
+	 * @return list<string>
+	 */
+	private function outdated(): array {
+		$mame       = $this->mame()->mame;
+		$work       = $this->settings->work;
+		$path       = "$work/results/$mame->folder/results.tsv";
+		$results    = is_file($path) ? Results::read($path) : [];
+		$collection = array_flip($this->collection(Index::load($mame, "$work/cache/$mame->folder")));
+		$dates      = [];
+		$outdated   = [];
+		foreach ($this->discovery()->covered() as $set => $source) {
+			$dates[$source] ??= max(array_map('filemtime', glob("$work/seeds/{nvram/$source,cfg/$source.cfg}", GLOB_BRACE)));
+			$date = $results[$set]['date'] ?? null;
+			if (isset($collection[$set]) && ($date === null || $date !== '' && strtotime($date) < $dates[$source]))
+				$outdated[] = (string) $set;
+		}
+		return $outdated;
 	}
 
 	/**
@@ -1123,11 +1168,13 @@ final class Pages {
 	}
 
 	/**
-	 * Profiles one set again, e.g. after seeding it.
+	 * Profiles sets again, e.g. after seeding them.
+	 *
+	 * @param string $sets comma-separated.
 	 */
-	private function profileNow(string $set, string $version, string $from): void {
+	private function profileNow(string $sets, string $version, string $from): void {
 		$this->profile(
-			new ProfilerCommand(['sets' => $set, 'force' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + array_fill_keys(ProfilerCommand::VALUES, ''), $version, $this->settings->mame),
+			new ProfilerCommand(['sets' => $sets, 'force' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + array_fill_keys(ProfilerCommand::VALUES, ''), $version, $this->settings->mame),
 			$from
 		);
 	}

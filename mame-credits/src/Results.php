@@ -17,7 +17,7 @@ final class Results {
 		'cpu', 'space', 'address', 'size', 'encoding', 'max_credits', 'coins_per_credit', 'credit_scope',
 		'profile', 'start_field', 'start_cost',
 		'freeplay', 'freeplay_default', 'dips', 'requires', 'lockout_suspected', 'power_cycle', 'candidates', 'verified',
-		'elapsed',
+		'elapsed', 'date',
 	];
 
 	/// Columns of the playing pass (playing.tsv): the byte that tells play from attract, its value in each, and the
@@ -34,8 +34,11 @@ final class Results {
 	 * @param string[] $columns
 	 */
 	public function __construct(private readonly string $path, private readonly array $columns = self::COLUMNS) {
-		if (is_file($path))
+		if (is_file($path)) {
 			$this->rows = self::read($path, $columns);
+			if (self::dateless($path, $columns))
+				Tsv::write($path, $columns, $this->rows);
+		}
 		else
 			file_put_contents($path, Tsv::line($columns));
 		$this->journal = fopen($path, 'a');
@@ -48,10 +51,20 @@ final class Results {
 	 * @return array<string, array<string, string>>
 	 */
 	public static function read(string $path, array $columns = self::COLUMNS): array {
-		$rows = [];
-		foreach (Tsv::read($path, $columns) as $row)
-			$rows[$row[0]] = array_combine($columns, $row);
+		$dateless = self::dateless($path, $columns);
+		$rows     = [];
+		foreach (Tsv::read($path, $dateless ? array_slice($columns, 0, -1) : $columns) as $row)
+			$rows[$row[0]] = array_combine($columns, $dateless ? [...$row, ''] : $row);
 		return $rows;
+	}
+
+	/**
+	 * A results file written before the date column: its rows have none.
+	 *
+	 * @param string[] $columns
+	 */
+	private static function dateless(string $path, array $columns): bool {
+		return $columns === self::COLUMNS && rtrim((new \SplFileObject($path))->fgets(), "\n") === implode("\t", array_slice(self::COLUMNS, 0, -1));
 	}
 
 	/**
@@ -78,6 +91,9 @@ final class Results {
 		if ($unknown)
 			throw new \UnexpectedValueException('Unknown result columns: ' . implode(', ', array_keys($unknown)));
 		$row = array_merge(array_fill_keys($this->columns, ''), $values);
+		// When the result was found: a seed changed since makes it outdated.
+		if ($this->columns === self::COLUMNS)
+			$row['date'] = date('Y-m-d H:i:s');
 		$this->rows[$row['set']] = $row;
 		fwrite($this->journal, Tsv::line($row));
 	}

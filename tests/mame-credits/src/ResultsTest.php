@@ -36,6 +36,16 @@ final class ResultsTest extends TestCase {
 		);
 	}
 
+	public function testRowsAreDatedAndOldFilesGetTheColumn(): void {
+		$old = array_slice(Results::COLUMNS, 0, -1);
+		Tsv::write("$this->temp/r.tsv", $old, [[...array_fill_keys($old, ''), 'set' => 'a', 'status' => 'success']]);
+		$this->assertSame('', Results::read("$this->temp/r.tsv")['a']['date']);
+		$results = new Results("$this->temp/r.tsv");
+		$results->add(['set' => 'b', 'status' => 'found']);
+		$rows = Results::read("$this->temp/r.tsv");
+		$this->assertSame(['', 1], [$rows['a']['date'], preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $rows['b']['date'])]);
+	}
+
 	public function testUnknownColumnFails(): void {
 		$this->expectException(\UnexpectedValueException::class);
 		(new Results("$this->temp/r.tsv"))->add(['set' => 'a', 'colour' => 'red']);

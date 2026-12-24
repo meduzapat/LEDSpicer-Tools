@@ -15,6 +15,7 @@
 		1 credit), with no coins: their NVRAM, and the DIP switches and machine configuration in their CFG, are saved for
 		Discovery. Every profiler run starts that set from a copy of them. Machines without NVRAM keep their settings in
 		DIP switches alone. MAME opens on this computer's display.</p>
+	<?php require __DIR__ . '/outdated.php' ?>
 	<div class="tabs">
 		<a href="/seeds?tab=queue" role="button" class="<?= $tab === 'queue' ? '' : 'secondary outline' ?>">Queue</a>
 		<a href="/seeds?tab=set" role="button" class="<?= $tab === 'set' ? '' : 'secondary outline' ?>">Single set</a>
