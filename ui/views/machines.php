@@ -102,7 +102,7 @@
 			<input type="search" name="search" value="<?= View::e($search) ?>" data-sets="all" placeholder="Set or title">
 		</div>
 	</form>
-	<p class="inline"><?= $total ?> sets.
+	<p class="inline"><?= $total ?> sets in <?= $groups ?> families.
 		<?php if ($filter === 'cfg' && $total): ?>
 			<form method="post" class="inline"><?= $hidden ?><button name="action" value="all" class="secondary" data-tooltip="Every set takes the shape its MAME cfg has">Use MAME's settings for all</button>
 				<button name="action" value="write" data-tooltip="Every set's MAME cfg takes its shape and price: after changing the cabinet in Settings">Write to MAME's cfg for all</button></form>
@@ -111,10 +111,22 @@
 		<table class="striped">
 			<thead><tr><?= View::heading('set', 'Set') ?><th>Now</th><th>Factory</th><th>MAME's cfg</th><?= $filter === 'unmapped' ? '<th>Not in the map</th>' : '' ?></tr></thead>
 			<tbody>
-				<?php foreach ($sets as $row): ?>
+				<?php foreach ($families as $members): ?>
+					<?php [$row, $clones] = [array_shift($members), $members] ?>
 					<?php [$current, $factory, $cfg] = [$machines->current($row), $machines->factory($row), $machines->inCfg($row)] ?>
 					<tr>
-						<td><a href="<?= View::e($back) ?>&amp;set=<?= urlencode($row) ?>"><?= View::e($row) ?></a><?php if (isset($titles[$row])): ?><br><small><?= View::e($titles[$row]) ?></small><?php endif ?></td>
+						<td><a href="<?= View::e($back) ?>&amp;set=<?= urlencode($row) ?>"><?= View::e($row) ?></a><?php if (isset($titles[$row])): ?><br><small><?= View::e($titles[$row]) ?></small><?php endif ?>
+							<?php if ($clones): ?>
+								<?php $own = array_filter($clones, $machines->own(...)) ?>
+								<details>
+									<summary><?= count($clones) ?> clone<?= count($clones) === 1 ? '' : 's' ?><?= $own ? ', ' . count($own) . ' with their own' : '' ?></summary>
+									<small>Clones take the family's choices unless they have their own.</small><br>
+									<?php foreach ($clones as $clone): ?>
+										<a href="<?= View::e($back) ?>&amp;set=<?= urlencode($clone) ?>"><?= View::e($clone) ?></a>
+										<small><?= $machines->own($clone) ? 'own: ' . View::e(View::shape($machines->current($clone))) : 'inherits' ?><?= $machines->differs($clone) ? ", MAME's cfg differs" : '' ?></small><br>
+									<?php endforeach ?>
+								</details>
+							<?php endif ?></td>
 						<td <?= $current != $factory ? 'class="changed"' : '' ?>><?= View::e(View::shape($current)) ?><?= $machines->priced($row) ? '<br><small>' . View::e(View::price($machines->pricing($row)[0])) . '</small>' : '' ?></td>
 						<td><?= View::e(View::shape($factory)) ?></td>
 						<td <?= $machines->differs($row) ? 'class="changed"' : '' ?>><?= View::e($machines->differs($row) ? View::shape($cfg) : 'same') ?></td>
@@ -124,7 +136,7 @@
 			</tbody>
 		</table>
 	</div>
-	<?= View::pager($total) ?>
+	<?= View::pager($groups) ?>
 	<h2>Deployment files</h2>
 	<?php $old = $machines->cleaned() ?>
 	<?php if ($old !== null): ?>

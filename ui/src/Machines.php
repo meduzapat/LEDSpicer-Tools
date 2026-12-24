@@ -100,6 +100,20 @@ final class Machines {
 	}
 
 	/**
+	 * The set's family: its parent's name, its own for a parent.
+	 */
+	public function family(string $set): string {
+		return $this->sets[$set]['cloneof'] ?: $set;
+	}
+
+	/**
+	 * Whether machines.txt has a line of the set's own, rather than its family's.
+	 */
+	public function own(string $set): bool {
+		return $this->rules->lookup($set, "=$set") !== [];
+	}
+
+	/**
 	 * The shape gameData gets with nothing changed, built as gameData builds it: -listxml, the default DIP settings,
 	 * the overrides, then the play mode of nplayers.ini.
 	 *

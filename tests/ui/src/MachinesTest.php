@@ -75,7 +75,9 @@ final class MachinesTest extends TestCase {
 		$this->assertSame(['ps' => '4', 'cs' => '2', 'layout' => 'cocktail', 'pm' => 'sim'], $machines->current('game'));
 		$this->assertSame(['ps' => '4', 'cs' => '2', 'layout' => 'upright', 'pm' => 'sim'], $machines->current('clone'));
 		$this->assertSame([':DSW1/4' => 0, ':DSW2/1' => 0, ':IN1/128' => 0], $machines->settings('game'));
+		$this->assertSame(['game', 'game', true], [$machines->family('game'), $machines->family('clone'), $machines->own('clone')]);
 		$machines->reset('clone');
+		$this->assertFalse($this->machines()->own('clone'), 'it inherits the family\'s again');
 		$this->assertSame("game ps=4 layout=cocktail\n", file_get_contents("$this->temp/config/machines.txt"));
 	}
 

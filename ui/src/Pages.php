@@ -712,8 +712,9 @@ final class Pages {
 			'titles'   => $this->titles($version),
 			'queues'   => self::QUEUES,
 			'outdated' => $version === null || $active !== null ? [] : $this->outdated(),
-			// The set whose seed it takes: its own or its group's.
+			// The set whose seed it takes: its own or its group's; the sets sharing it.
 			'source'   => $set === null ? null : $this->seedOf((string) $set),
+			'group'    => $set === null ? [] : $this->discovery()->group($this->index()[$set]),
 			'guide'    => fn(string $set): array => [...$this->preparation($version, $set), ...$this->guide()->notes($this->ruleKeys($version, $set))],
 		]);
 	}
@@ -993,15 +994,23 @@ final class Pages {
 	 * The Discovery seeds, each serving its family's sets on the same hardware too.
 	 */
 	private function discovery(): Seeds {
-		return $this->discovery ??= new Seeds("{$this->settings->work}/seeds/nvram", "{$this->settings->work}/seeds/cfg", Index::load($this->mame()->mame, "{$this->settings->work}/cache/{$this->folder()}"));
+		return $this->discovery ??= new Seeds("{$this->settings->work}/seeds/nvram", "{$this->settings->work}/seeds/cfg", $this->index());
 	}
 
 	/**
 	 * The set whose Discovery seed the set starts from, its own or its group's; null for none.
 	 */
 	private function seedOf(string $set): ?string {
-		return $this->discovery()->source(Index::load($this->mame()->mame, "{$this->settings->work}/cache/{$this->folder()}")[$set]
-			?? throw new \InvalidArgumentException("No set $set in MAME {$this->folder()}"));
+		return $this->discovery()->source($this->index()[$set] ?? throw new \InvalidArgumentException("No set $set in MAME {$this->folder()}"));
+	}
+
+	/**
+	 * The MAME version's machines by name.
+	 *
+	 * @return array<string, Machine>
+	 */
+	private function index(): array {
+		return Index::load($this->mame()->mame, "{$this->settings->work}/cache/{$this->folder()}");
 	}
 
 	/**
@@ -1058,6 +1067,13 @@ final class Pages {
 			'unmapped' => $machines->unmapped($set) !== [],
 			default    => true,
 		} && ($search === '' || stripos($set, $search) !== false || stripos($titles[$set] ?? '', $search) !== false));
+		// One row per family: the sets listed, its parent first.
+		$families = [];
+		foreach ($sets as $set)
+			$families[$machines->family($set)][] = $set;
+		foreach ($families as $family => &$members)
+			usort($members, fn(string $a, string $b): int => ($b === (string) $family) <=> ($a === (string) $family));
+		unset($members);
 		View::render('machines', 'Machines', [
 			'machines'   => $machines,
 			'lists'      => array_keys($this->lists->all()),
@@ -1066,8 +1082,8 @@ final class Pages {
 			'search'     => $search,
 			'back'       => $back,
 			'total'      => count($sets),
-			// Keyed by set, sorted by it on demand.
-			'sets'       => array_map('strval', array_keys(View::page(View::sort(array_fill_keys($sets, []))))),
+			'groups'     => count($families),
+			'families'   => View::page(View::sort($families)),
 			'set'        => $_GET['set'] ?? null,
 			'opened'     => $machines->opened(),
 			'titles'     => $titles,

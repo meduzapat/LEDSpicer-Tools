@@ -25,7 +25,7 @@ final class Seeds {
 		array $machines = [],
 	) {
 		foreach ($machines as $machine)
-			$this->groups[self::group($machine)][] = $machine->name;
+			$this->groups[self::key($machine)][] = $machine->name;
 		foreach ($this->groups as $key => &$members) {
 			$parent = strstr($key, "\t", true);
 			usort($members, fn(string $a, string $b): int => ($b === $parent) <=> ($a === $parent));
@@ -38,11 +38,20 @@ final class Seeds {
 	public function source(Machine $machine): ?string {
 		if ($this->own($machine->name))
 			return $machine->name;
-		foreach ($this->groups[self::group($machine)] ?? [] as $member) {
+		foreach ($this->groups[self::key($machine)] ?? [] as $member) {
 			if ($this->own($member))
 				return $member;
 		}
 		return null;
+	}
+
+	/**
+	 * The sets sharing the machine's seed, the machine among them, the family's parent first.
+	 *
+	 * @return list<string>
+	 */
+	public function group(Machine $machine): array {
+		return $this->groups[self::key($machine)] ?? [$machine->name];
 	}
 
 	public function has(Machine $machine): bool {
@@ -108,7 +117,7 @@ final class Seeds {
 	/**
 	 * The machine's family (its parent's name) and hardware.
 	 */
-	private static function group(Machine $machine): string {
+	private static function key(Machine $machine): string {
 		return ($machine->cloneof ?: $machine->name) . "\t$machine->hardware";
 	}
 

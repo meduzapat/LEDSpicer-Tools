@@ -71,6 +71,7 @@
 				<form method="post" class="inline">
 					<?= $hidden ?><input type="hidden" name="set" value="<?= View::e($set) ?>">
 					<p><strong>Saved:</strong> <?= $saved === null ? 'nothing' : implode(' and ', array_keys(array_filter(['NVRAM' => $saved['nvram'] !== null, 'DIP settings' => $saved['cfg']]))) ?>
+						<?php if (count($group) > 1): ?><br><small data-tooltip="Same family and hardware: a set without a seed of its own takes the first one here">Seed group: <?= implode(', ', array_map(fn(string $member): string => '<a href="/seeds?tab=set&set=' . View::e($member) . '">' . View::e($member) . '</a>' . ($seeder->seeded($member) ? ' (seeded)' : ''), $group)) ?></small><?php endif ?>
 						<?php if ($source !== null && !$seeded): ?><br><span data-tooltip="Same family and hardware: it starts from that seed until it has its own. Edit saves one of its own">Inherits the seed of <a href="/seeds?tab=set&set=<?= View::e($source) ?>"><?= View::e($source) ?></a></span><?php endif ?></p>
 					<?php if ($source !== null): ?>
 						<button name="action" value="open_seed" data-tooltip="Open MAME from a copy of <?= $seeded ? 'what is saved' : "$source's seed" ?>, to change its settings">Edit <?= $what ?></button>
