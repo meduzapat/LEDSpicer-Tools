@@ -140,7 +140,7 @@ final class Pages {
 	}
 
 	/**
-	 * One run of the steps behind: profile the outdated sets, publish, then plugin test those sets with the new data.
+	 * One run of the steps behind: profile and verify the outdated sets, publish, then plugin test those sets with the new data.
 	 */
 	private function update(): void {
 		$folder  = $this->folder();
@@ -153,7 +153,7 @@ final class Pages {
 		$script  = $this->publishing($this->settings->gameData, $this->settings->dat($folder));
 		if ($sets)
 			// Each profiler step reads the sets file from the run's directory, where it starts.
-			$script = $command([])->script($this->settings->work) . $script . "cd \"\$run\"\n" . $command(['plugin-test' => '1'])->script($this->settings->work);
+			$script = $command(['verify' => '1'])->script($this->settings->work) . $script . "cd \"\$run\"\n" . $command(['plugin-test' => '1'])->script($this->settings->work);
 		$this->runs->start("Bring up to date $folder (" . count($sets) . ' sets)', $script, '/', $command([])->files());
 	}
 
