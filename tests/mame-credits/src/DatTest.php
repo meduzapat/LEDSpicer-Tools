@@ -50,6 +50,28 @@ final class DatTest extends TestCase {
 		$this->assertLessThan(strpos($dat, 'abc:'), strpos($dat, '1942:'));
 	}
 
+	public function testGameByteOfPlayingSuccesses(): void {
+		$rows    = ['crush' => self::row('crush', '', '10'), 'other' => self::row('other', '', '10')];
+		$game    = [...array_fill_keys(Results::PLAYING, ''), 'status' => 'success', 'cpu' => ':maincpu', 'space' => 'program', 'address' => '441a', 'idle' => '3', 'playing' => '1'];
+		Dat::write("$this->temp/credits.dat", $rows, [], 'test', [], ['crush' => [...$game, 'set' => 'crush'], 'other' => [...$game, 'set' => 'other', 'status' => 'found']]);
+		$dat = file_get_contents("$this->temp/credits.dat");
+		$this->assertStringContainsString("crush:
+credits=:maincpu,program,10,1,bcd
+profile=press
+start1=START1,1
+coinage=1/1
+game=:maincpu,program,441a,idle=3,playing=1
+
+", $dat);
+		$this->assertStringContainsString("other:
+credits=:maincpu,program,10,1,bcd
+profile=press
+start1=START1,1
+coinage=1/1
+
+", $dat);
+	}
+
 	public function testPlayersPastGameDataAreLeftOut(): void {
 		$rows = [
 			'four' => [...self::row('four', '', '20ac81'), 'start_field' => 'START1|START2|START3|START4', 'start_cost' => '1|1|1|1'],

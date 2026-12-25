@@ -40,7 +40,7 @@ flash). Each run starts from a copy of them.
 | Retry | `discover.php --retry-errors` | Sets that ended in error, e.g. after adding ROMs or CHDs |
 | Rerun | `discover.php --force --sets ...` | Sets that already have a result |
 | Verify | `discover.php --verify` | A second run on fresh directories confirms each success at its location |
-| Data file | `discover.php --dat` | Writes `credits.dat` from the verified successes |
+| Data file | `discover.php --dat` | Writes `credits.dat` from the verified successes, with the `game=` byte of `playing.tsv` successes |
 | Playing | `discover.php --playing` | Finds the play/attract byte of verified successes into `playing.tsv`; `--force` and `--retry-errors` as above |
 | Plugin test | `discover.php --plugin-test` | Tests the coinop plugin on the sets of its `credits.dat` into `plugin-tests.tsv`; sets tested by hand or passed are kept unless `--force`, failed ones run again |
 

@@ -77,7 +77,8 @@ final class Launcher {
 			// Overrides edited after a set's last run apply without running it again.
 			$rows = array_map(fn(array $row): array => $this->overrides->apply($row, $machines[$row['set']]), $results->rows());
 			$players = $this->options->gameData === null ? [] : GameDataFile::players($this->options->gameData);
-			Dat::write("$this->resultsDir/credits.dat", $rows, $machines, $this->mame->build, $players);
+			$playing = is_file("$this->resultsDir/playing.tsv") ? Results::read("$this->resultsDir/playing.tsv", Results::PLAYING) : [];
+			Dat::write("$this->resultsDir/credits.dat", $rows, $machines, $this->mame->build, $players, $playing);
 			echo "$this->resultsDir/credits.dat\n";
 			return 0;
 		}

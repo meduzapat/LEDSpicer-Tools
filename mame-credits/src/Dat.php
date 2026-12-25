@@ -38,6 +38,7 @@ final class Dat {
 		; dips=kind=port/mask,...  switches the plugin reads at launch for free play (freeplay, coinage, coin_<slot>);
 		;   cabinet, coin_slots and players are for the tools
 		; requires=port/mask=setting;...  settings the entry was found with; other live settings make it wrong
+		; game=cpu,space,address,idle=<hex>,playing=<hex>  the byte that tells attract from play, its value in each
 
 		TXT;
 
@@ -46,8 +47,9 @@ final class Dat {
 	 * @param array<string, Machine> $machines
 	 * @param array<string, int> $players players by set as gameData publishes them: the entry leaves out the players
 	 *                                    past them, as the cabinet has no controls for them. Sets not named keep all.
+	 * @param array<string, array<string, string>> $playing playing.tsv rows keyed by set: a success gives the set's game=.
 	 */
-	public static function write(string $path, array $rows, array $machines, string $build, array $players = []): void {
+	public static function write(string $path, array $rows, array $machines, string $build, array $players = [], array $playing = []): void {
 		$rows     = array_filter($rows, fn(array $row): bool => $row['status'] === Status::Success->value && $row['verified'] === 'yes');
 		$families = self::families($rows, $machines);
 		$entries  = [];
@@ -57,6 +59,9 @@ final class Dat {
 			$family = $families[$row['family']] ?? null;
 			if ($family !== null && $lines[0] === $family)
 				$lines[0] = "family={$row['family']}";
+			$game = $playing[$row['set']] ?? null;
+			if ($game !== null && $game['status'] === Status::Success->value)
+				$lines[] = "game={$game['cpu']},{$game['space']},{$game['address']},idle={$game['idle']},playing={$game['playing']}";
 			$entries[implode("\n", $lines)][] = $row['set'];
 		}
 		$content = sprintf(self::HEADER, $build) . "\n";
