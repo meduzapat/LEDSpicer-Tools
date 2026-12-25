@@ -90,7 +90,10 @@ final class Pages {
 	public function dashboard(): void {
 		$folder = $this->folder();
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			$this->profileNow(implode(',', $this->outdated()), $folder, '/');
+			match ($_POST['action']) {
+				'profile' => $this->profileNow(implode(',', $this->outdated()), $folder, '/'),
+				'update'  => $this->update(),
+			};
 			View::redirect('/run?name=current');
 			return;
 		}
@@ -104,6 +107,54 @@ final class Pages {
 			'todo'      => $folder === null ? [] : $this->todo($folder),
 			'busy'      => $this->runs->current()?->state() === RunState::Running,
 		]);
+	}
+
+	/**
+	 * The script that publishes gameData and credits.dat to these paths, which become the saved ones. gameData takes
+	 * each set's profile as Machines resolves it now, the cabinet's caps included.
+	 */
+	private function publishing(string $gameData, string $dat): string {
+		$folder   = $this->folder();
+		$machines = "{$this->settings->work}/cache/$folder/machines.txt";
+		$this->profiles()->export($machines);
+		$this->settings->gameData = $gameData;
+		if ($dat !== $this->settings->dat($folder))
+			$this->settings->dat = $dat;
+		$this->settings->save();
+		$directory = escapeshellarg($this->settings->mame);
+		$tools     = dirname(__DIR__, 2);
+		$mame      = $this->mame()->mame;
+		// The generator reads the cached -listxml dump instead of asking MAME again.
+		return "cd $directory\n"
+			. Run::section('gamedata')
+			. 'mkdir -p ' . escapeshellarg(dirname($gameData)) . "\n"
+			. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/gamedata/generate.php")
+			. ' --listxml ' . escapeshellarg(Index::dump($mame, "{$this->settings->work}/cache/$folder")) . ' --catver ' . escapeshellarg($mame->catver)
+			. (is_file($mame->nplayers) ? ' --nplayers ' . escapeshellarg($mame->nplayers) : '')
+			. ' --machines ' . escapeshellarg($machines) . ' --out ' . escapeshellarg($gameData) . "\n"
+			. Run::section($folder)
+			. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/mame-credits/discover.php")
+			. ' --data ' . escapeshellarg($this->settings->work) . ' --dat --gamedata ' . escapeshellarg($gameData) . "\n"
+			. 'mkdir -p ' . escapeshellarg(dirname($dat)) . "\n"
+			. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($dat) . "\n";
+	}
+
+	/**
+	 * One run of the steps behind: profile the outdated sets, publish, then plugin test those sets with the new data.
+	 */
+	private function update(): void {
+		$folder  = $this->folder();
+		$sets    = $this->outdated();
+		$command = fn(array $flags): ProfilerCommand => new ProfilerCommand(
+			['sets' => implode("\n", $sets), 'force' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + $flags + array_fill_keys(ProfilerCommand::VALUES, ''),
+			$folder,
+			$this->settings->mame
+		);
+		$script  = $this->publishing($this->settings->gameData, $this->settings->dat($folder));
+		if ($sets)
+			// Each profiler step reads the sets file from the run's directory, where it starts.
+			$script = $command([])->script($this->settings->work) . $script . "cd \"\$run\"\n" . $command(['plugin-test' => '1'])->script($this->settings->work);
+		$this->runs->start("Bring up to date $folder (" . count($sets) . ' sets)', $script, '/', $command([])->files());
 	}
 
 	/**
@@ -486,29 +537,7 @@ final class Pages {
 			// "Publish now" elsewhere sends no paths: the saved ones.
 			$gameData = $_POST['gamedata'] ?? $this->settings->gameData;
 			$dat      = $_POST['dat'] ?? $this->settings->dat($folder);
-			// gameData takes each set's profile as Machines resolves it, the cabinet's caps included.
-			$machines = "{$this->settings->work}/cache/$folder/machines.txt";
-			$this->profiles()->export($machines);
-			$this->settings->gameData = $gameData;
-			if ($dat !== $this->settings->dat($folder))
-				$this->settings->dat = $dat;
-			$this->settings->save();
-			$directory = escapeshellarg($this->settings->mame);
-			$tools     = dirname(__DIR__, 2);
-			$mame      = $this->mame()->mame;
-			// The generator reads the cached -listxml dump instead of asking MAME again.
-			$this->runs->start("Publish $folder", "cd $directory\n"
-				. Run::section('gamedata')
-				. 'mkdir -p ' . escapeshellarg(dirname($gameData)) . "\n"
-				. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/gamedata/generate.php")
-				. ' --listxml ' . escapeshellarg(Index::dump($mame, "{$this->settings->work}/cache/$folder")) . ' --catver ' . escapeshellarg($mame->catver)
-				. (is_file($mame->nplayers) ? ' --nplayers ' . escapeshellarg($mame->nplayers) : '')
-				. ' --machines ' . escapeshellarg($machines) . ' --out ' . escapeshellarg($gameData) . "\n"
-				. Run::section($folder)
-				. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/mame-credits/discover.php")
-				. ' --data ' . escapeshellarg($this->settings->work) . ' --dat --gamedata ' . escapeshellarg($gameData) . "\n"
-				. 'mkdir -p ' . escapeshellarg(dirname($dat)) . "\n"
-				. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($dat) . "\n", '/publish');
+			$this->runs->start("Publish $folder", $this->publishing($gameData, $dat), '/publish');
 			View::redirect('/run?name=current');
 			return;
 		}

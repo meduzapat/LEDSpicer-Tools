@@ -7,6 +7,10 @@
 	<?php if (!$todo): ?>
 		<p>Nothing needs you.</p>
 	<?php else: ?>
+		<form method="post" class="inline">
+			<button name="action" value="update" <?= $busy ? 'disabled data-tooltip="A run is in progress"'
+				: 'data-busy="Starting…" data-tooltip="One run: profile the sets with newer seeds, publish gameData and credits.dat, then plugin test those sets"' ?>>Bring up to date</button>
+		</form>
 		<table>
 			<?php foreach ($todo as $item): ?>
 				<tr>

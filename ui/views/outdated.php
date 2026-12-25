@@ -2,6 +2,6 @@
 <?php if ($outdated): ?>
 	<form method="post" action="/" class="inline">
 		<p class="warning"><span data-tooltip="<?= LEDSpicerTools\Ui\View::e(implode(', ', array_slice($outdated, 0, 50))) ?>"><?= count($outdated) ?> set<?= count($outdated) === 1 ? "</span> has" : "s</span> have" ?> a seed newer than their result, or no result yet.
-			<button class="secondary" <?= $busy ? 'disabled data-tooltip="A run is in progress"' : 'data-busy="Starting…"' ?>>Profile them</button></p>
+			<button name="action" value="profile" class="secondary" <?= $busy ? 'disabled data-tooltip="A run is in progress"' : 'data-busy="Starting…"' ?>>Profile them</button></p>
 	</form>
 <?php endif ?>
