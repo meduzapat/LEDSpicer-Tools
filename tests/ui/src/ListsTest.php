@@ -22,6 +22,22 @@ final class ListsTest extends TestCase {
 		$this->assertSame([], $lists->all());
 	}
 
+	public function testOutcomeListsArePickedNotSaved(): void {
+		$made  = 0;
+		$lists = new Lists($this->temp, function () use (&$made): array {
+			$made++;
+			return ['Result error:timeout' => ['robby']];
+		});
+		$lists->save('picks', ['mk']);
+		$this->assertSame(['picks' => 1], $lists->all());
+		$this->assertSame(['picks' => 1, 'Result error:timeout' => 1], $lists->picker());
+		$this->assertSame(['robby'], $lists->get('Result error:timeout'));
+		$this->assertSame(['List picks', 'Result error:timeout'], [Lists::label('picks'), Lists::label('Result error:timeout')]);
+		$this->assertSame(1, $made);
+		$this->expectException(\InvalidArgumentException::class);
+		$lists->save('Result error:timeout', ['mk']);
+	}
+
 	public function testNameCannotLeaveTheDirectory(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		(new Lists($this->temp))->save('../x', ['a']);

@@ -1,4 +1,4 @@
-<?php use LEDSpicerTools\Ui\Seeder, LEDSpicerTools\Ui\SeedingGuide, LEDSpicerTools\Ui\View; ?>
+<?php use LEDSpicerTools\Ui\Lists, LEDSpicerTools\Ui\Seeder, LEDSpicerTools\Ui\SeedingGuide, LEDSpicerTools\Ui\View; ?>
 <?php if ($version === null): ?>
 	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php else: ?>
@@ -30,7 +30,7 @@
 							<option value="<?= $result ?>"><?= $label ?> (<?= $result ?>)</option>
 						<?php endforeach ?>
 						<?php foreach ($lists as $name): ?>
-							<option value="<?= View::e($name) ?>">List <?= View::e($name) ?></option>
+							<option value="<?= View::e($name) ?>"><?= View::e(Lists::label($name)) ?></option>
 						<?php endforeach ?>
 					</select>
 				</label>

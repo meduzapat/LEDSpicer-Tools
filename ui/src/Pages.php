@@ -48,7 +48,7 @@ final class Pages {
 
 	public function __construct(private readonly Settings $settings) {
 		$this->runs  = new Runs($settings->work, $settings->keepRuns);
-		$this->lists = new Lists($settings->work);
+		$this->lists = new Lists($settings->work, $this->outcomes(...));
 	}
 
 	/**
@@ -111,6 +111,7 @@ final class Pages {
 			'counts'    => $this->table($folder)?->counts(),
 			'history'   => $this->runs->history(),
 			'todo'      => $folder === null ? [] : $this->todo($folder),
+			'setup'     => $this->setup($folder),
 			'busy'      => $this->runs->current()?->state() === RunState::Running,
 		]);
 	}
@@ -163,6 +164,28 @@ final class Pages {
 			$script = $command(['verify' => '1'])->script($this->settings->work) . "cd \"\$run\"\n" . $command(['playing' => '1'])->script($this->settings->work)
 				. $script . "cd \"\$run\"\n" . $command(['plugin-test' => '1'])->script($this->settings->work);
 		$this->runs->start("Bring up to date $folder (" . count($sets) . ' sets)', $script, '/', $command([])->files());
+	}
+
+	/**
+	 * The fresh setup's steps in order, each done when what it makes exists: label, done, the page that does it.
+	 *
+	 * @return list<array{string, bool, string}>
+	 */
+	private function setup(?string $folder): array {
+		$work = $this->settings->work;
+		$mame = $this->mame();
+		return [
+			['Back up and clean the old Discovery and Deployment files', (new Seeder($work))->cleaned() !== null || ($folder !== null && $this->profiles()->cleaned() !== null), '/machines#deployment'],
+			['Set the MAME directory', $folder !== null && !in_array(false, array_column($mame->check(), 1), true), '/settings'],
+			['Set the cabinet: players, coin slots, coinage', $this->settings->players > 0 || $this->settings->slots > 0 || $this->settings->coinage !== '', '/settings'],
+			['Make a list of your sets, or use them all', array_diff(array_keys($this->lists->all()), [Lists::DEPLOY]) !== [], '/lists'],
+			['Seed the sets that need hands', (new Seeder($work))->reviewed() !== [], '/seeds'],
+			['Profile', $folder !== null && $this->table($folder) !== null, '/profiler'],
+			['Shape the machines', is_file("$work/config/machines.txt"), '/machines'],
+			['Publish gameData and credits.dat', $mame !== null && is_file($this->settings->gameData) && is_file($mame->plugin() . '/credits.dat'), '/publish'],
+			['Plugin test', $folder !== null && (new PluginTest($work))->results($folder) !== [], '/plugin'],
+			['Deploy', array_key_exists(Lists::DEPLOY, $this->lists->all()) && is_dir($this->settings->deploy), '/deploy'],
+		];
 	}
 
 	/**
@@ -305,7 +328,7 @@ final class Pages {
 			'hints'    => array_values(array_diff(ResultsTable::folders($this->settings->work), [$folder])),
 			'work'     => $this->settings->work,
 			'current'  => $this->runs->current(),
-			'lists'    => $this->lists->all(),
+			'lists'    => $this->lists->picker(),
 			'list'     => $_GET['list'] ?? '',
 			'jobs'     => $this->settings->jobs,
 		]);
@@ -481,6 +504,7 @@ final class Pages {
 			'folder'     => $folder,
 			'table'      => $table,
 			'lists'      => $lists,
+			'pickers'    => $this->lists->picker(),
 			'source'     => $source,
 			'status'     => $status,
 			'game'       => $game,
@@ -785,7 +809,7 @@ final class Pages {
 			'source'   => $source,
 			'all'      => $all,
 			'back'     => $back,
-			'lists'    => array_keys($this->lists->all()),
+			'lists'    => array_keys($this->lists->picker()),
 			'queue'    => $queue,
 			'set'      => $set,
 			'nvram'    => $nvram,
@@ -865,7 +889,7 @@ final class Pages {
 		$active = $test->active();
 		$idle   = $active === null && $version !== null;
 		$dat    = $idle && is_file($this->mame()->plugin() . '/credits.dat') ? CreditsDat::sets($this->mame()->plugin() . '/credits.dat') : [];
-		$lists  = array_keys($this->lists->all());
+		$lists  = array_keys($this->lists->picker());
 		View::render('plugin', 'Plugin test', [
 			'version'  => $version,
 			'set'      => $active['set'] ?? $_GET['set'] ?? '',
@@ -974,7 +998,9 @@ final class Pages {
 		$tools   = dirname(__DIR__, 2);
 		$sources = [
 			// The plugin reads its own folder's copy; a link there follows to the published file.
-			"the plugin's credits.dat" => [$mame->plugin() . '/credits.dat', ["{$this->settings->work}/results/{$mame->mame->folder}/results.tsv", $this->settings->gameData]],
+			"the plugin's credits.dat" => [$mame->plugin() . '/credits.dat', [
+				"{$this->settings->work}/results/{$mame->mame->folder}/results.tsv", "{$this->settings->work}/results/{$mame->mame->folder}/playing.tsv", $this->settings->gameData,
+			]],
 			'gameData'                 => [$this->settings->gameData, [
 				"{$this->settings->work}/config/machines.txt", "{$this->settings->work}/settings.ini", $mame->mame->binary, $mame->mame->catver, $mame->mame->nplayers,
 				...glob("$tools/gamedata/config/*.txt"),
@@ -1160,7 +1186,7 @@ final class Pages {
 		unset($members);
 		View::render('machines', 'Machines', [
 			'machines'   => $machines,
-			'lists'      => array_keys($this->lists->all()),
+			'lists'      => array_keys($this->lists->picker()),
 			'undeployed' => count(Machines::undeployed($this->discovery(), $this->mame()->nvram(), $this->mame()->cfg())),
 			'filter'     => $filter,
 			'search'     => $search,
@@ -1216,6 +1242,28 @@ final class Pages {
 	/**
 	 * The version's results, null before its first.
 	 */
+	/**
+	 * The outcome lists of the MAME version: its sets by profiler result, game state, plugin test and seed review.
+	 *
+	 * @return array<string, string[]>
+	 */
+	private function outcomes(): array {
+		$folder = $this->folder();
+		if ($folder === null)
+			return [];
+		$lists = [];
+		foreach ($this->table($folder)?->rows ?? [] as $set => $row)
+			$lists['Result ' . rtrim("$row[status]:$row[reason]", ':')][] = (string) $set;
+		foreach ($this->playing($folder) as $set => $row)
+			$lists['Game state ' . rtrim("$row[status]:$row[reason]", ':')][] = (string) $set;
+		foreach ((new PluginTest($this->settings->work))->results($folder) as $set => $test)
+			$lists["Plugin test $test[result]"][] = (string) $set;
+		foreach ((new Seeder($this->settings->work))->reviewed() as $set => $outcome)
+			$lists["Seed review $outcome"][] = (string) $set;
+		ksort($lists);
+		return $lists;
+	}
+
 	/**
 	 * Verified successes with no playing row: the game state search runs them without --force.
 	 *

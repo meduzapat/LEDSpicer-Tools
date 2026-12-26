@@ -1,4 +1,4 @@
-<?php use LEDSpicerTools\Ui\View; ?>
+<?php use LEDSpicerTools\Ui\Lists, LEDSpicerTools\Ui\View; ?>
 <?php if ($current && $current->state() === \LEDSpicerTools\Ui\RunState::Running): ?>
 	<p>A run is in progress: <a href="/run?name=current"><?= View::e($current->title()) ?></a>.</p>
 <?php elseif ($folder === null): ?>
@@ -23,7 +23,7 @@
 			<select name="list" id="list">
 				<option value="">None</option>
 				<?php foreach ($lists as $name => $count): ?>
-					<option value="<?= View::e($name) ?>" <?= $name === $list ? 'selected' : '' ?>><?= View::e("$name ($count)") ?></option>
+					<option value="<?= View::e($name) ?>" <?= $name === $list ? 'selected' : '' ?>><?= View::e(Lists::label($name) . " ($count)") ?></option>
 				<?php endforeach ?>
 			</select>
 		</label>

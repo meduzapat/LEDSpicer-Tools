@@ -1,4 +1,4 @@
-<?php use LEDSpicerTools\Ui\View; ?>
+<?php use LEDSpicerTools\Ui\Lists, LEDSpicerTools\Ui\View; ?>
 <?php if ($folder === null): ?>
 	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php else: ?>
@@ -7,8 +7,8 @@
 			<select name="source" onchange="this.form.submit()" data-tooltip="The sets to show">
 				<?php if ($table): ?><option value="results" <?= $source === 'results' ? 'selected' : '' ?>>Results</option><?php endif ?>
 				<option value="romset" <?= $source === 'romset' ? 'selected' : '' ?>>ROM set: what the rompath holds</option>
-				<?php foreach ($lists as $name => $count): ?>
-					<option value="<?= View::e($name) ?>" <?= $source === $name ? 'selected' : '' ?>><?= View::e("List $name ($count)") ?></option>
+				<?php foreach ($pickers as $name => $count): ?>
+					<option value="<?= View::e($name) ?>" <?= $source === $name ? 'selected' : '' ?>><?= View::e(Lists::label($name) . " ($count)") ?></option>
 				<?php endforeach ?>
 			</select>
 			<?php if ($table): ?>
@@ -53,8 +53,8 @@
 				</select>
 				<select name="list">
 					<option value="">Any list</option>
-					<?php foreach ($lists as $name => $count): ?>
-						<option value="<?= View::e($name) ?>" <?= $v['list'] === $name ? 'selected' : '' ?>><?= View::e($name) ?></option>
+					<?php foreach ($pickers as $name => $count): ?>
+						<option value="<?= View::e($name) ?>" <?= $v['list'] === $name ? 'selected' : '' ?>><?= View::e(Lists::label($name)) ?></option>
 					<?php endforeach ?>
 				</select>
 				<button>Filter</button>

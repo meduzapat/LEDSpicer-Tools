@@ -19,9 +19,8 @@
 			<button name="action" value="picks" <?= $leaving === 0 ? 'disabled' : '' ?>>Keep my picks</button></p>
 	</form>
 <?php endif ?>
-<?php if ($opened !== null && $opened['open']): ?>
-	<p aria-busy="true">MAME is open with <?= View::e($opened['set']) ?>, on a throwaway copy of its Deployment files. Quit with <kbd>Esc</kbd>, then reload.</p>
-<?php endif ?>
+<?php // Open in MAME says here what it did, without reloading the page. ?>
+<p id="mame-status" <?= $opened !== null && $opened['open'] ? 'aria-busy="true"' : 'hidden' ?>><?php if ($opened !== null && $opened['open']): ?>MAME is open with <?= View::e($opened['set']) ?>, on a throwaway copy of its Deployment files. Quit with <kbd>Esc</kbd>.<?php endif ?></p>
 <?php if ($families): ?>
 	<form method="post">
 		<div class="overflow-auto">

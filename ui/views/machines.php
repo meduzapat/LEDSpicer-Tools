@@ -1,4 +1,4 @@
-<?php use LEDSpicerTools\Ui\View; ?>
+<?php use LEDSpicerTools\Ui\Lists, LEDSpicerTools\Ui\View; ?>
 <?php if ($machines === null): ?>
 	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php else: ?>
@@ -137,14 +137,14 @@
 		</table>
 	</div>
 	<?= View::pager($groups) ?>
-	<h2>Deployment files</h2>
+	<h2 id="deployment">Deployment files</h2>
 	<?php $old = $machines->cleaned() ?>
 	<?php if ($old !== null): ?>
 		<form method="post"><?= $hidden ?>
 			<fieldset role="group">
 				<select name="list" aria-label="Sets">
 					<option value="">Every set in the backup</option>
-					<?php foreach ($lists as $name): ?><option value="<?= View::e($name) ?>"><?= View::e("List $name") ?></option><?php endforeach ?>
+					<?php foreach ($lists as $name): ?><option value="<?= View::e($name) ?>"><?= View::e(Lists::label($name)) ?></option><?php endforeach ?>
 				</select>
 				<button name="action" value="restores" class="secondary" data-busy="Copying…" data-tooltip="Copies their nvram and cfg back from the backup, over what MAME has">Restore from backup</button>
 			</fieldset>

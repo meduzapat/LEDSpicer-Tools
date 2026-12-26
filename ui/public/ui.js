@@ -104,7 +104,8 @@ if (live) {
 }
 
 // Profiler: verify alone verifies; with a run option or hints it runs after the run, and its label says so. The plan
-// above Start says what the run does; the game state search takes force and retry-errors for its own results. The hints list is a hidden input when there are no other results.
+// above Start says what the run does; the game state search takes force and retry-errors for its own results. The
+// hints list is a hidden input when there are no other results.
 const flags = document.getElementById('flags');
 if (flags) {
 	const form    = flags.form;
@@ -268,13 +269,22 @@ for (const table of document.querySelectorAll('table[data-columns]')) {
 if (document.querySelector('[data-reload]'))
 	setTimeout(() => location.reload(), 1000);
 
-// Prune page: Open in MAME posts in the background, so the ticks not saved yet stay.
+// Prune page: Open in MAME posts in the background, so the ticks not saved yet stay; the status line says what happened.
 for (const button of document.querySelectorAll('button[data-open]'))
 	button.addEventListener('click', event => {
 		event.preventDefault();
-		const body = new FormData();
+		const body   = new FormData();
+		const status = document.getElementById('mame-status');
+		const set    = button.value.slice('test:'.length);
 		body.set('action', button.value);
-		fetch(location.href, { method: 'POST', body });
+		fetch(location.href, { method: 'POST', body }).then(response => {
+			status.hidden = false;
+			status.removeAttribute('aria-busy');
+			status.className   = response.ok ? '' : 'problem';
+			status.textContent = response.ok
+				? `MAME opens ${set} on a throwaway copy of its Deployment files. Quit with Esc.`
+				: `MAME is already open: quit it first, then open ${set}.`;
+		});
 	});
 
 // Every form: a field the browser refuses on submit gets Pico's red border until it is edited again.

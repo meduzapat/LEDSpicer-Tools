@@ -1,4 +1,16 @@
 <?php use LEDSpicerTools\Ui\View; ?>
+<?php $done = count(array_filter(array_column($setup, 1))) ?>
+<?php if ($done < count($setup)): ?>
+	<?php // Open early on; once most is done it stays out of the way. ?>
+	<details <?= $done < 6 ? 'open' : '' ?>>
+		<summary role="button" class="secondary outline">Setup: <?= $done ?> of <?= count($setup) ?> steps done</summary>
+		<ol>
+			<?php foreach ($setup as [$label, $passed, $link]): ?>
+				<li class="<?= $passed ? 'pass' : '' ?>"><a href="<?= $link ?>"><?= View::e($label) ?></a><?= $passed ? ' ✔' : '' ?></li>
+			<?php endforeach ?>
+		</ol>
+	</details>
+<?php endif ?>
 <?php if ($folder === null): ?>
 	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php endif ?>

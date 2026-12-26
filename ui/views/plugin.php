@@ -1,4 +1,4 @@
-<?php use LEDSpicerTools\Ui\Pages, LEDSpicerTools\Ui\PluginTest, LEDSpicerTools\Ui\View; ?>
+<?php use LEDSpicerTools\Ui\Lists, LEDSpicerTools\Ui\Pages, LEDSpicerTools\Ui\PluginTest, LEDSpicerTools\Ui\View; ?>
 <?php if ($version === null): ?>
 	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php elseif ($active === null): ?>
@@ -20,7 +20,7 @@
 				<form method="post">
 					<select name="queue" aria-label="Queue">
 						<?php foreach ($queues as $name => $count): ?>
-							<option value="<?= View::e((string) $name) ?>" <?= $count === 0 ? 'disabled' : '' ?>><?= View::e((Pages::PLUGIN_QUEUES[$name] ?? "List $name") . " ($count)") ?></option>
+							<option value="<?= View::e((string) $name) ?>" <?= $count === 0 ? 'disabled' : '' ?>><?= View::e((Pages::PLUGIN_QUEUES[$name] ?? Lists::label((string) $name)) . " ($count)") ?></option>
 						<?php endforeach ?>
 					</select>
 					<button name="action" value="queue" data-busy="Opening the first set…">Start queue</button>
@@ -33,7 +33,7 @@
 					<select name="source" aria-label="Sets">
 						<option value="">Every set in credits.dat (<?= $dat ?>)</option>
 						<?php foreach ($lists as $name): ?>
-							<option value="<?= View::e($name) ?>">List <?= View::e($name) ?></option>
+							<option value="<?= View::e($name) ?>"><?= View::e(Lists::label($name)) ?></option>
 						<?php endforeach ?>
 					</select>
 					<fieldset role="group">

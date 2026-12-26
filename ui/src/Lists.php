@@ -8,7 +8,8 @@ use LEDSpicerTools\Common\Tsv;
 use LEDSpicerTools\MameCredits\Machine;
 
 /**
- * <work>/lists/<name>.txt: one set per line, usable as discover.php --sets @file. Shared by every MAME version.
+ * <work>/lists/<name>.txt: one set per line, usable as discover.php --sets @file. Shared by every MAME version. Besides
+ * them, read-only lists the tool makes, one per outcome, named with a space so no list file can take the name.
  */
 final class Lists {
 
@@ -19,7 +20,13 @@ final class Lists {
 
 	private readonly string $directory;
 
-	public function __construct(string $work) {
+	/** @var ?array<string, string[]> the outcome lists, made on first use. */
+	private ?array $outcomes = null;
+
+	/**
+	 * @param ?\Closure(): array<string, string[]> $outcomes makes the outcome lists, sets by name.
+	 */
+	public function __construct(string $work, private readonly ?\Closure $made = null) {
 		$this->directory = "$work/lists";
 		if (!is_dir($this->directory))
 			mkdir($this->directory);
@@ -36,10 +43,28 @@ final class Lists {
 	}
 
 	/**
+	 * What a set picker offers: the list files, then the outcome lists.
+	 *
+	 * @return array<string, int> set count by list name.
+	 */
+	public function picker(): array {
+		return $this->all() + array_map('count', $this->outcomes());
+	}
+
+	/**
+	 * A list file's sets, or an outcome list's.
+	 *
 	 * @return string[]
 	 */
 	public function get(string $name): array {
-		return file($this->path($name), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+		return $this->outcomes()[$name] ?? file($this->path($name), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+	}
+
+	/**
+	 * How a picker names a list: a file as "List <name>", an outcome list by its own name.
+	 */
+	public static function label(string $name): string {
+		return preg_match(self::NAME, $name) ? "List $name" : $name;
 	}
 
 	/**
@@ -106,6 +131,13 @@ final class Lists {
 				$sets[] = $machine['name'];
 		}
 		return $sets;
+	}
+
+	/**
+	 * @return array<string, string[]>
+	 */
+	private function outcomes(): array {
+		return $this->outcomes ??= $this->made === null ? [] : ($this->made)();
 	}
 
 	private function path(string $name): string {
