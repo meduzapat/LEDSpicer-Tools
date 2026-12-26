@@ -50,7 +50,7 @@ local STEADY       = 30  -- most the two games' ends may differ: a game without 
 local COUNT_STEP   = 4   -- most seconds between two steps of a continue countdown (ga2: 3.3)
 local COUNT_STEPS  = 3   -- steps down that make a countdown
 local COUNT_MAX    = 0x30
-local CONTINUE_END = 15  -- most seconds from the continue countdown's last step to the game's end
+local CONTINUE_END = 30  -- most seconds from the continue countdown's last step to the game's end (ga2: 20)
 local COUNT_REGION = 0x100000 -- largest region searched for a countdown, work RAM rather than boards' memory
 
 -- Most bytes of a region that may move in attract, or change from attract to play: past it the region is screen or
@@ -234,7 +234,7 @@ local function countdowns(regions, ran)
 			end
 		end
 		for offset, seen in pairs(counted.track) do
-			if track[offset] ~= seen and seen.steps >= COUNT_STEPS then
+			if not (track[offset] and track[offset].steps > seen.steps) and track[offset] ~= seen and seen.steps >= COUNT_STEPS then
 				ran[#ran + 1] = {region = counted.region, offset = offset, address = counted.region.first + offset - 1, at = seen.at}
 			end
 		end
@@ -244,8 +244,7 @@ end
 
 -- Follows the candidates once a second until the game ends; the ones back in attract carry the second they came
 -- back since the coin under `game`. Ends QUIET seconds after the last one came back, or at GAME_MAX. Returns the
--- candidates, and the countdown that ran out at most CONTINUE_END before a candidate's end: the continue, the
--- lowest address.
+-- candidates back in attract and the countdowns that ran out.
 local function follow(candidates, coined, game, regions)
 	local last, ran = nil, {}
 	while emu.time() < coined + GAME_MAX and not (last and emu.time() - last >= QUIET) do
@@ -261,23 +260,26 @@ local function follow(candidates, coined, game, regions)
 			end
 		end
 	end
-	local counter
-	for _, countdown in ipairs(ran) do
-		for _, candidate in ipairs(candidates) do
-			local ended = candidate[game] and coined + candidate[game]
-			if ended and countdown.at <= ended + 1 and countdown.at >= ended - CONTINUE_END
-				and (not counter or countdown.address < counter.address) then
-				counter = countdown
-			end
-		end
-	end
 	local back = {}
 	for _, candidate in ipairs(candidates) do
 		if candidate[game] then
 			back[#back + 1] = candidate
 		end
 	end
-	return back, counter
+	return back, ran
+end
+
+-- The continue: the countdown of `ran` that ran out last within CONTINUE_END before the game ended, the lowest
+-- address of those.
+local function counter(ran, ended)
+	local found
+	for _, countdown in ipairs(ran) do
+		if countdown.at <= ended + 1 and countdown.at >= ended - CONTINUE_END and (not found
+			or countdown.at > found.at or countdown.at == found.at and countdown.address < found.address) then
+			found = countdown
+		end
+	end
+	return found
 end
 
 -- Keeps the candidates `prefer` accepts, all when it accepts none.
@@ -303,12 +305,12 @@ local function pick(candidates)
 end
 
 -- The continue countdowns as "cpu,space,address", per player "|" separated; one shared by both players is one.
-local function continues(first, counter, second)
+local function continues(one, two, second)
 	local where = function(found) return found and Regions.where(found) or "" end
-	if second == 1 or where(first) == where(counter) or not (first or counter) then
-		return where(first or counter)
+	if second == 1 or where(one) == where(two) or not (one or two) then
+		return where(one or two)
 	end
-	return where(first) .. "|" .. where(counter)
+	return where(one) .. "|" .. where(two)
 end
 
 -- The main CPU's memory: sound CPUs latch commands that change with the game's mode and its countdowns (ssriders
@@ -336,7 +338,7 @@ local function probe()
 	if not candidates[1] then
 		return {status = "found", reason = "no_candidates"}
 	end
-	local first
+	local first, firstCoined = nil, coined
 	candidates, first = follow(candidates, coined, "first", countRegions(list))
 	if not candidates[1] then
 		return {status = "found", reason = "no_end", candidates = 0}
@@ -355,8 +357,8 @@ local function probe()
 	if not left[1] then
 		return {status = "found", reason = second == 2 and "per_player" or "unconfirmed", candidates = 0}
 	end
-	local counter
-	candidates, counter = follow(left, coined, "second", countRegions(list))
+	local ran
+	candidates, ran = follow(left, coined, "second", countRegions(list))
 	if not candidates[1] then
 		return {status = "found", reason = "unconfirmed", candidates = 0}
 	end
@@ -373,10 +375,11 @@ local function probe()
 	candidates = steady
 	local chosen              = pick(candidates)
 	local cpu, space, address = Regions.location(chosen)
+	local one, two            = counter(first, firstCoined + chosen.first), counter(ran, coined + chosen.second)
 	return {
 		status = "success", reason = "", cpu = cpu, space = space, address = string.format("%x", address),
 		idle = string.format("%x", chosen.idle), playing = string.format("%x", chosen.playing),
-		continue = continues(first, counter, second), ended = chosen.first .. "/" .. chosen.second, candidates = #candidates,
+		continue = continues(one, two, second), ended = chosen.first .. "/" .. chosen.second, candidates = #candidates,
 	}
 end
 
