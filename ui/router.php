@@ -81,6 +81,7 @@ try {
 		'/sets'            => $pages->setSearch(),
 		'/deploy'          => $pages->deploy(),
 		'/settings/deploy' => $pages->deploySettings(),
+		'/settings/pack'   => $pages->setupPack(),
 		'/cache'           => $pages->cache(),
 		default            => throw new \InvalidArgumentException("No page $path"),
 	};

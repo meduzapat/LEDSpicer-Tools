@@ -211,7 +211,23 @@ final class Pages {
 			'mame'      => $this->mame(),
 			'folder'    => $this->folder(),
 			'resources' => (new Resources($this->settings->work))->rows(),
+			'busy'      => $this->runs->current()?->state() === RunState::Running,
 		]);
+	}
+
+	/**
+	 * Setup pack: downloads this cabinet's setup, or starts a run importing one, which replaces it.
+	 */
+	public function setupPack(): void {
+		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+			$this->runs->start('Import setup pack', escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/pack.php') . ' --work '
+				. escapeshellarg($this->settings->work) . ' --import ' . escapeshellarg($_POST['pack']) . "\n", '/settings');
+			View::redirect('/run?name=current');
+			return;
+		}
+		header('Content-Type: application/x-xz');
+		header('Content-Disposition: attachment; filename="setup-' . date('Ymd-His') . '.tar.xz"');
+		(new Pack($this->settings))->export('-');
 	}
 
 	/**

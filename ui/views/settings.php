@@ -1,4 +1,4 @@
-<?php use LEDSpicerTools\Ui\MameDirectory, LEDSpicerTools\Ui\Resources, LEDSpicerTools\Ui\Settings, LEDSpicerTools\Ui\View; ?>
+<?php use LEDSpicerTools\Ui\MameDirectory, LEDSpicerTools\Ui\Pack, LEDSpicerTools\Ui\Resources, LEDSpicerTools\Ui\Settings, LEDSpicerTools\Ui\View; ?>
 <form method="post">
 	<label for="mame" data-tooltip="The directory holding the mame binary and its mame.ini; a missing mame.ini is created with mame -createconfig">MAME directory</label>
 	<fieldset role="group">
@@ -57,6 +57,19 @@
 			<?php endif ?>
 		</fieldset>
 	<?php endforeach ?>
+</form>
+<h2 id="pack">Setup pack</h2>
+<p>This cabinet's setup as one file, to apply to the next cabinets: cabinet settings, Machines, ignore, overrides,
+	tuning, seeding guide, lists and seeds. Paths, login and Deploy resources stay with each computer; after an import,
+	Bring up to date on the Dashboard profiles and publishes.</p>
+<p><a href="/settings/pack" role="button" class="secondary" data-tooltip="Downloads this setup as a .tar.xz">Export</a></p>
+<form method="post" action="/settings/pack">
+	<label for="pack-file">Import, replacing this setup</label>
+	<fieldset role="group">
+		<input name="pack" id="pack-file" required data-pick="file" placeholder="Setup pack (.tar.xz)">
+		<button <?= $busy ? 'disabled data-tooltip="A run is in progress"' : 'data-busy="Starting…"' ?>>Import</button>
+	</fieldset>
+	<small>The current setup is saved first as <code><?= View::e("$settings->work/" . Pack::BACKUP) ?></code>: importing it brings it back.</small>
 </form>
 <?php if ($mame !== null): ?>
 	<h2><?= View::e($folder) ?> <small><code><?= View::e($mame->path) ?></code></small></h2>
