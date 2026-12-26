@@ -104,7 +104,7 @@ if (live) {
 }
 
 // Profiler: verify alone verifies; with a run option or hints it runs after the run, and its label says so. The plan
-// above Start says what the run does. The hints list is a hidden input when there are no other results.
+// above Start says what the run does; the game state search takes force and retry-errors for its own results. The hints list is a hidden input when there are no other results.
 const flags = document.getElementById('flags');
 if (flags) {
 	const form    = flags.form;
@@ -120,7 +120,11 @@ if (flags) {
 			+ (box('present').checked ? ' found in the rompath' : '');
 		const hints = box('hints');
 		label.textContent = then ? label.dataset.then : label.dataset.alone;
-		plan.textContent = then || !box('verify').checked
+		plan.textContent = box('playing').checked
+			? `Find the game state of the verified sets among ${scope}`
+				+ (box('force').checked ? ', replacing their playing results.' : box('retry-errors').checked ? ' with no playing result yet or an error.' : ' with no playing result yet.')
+				+ (box('verify').checked ? ' Verify runs on its own: untick one.' : '')
+			: then || !box('verify').checked
 			? `Discover ${scope}`
 				+ (box('force').checked ? ' again, replacing their results' : box('retry-errors').checked ? ' with no result yet or an error' : ' with no result yet')
 				+ (hints.value ? `, with hints from the ${hints.selectedOptions[0].text}` : '')

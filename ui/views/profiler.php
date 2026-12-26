@@ -10,6 +10,7 @@
 		'Verify results'       => [['verify'], 'Checks new successes once more; only verified ones go to credits.dat', ''],
 		'Retry failed sets'    => [['retry-errors'], 'Sets whose last run ended in a timeout or crash', ''],
 		'Profile a list again' => [['force'], 'The sets of a list, replacing their results: rerun lists, freshly prepared sets', 'list'],
+		'Find game state'      => [['playing'], 'Verified sets with no playing result yet: plays two games each to find the byte that tells attract from play', ''],
 	] ?>
 	<p class="inline">
 		<?php foreach ($presets as $name => [$flags, $tip, $focus]): ?>
@@ -34,6 +35,7 @@
 			<label data-tooltip="Otherwise sets with a result are skipped; the new result replaces the old"><input type="checkbox" name="force"> Run sets that already have a result</label>
 			<label data-tooltip="Timeouts and crashes run again; other results are kept"><input type="checkbox" name="retry-errors"> Run sets whose result is an error</label>
 			<label data-tooltip="Re-runs new successes checking only their own result; credits.dat takes verified ones only. With the options above, after the run, on the same sets"><input type="checkbox" name="verify"> <span id="verify-label" data-alone="Verify successes not verified yet" data-then="Then verify the new successes">Verify successes not verified yet</span></label>
+			<label data-tooltip="Verified successes only, two games each: the byte that tells attract from play goes to credits.dat as game=. Slow: up to an hour a set. Not with verify"><input type="checkbox" name="playing"> Find the game state</label>
 		</fieldset>
 		<div class="grid">
 			<label data-tooltip="MAME processes at once; lower it if big sets run out of memory">Jobs <input name="jobs" type="number" min="1" value="<?= $jobs ?>" placeholder="CPU count"></label>

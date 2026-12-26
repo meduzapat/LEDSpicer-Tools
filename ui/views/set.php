@@ -11,6 +11,12 @@
 			<p>Not profiled on <?= View::e($folder) ?>.</p>
 		<?php else: ?>
 			<p class="<?= $row['status'] === 'success' ? 'pass' : 'problem' ?>"><?= View::e($row['status'] . ($row['reason'] === '' ? '' : ":$row[reason]")) ?><?= $row['status'] === 'success' ? ', verified ' . View::e($row['verified'] ?: 'not yet') : '' ?></p>
+			<?php if ($game !== null): ?>
+				<p class="<?= $game['status'] === 'success' ? 'pass' : 'problem' ?>" data-tooltip="The byte that tells attract from play, credits.dat game=">Game state: <?= View::e($game['status'] === 'success'
+					? "$game[cpu] $game[space] $game[address], idle $game[idle], playing $game[playing]" : $game['status'] . ($game['reason'] === '' ? '' : ":$game[reason]")) ?></p>
+			<?php elseif ($row['verified'] === 'yes'): ?>
+				<p>Game state not searched yet.</p>
+			<?php endif ?>
 		<?php endif ?>
 		<form method="post" class="inline">
 			<input type="hidden" name="set" value="<?= View::e($set) ?>">

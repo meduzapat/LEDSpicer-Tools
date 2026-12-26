@@ -18,6 +18,7 @@ use LEDSpicerTools\MameCredits\Index;
 use LEDSpicerTools\MameCredits\Machine;
 use LEDSpicerTools\MameCredits\Results;
 use LEDSpicerTools\MameCredits\Seeds;
+use LEDSpicerTools\MameCredits\Status;
 
 /**
  * One method per page; a POST does its action and redirects (post/redirect/get).
@@ -93,6 +94,11 @@ final class Pages {
 			match ($_POST['action']) {
 				'profile' => $this->profileNow(implode(',', $this->outdated()), $folder, '/'),
 				'update'  => $this->update(),
+				'playing' => $this->profile(new ProfilerCommand(
+					['sets' => implode("\n", $this->ungamed($folder)), 'playing' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + array_fill_keys(ProfilerCommand::VALUES, ''),
+					$folder,
+					$this->settings->mame
+				), '/'),
 			};
 			View::redirect('/run?name=current');
 			return;
@@ -140,7 +146,8 @@ final class Pages {
 	}
 
 	/**
-	 * One run of the steps behind: profile and verify the outdated sets, publish, then plugin test those sets with the new data.
+	 * One run of the steps behind: profile and verify the outdated sets, search their game state again, publish, then plugin
+	 * test those sets with the new data.
 	 */
 	private function update(): void {
 		$folder  = $this->folder();
@@ -153,7 +160,8 @@ final class Pages {
 		$script  = $this->publishing($this->settings->gameData, $this->settings->dat($folder));
 		if ($sets)
 			// Each profiler step reads the sets file from the run's directory, where it starts.
-			$script = $command(['verify' => '1'])->script($this->settings->work) . $script . "cd \"\$run\"\n" . $command(['plugin-test' => '1'])->script($this->settings->work);
+			$script = $command(['verify' => '1'])->script($this->settings->work) . "cd \"\$run\"\n" . $command(['playing' => '1'])->script($this->settings->work)
+				. $script . "cd \"\$run\"\n" . $command(['plugin-test' => '1'])->script($this->settings->work);
 		$this->runs->start("Bring up to date $folder (" . count($sets) . ' sets)', $script, '/', $command([])->files());
 	}
 
@@ -174,6 +182,7 @@ final class Pages {
 			...$todo,
 			['label' => 'Seed newer than the result, or no result', 'count' => count($this->outdated()), 'link' => '/results', 'action' => ['/', 'profile', 'Profile them']],
 			['label' => 'Seeded, without Deployment files', 'count' => count(Machines::undeployed($this->discovery(), $this->mame()->nvram(), $this->mame()->cfg())), 'link' => '/machines#undeployed', 'action' => ['/machines', 'starts', 'Start from Discovery']],
+			['label' => 'Verified, game state not searched', 'count' => count($this->ungamed($folder)), 'link' => '/results?game=none&status=success%3A', 'action' => ['/', 'playing', 'Find game state']],
 			['label' => "MAME's cfg differs from Machines", 'count' => count($machines->mismatches()), 'link' => '/machines?filter=cfg', 'action' => null],
 			['label' => 'Plugin test failed', 'count' => count(array_filter((new PluginTest($this->settings->work))->results($folder), fn(array $test): bool => $test['result'] === 'fail')), 'link' => '/plugin', 'action' => null],
 			['label' => 'Published files behind: ' . implode('; ', $behind), 'count' => count($behind), 'link' => '/publish', 'action' => ['/publish', 'publish', 'Publish now']],
@@ -429,11 +438,16 @@ final class Pages {
 			'romset'  => $this->collection($machines),
 			default   => $this->lists->get($source),
 		};
-		$columns = [...$table?->columns ?? ['set', 'status', 'reason'], 'year', 'manufacturer', 'category'];
+		$playing = $this->playing($folder);
+		$game    = $_REQUEST['game'] ?? '';
+		$columns = [...$table?->columns ?? ['set', 'status', 'reason'], 'game', 'game_at', 'year', 'manufacturer', 'category'];
 		$blank   = array_fill_keys($columns, '');
 		$rows    = [];
 		foreach ($sets as $set) {
+			$state = $playing[$set] ?? null;
 			$extra = [
+				'game'         => $state === null ? '' : rtrim("$state[status]:$state[reason]", ':'),
+				'game_at'      => $state === null || $state['status'] !== Status::Success->value ? '' : "$state[cpu] $state[space] $state[address] idle=$state[idle] playing=$state[playing]",
 				'year'         => $known[$set]['year'] ?? '',
 				'manufacturer' => $known[$set]['manufacturer'] ?? '',
 				'category'     => $catver?->category($set) ?? '',
@@ -441,6 +455,7 @@ final class Pages {
 			$row = [...$blank, ...$table?->rows[$set] ?? ['set' => $set], ...$extra];
 			if (
 				($status === '' || "$row[status]:$row[reason]" === $status)
+				&& ($game === '' || $row['game'] === ($game === 'none' ? '' : $game))
 				&& ($search === '' || stripos("$set " . ($row['family'] ?? '') . " " . ($known[$set]['title'] ?? ''), $search) !== false)
 				&& $filter->passes($machines[$set] ?? null, $extra, $listed, $set)
 			)
@@ -468,6 +483,8 @@ final class Pages {
 			'lists'      => $lists,
 			'source'     => $source,
 			'status'     => $status,
+			'game'       => $game,
+			'games'      => $this->gameCounts($playing),
 			'search'     => $search,
 			'filter'     => $filter,
 			'categories' => $catver?->categories() ?? [],
@@ -513,6 +530,7 @@ final class Pages {
 			'folder'   => $folder,
 			'from'     => $from,
 			'row'      => $this->table($folder)?->rows[$set] ?? null,
+			'game'     => $this->playing($folder)[$set] ?? null,
 			'log'      => is_file($log) ? file_get_contents($log) : null,
 			'test'     => (new PluginTest($this->settings->work))->results($folder)[$set] ?? null,
 			'seed'     => $seeder->seeds()[$set] ?? null,
@@ -1198,6 +1216,36 @@ final class Pages {
 	/**
 	 * The version's results, null before its first.
 	 */
+	/**
+	 * Verified successes with no playing row: the game state search runs them without --force.
+	 *
+	 * @return string[]
+	 */
+	private function ungamed(string $folder): array {
+		$verified = array_filter($this->table($folder)?->rows ?? [], fn(array $row): bool => $row['status'] === Status::Success->value && $row['verified'] === 'yes');
+		return array_map('strval', array_keys(array_diff_key($verified, $this->playing($folder))));
+	}
+
+	/**
+	 * The version's playing.tsv rows by set; none before its first playing pass.
+	 *
+	 * @return array<string, array<string, string>>
+	 */
+	private function playing(string $folder): array {
+		$path = "{$this->settings->work}/results/$folder/playing.tsv";
+		return is_file($path) ? Results::read($path, Results::PLAYING) : [];
+	}
+
+	/**
+	 * @param array<string, array<string, string>> $playing
+	 * @return array<string, int> playing rows by "status:reason" as the game column shows it, most first.
+	 */
+	private function gameCounts(array $playing): array {
+		$counts = array_count_values(array_map(fn(array $row): string => rtrim("$row[status]:$row[reason]", ':'), $playing));
+		arsort($counts);
+		return $counts;
+	}
+
 	private function table(?string $folder): ?ResultsTable {
 		return in_array($folder, ResultsTable::folders($this->settings->work), true) ? ResultsTable::open($this->settings->work, $folder) : null;
 	}

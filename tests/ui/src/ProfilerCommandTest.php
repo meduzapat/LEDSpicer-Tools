@@ -46,6 +46,12 @@ final class ProfilerCommandTest extends TestCase {
 		$this->assertStringNotContainsString(':verify', $command->script('/w'));
 	}
 
+	public function testGameStateSearchIsOneStepAndNotWithVerify(): void {
+		$this->assertSame(['--force', '--playing'], (new ProfilerCommand(['force' => 'on', 'playing' => 'on'] + self::FORM, 'mame_0264', '/m'))->arguments);
+		$this->expectException(\InvalidArgumentException::class);
+		new ProfilerCommand(['verify' => 'on', 'playing' => 'on'] + self::FORM, 'mame_0264', '/m');
+	}
+
 	public function testToolRejectsWhatItWould(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		new ProfilerCommand(['jobs' => '0'] + self::FORM, 'mame_0264', '/m');

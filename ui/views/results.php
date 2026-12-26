@@ -19,6 +19,15 @@
 					<?php endforeach ?>
 				</select>
 			<?php endif ?>
+			<?php if ($games): ?>
+				<select name="game" onchange="this.form.submit()" data-tooltip="The game state search: the byte that tells attract from play">
+					<option value="">Every game state</option>
+					<option value="none" <?= $game === 'none' ? 'selected' : '' ?>>No game state result</option>
+					<?php foreach ($games as $result => $count): ?>
+						<option value="<?= View::e($result) ?>" <?= $result === $game ? 'selected' : '' ?>><?= View::e("Game $result ($count)") ?></option>
+					<?php endforeach ?>
+				</select>
+			<?php endif ?>
 			<input type="search" name="search" value="<?= View::e($search) ?>" data-sets="all" placeholder="Set, family or title">
 		</div>
 		<?php $v = $filter->values ?>
@@ -73,7 +82,7 @@
 			<?php if ($table): ?><a href="/pack?what=results" role="button" class="secondary" data-tooltip="results.tsv and credits.dat of <?= View::e($folder) ?>">Pack</a><?php endif ?></p>
 	</div>
 	<?php // Columns shown until the Columns menu says otherwise. ?>
-	<?php $shown = ['status', 'reason', 'method', 'driver_status', 'coins_per_credit', 'profile', 'start_field', 'start_cost', 'freeplay', 'verified', 'year', 'manufacturer'] ?>
+	<?php $shown = ['status', 'reason', 'method', 'driver_status', 'coins_per_credit', 'profile', 'start_field', 'start_cost', 'freeplay', 'verified', 'game', 'year', 'manufacturer'] ?>
 	<div class="overflow-auto">
 		<table class="striped" data-columns="results">
 			<thead><tr><?php foreach ($columns as $column): ?>
