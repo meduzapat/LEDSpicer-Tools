@@ -207,7 +207,7 @@ end
 local function countRegions(list)
 	local regions = {}
 	for _, region in ipairs(list) do
-		if region.rank <= 1 and not isDisplay(region) and region.last - region.first < COUNT_REGION then
+		if not isDisplay(region) and region.last - region.first < COUNT_REGION then
 			regions[#regions + 1] = {region = region, play = region.read(), track = {}}
 		end
 	end
@@ -291,12 +291,11 @@ local function narrow(candidates, prefer)
 	return kept[1] and kept or candidates
 end
 
--- The game state byte: main CPU first, then outside display memory, then small values (mode numbers), then the
+-- The game state byte: outside display memory, then small values (mode numbers), then the
 -- lowest address: games keep their mode near the start of work RAM (tmnt 60001, gijoe 180001, simpsons 4800).
 -- Bytes of a game's intro come back earlier and share more of their timing than the mode byte (gijoe), so
 -- timing does not choose.
 local function pick(candidates)
-	candidates = narrow(candidates, function(c) return c.region.rank <= 1 end)
 	candidates = narrow(candidates, function(c) return not isDisplay(c.region) end)
 	candidates = narrow(candidates, function(c) return c.idle <= 0x0f and c.playing <= 0x0f end)
 	table.sort(candidates, function(a, b) return a.address < b.address end)
@@ -312,13 +311,25 @@ local function continues(first, counter, second)
 	return where(first) .. "|" .. where(counter)
 end
 
+-- The main CPU's memory: sound CPUs latch commands that change with the game's mode and its countdowns (ssriders
+-- :audiocpu, cyberbal2p :jsa:cpu).
+local function mainRegions()
+	local list = {}
+	for _, region in ipairs(Regions.list(false)) do
+		if region.rank <= 1 then
+			list[#list + 1] = region
+		end
+	end
+	return list
+end
+
 local function probe()
 	-- The settings the credit data was found with.
 	if select(2, settings(tuning.dip, os.getenv("MAMECREDITS_SHAPE") or "", patterns.coin1[1])) then
 		machine:soft_reset()
 	end
 	wait(BOOT)
-	local list          = Regions.list(false)
+	local list          = mainRegions()
 	local idle, moved   = attract(list)
 	local coined, ready = play(1, list)
 	local candidates    = earlyPlay(list, idle, moved, coined, ready)
