@@ -20,9 +20,9 @@ final class Results {
 		'elapsed', 'date',
 	];
 
-	/// Columns of the playing pass (playing.tsv): the byte that tells play from attract, its value in each, and the
-	/// seconds from the coin to each of the two games' end.
-	public const PLAYING = ['set', 'status', 'reason', 'cpu', 'space', 'address', 'idle', 'playing', 'ended', 'candidates', 'elapsed'];
+	/// Columns of the playing pass (playing.tsv): the byte that tells play from attract, its value in each, the continue
+	/// countdowns (per player "|" separated), and the seconds from the coin to each of the two games' end.
+	public const PLAYING = ['set', 'status', 'reason', 'cpu', 'space', 'address', 'idle', 'playing', 'continue', 'ended', 'candidates', 'elapsed'];
 
 	/** @var array<string, array<string, string>> rows keyed by set, then column. */
 	private array $rows = [];

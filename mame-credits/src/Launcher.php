@@ -299,19 +299,29 @@ final class Launcher {
 	}
 
 	/**
-	 * playing.lua's game for player 1 from its credit result: the coins its start costs on COIN1, and the first of its
-	 * start inputs (none for profile=coin, where the coin starts the game; extend has no cost, one coin).
+	 * playing.lua's games for players 1 and 2 from the credit result, "|" separated: the coins a start costs, their
+	 * slot (COIN2 for player 2's own credits), and the first of the start inputs (none for profile=coin, where the coin
+	 * starts the game; extend has no cost, one coin). Player 2 has no start when its start costs more than player 1's:
+	 * it starts both (crush, pengo), and a two player game may set the state byte to another value.
 	 *
 	 * @param array<string, string> $row
 	 * @return array<string, string>
 	 */
 	private static function playing(array $row): array {
-		[$coins, $credits] = explode('/', explode('|', $row['coins_per_credit'])[0]);
-		$cost              = (int) (explode('|', $row['start_cost'])[0] ?: 1);
-		return [
-			'MAMECREDITS_COINS' => (string) intdiv($cost * (int) $coins + (int) $credits - 1, (int) $credits),
-			'MAMECREDITS_START' => $row['profile'] === 'coin' ? '' : explode('/', explode('|', $row['start_field'])[0])[0],
-		];
+		$ratios = explode('|', $row['coins_per_credit']);
+		$costs  = explode('|', $row['start_cost']);
+		$starts = explode('|', $row['start_field']);
+		$game   = [];
+		foreach ([0, 1] as $player) {
+			$own               = $row['credit_scope'] === 'per_player' && isset($ratios[$player]) && $ratios[$player] !== '';
+			[$coins, $credits] = explode('/', $ratios[$own ? $player : 0]);
+			$cost              = (int) (($costs[$player] ?? '') ?: 1);
+			$game['MAMECREDITS_COINS'][] = (string) intdiv($cost * (int) $coins + (int) $credits - 1, (int) $credits);
+			$game['MAMECREDITS_SLOTS'][] = 'COIN' . ($own ? $player + 1 : 1);
+			$alone             = $player === 0 || $own || (int) ($costs[1] ?? 0) <= (int) $costs[0];
+			$game['MAMECREDITS_START'][] = $row['profile'] === 'coin' || !$alone ? '' : explode('/', $starts[$player] ?? '')[0];
+		}
+		return array_map(fn(array $values): string => implode('|', $values), $game);
 	}
 
 	/**

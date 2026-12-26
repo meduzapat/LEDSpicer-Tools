@@ -21,9 +21,16 @@ for name, value in (os.getenv("MAMECREDITS_TUNING") or ""):gmatch("([%w_]+)=([^,
 	tuning[name] = tonumber(value) or value
 end
 
--- Coins that buy player 1's game, and the input that starts it (none for profile=coin).
-local COINS = tonumber(os.getenv("MAMECREDITS_COINS"))
-local START = os.getenv("MAMECREDITS_START") or ""
+-- Per player, "|" separated: the coins that buy its game, their slot, and the input that starts it (none for
+-- profile=coin). A second player without a start plays as player 1.
+local function players(name)
+	local list = {}
+	for value in ((os.getenv(name) or "") .. "|"):gmatch("([^|]*)|") do
+		list[#list + 1] = value
+	end
+	return list
+end
+local COINS, SLOTS, STARTS = players("MAMECREDITS_COINS"), players("MAMECREDITS_SLOTS"), players("MAMECREDITS_START")
 
 -- Emulated seconds.
 local BOOT         = tuning.boot or 60 -- before the attract samples
@@ -33,12 +40,18 @@ local HOLD         = 0.1 -- coin switch closed
 local COIN_GAP     = 0.5
 local START_HOLD   = 0.5 -- shorter presses are missed (tmnt)
 local START_GAP    = 2.0 -- a second press for games showing a screen first
+local READY        = 3   -- after the coins, before the start: the game shows its credit
 local PLAY_FIRST   = 12  -- after the coin: early play samples, once the game began (tmnt takes ~12 s), before a
 local PLAY_LAST    = 26  -- game without input ends (galaxian: 35 s)
 local PLAY_STEP    = 2
 local QUIET        = 90  -- game over: no candidate came back for this long after one did
 local GAME_MAX     = 720 -- a game that has not ended by then is not waited for
 local STEADY       = 30  -- most the two games' ends may differ: a game without input plays out the same way
+local COUNT_STEP   = 4   -- most seconds between two steps of a continue countdown (ga2: 3.3)
+local COUNT_STEPS  = 3   -- steps down that make a countdown
+local COUNT_MAX    = 0x30
+local CONTINUE_END = 15  -- most seconds from the continue countdown's last step to the game's end
+local COUNT_REGION = 0x100000 -- largest region searched for a countdown, work RAM rather than boards' memory
 
 -- Most bytes of a region that may move in attract, or change from attract to play: past it the region is screen or
 -- sound memory, and a table of every offset in it took gigabytes per run (beatmania's 16 MB boards).
@@ -52,7 +65,7 @@ local subscription
 
 local function report(values)
 	local file = assert(io.open(os.getenv("MAMECREDITS_OUT"), "w"))
-	for _, name in ipairs({"status", "reason", "cpu", "space", "address", "idle", "playing", "ended", "candidates"}) do
+	for _, name in ipairs({"status", "reason", "cpu", "space", "address", "idle", "playing", "continue", "ended", "candidates"}) do
 		if values[name] then
 			file:write(name, "=", tostring(values[name]), "\n")
 		end
@@ -96,21 +109,27 @@ local function press(input, seconds)
 	end
 end
 
--- Buys and starts player 1's game; the time of its coin.
-local function play()
+-- Buys and starts a player's game; the time of its coin, and with `list` the regions as the game waits for its
+-- start: a byte already at its playing value then tells a credit, not a game (ddragon2, ga2).
+local function play(player, list)
 	local coined = emu.time()
-	local coin   = field("COIN1")
-	for _ = 1, COINS do
+	local coin   = field(SLOTS[player])
+	for _ = 1, tonumber(COINS[player]) do
 		press(coin, HOLD)
 		wait(COIN_GAP)
 	end
-	if START ~= "" then
-		local start = field(START)
+	local ready
+	if STARTS[player] ~= "" then
+		if list then
+			wait(READY)
+			ready = Regions.snapshot(list)
+		end
+		local start = field(STARTS[player])
 		press(start, START_HOLD)
 		wait(START_GAP)
 		press(start, START_HOLD)
 	end
-	return coined
+	return coined, ready
 end
 
 local function peek(candidate)
@@ -142,14 +161,15 @@ local function attract(list)
 	return first, moved
 end
 
--- Bytes still in attract that hold another still value through the early play samples.
-local function earlyPlay(list, idle, moved, coined)
+-- Bytes still in attract that hold another still value through the early play samples, and had not taken it while
+-- the game waited for its start.
+local function earlyPlay(list, idle, moved, coined, ready)
 	wait(coined + PLAY_FIRST - emu.time())
 	local candidates, snap = {}, Regions.snapshot(list)
 	for index, region in ipairs(list) do
 		local changed = moved[index] and Search.diff(idle[index], snap[index], MOVED_MAX)
 		for _, offset in ipairs(changed or {}) do
-			if not moved[index][offset] then
+			if not moved[index][offset] and not (ready and ready[index]:byte(offset) == snap[index]:byte(offset)) then
 				candidates[#candidates + 1] = {
 					region = region, offset = offset, address = region.first + offset - 1,
 					idle = idle[index]:byte(offset), playing = snap[index]:byte(offset),
@@ -170,42 +190,6 @@ local function earlyPlay(list, idle, moved, coined)
 	return candidates
 end
 
--- Follows the candidates once a second until the game ends; the ones back in attract carry the second they came
--- back since the coin under `game`. Ends QUIET seconds after the last one came back, or at GAME_MAX.
-local function follow(candidates, coined, game)
-	local last
-	while emu.time() < coined + GAME_MAX and not (last and emu.time() - last >= QUIET) do
-		wait(1)
-		local now = emu.time()
-		for _, candidate in ipairs(candidates) do
-			if peek(candidate) ~= candidate.idle then
-				candidate[game] = nil
-			elseif not candidate[game] then
-				candidate[game] = math.floor(now - coined)
-				last            = now
-			end
-		end
-	end
-	local back = {}
-	for _, candidate in ipairs(candidates) do
-		if candidate[game] then
-			back[#back + 1] = candidate
-		end
-	end
-	return back
-end
-
--- Keeps the candidates `prefer` accepts, all when it accepts none.
-local function narrow(candidates, prefer)
-	local kept = {}
-	for _, candidate in ipairs(candidates) do
-		if prefer(candidate) then
-			kept[#kept + 1] = candidate
-		end
-	end
-	return kept[1] and kept or candidates
-end
-
 -- Display memory: screen bytes that hold still in attract and in play (galaxian's videoram, CPS gfxram).
 local DISPLAY = {"video", "vram", "gfx", "tile", "palette"}
 
@@ -217,6 +201,94 @@ local function isDisplay(region)
 		end
 	end
 	return false
+end
+
+-- Work RAM of the main CPU, outside display memory, as it is in play: a continue countdown is 0 there.
+local function countRegions(list)
+	local regions = {}
+	for _, region in ipairs(list) do
+		if region.rank <= 1 and not isDisplay(region) and region.last - region.first < COUNT_REGION then
+			regions[#regions + 1] = {region = region, play = region.read(), track = {}}
+		end
+	end
+	return regions
+end
+
+-- Bytes 0 in play stepping down once every few seconds, followed once a second: a countdown that ran COUNT_STEPS
+-- steps or more joins `ran` with the time of its last step when it stops.
+local function countdowns(regions, ran)
+	local now = emu.time()
+	for _, counted in ipairs(regions) do
+		local bytes = counted.region.read()
+		local track = {}
+		for _, offset in ipairs(Search.diff(counted.play, bytes, math.huge)) do
+			local value, seen = bytes:byte(offset), counted.track[offset]
+			if counted.play:byte(offset) == 0 and value <= COUNT_MAX then
+				if seen and value == seen.value - 1 and now - seen.at <= COUNT_STEP then
+					track[offset] = {value = value, steps = seen.steps + 1, at = now}
+				elseif seen and value == seen.value then
+					track[offset] = seen
+				else
+					track[offset] = {value = value, steps = 0, at = now}
+				end
+			end
+		end
+		for offset, seen in pairs(counted.track) do
+			if track[offset] ~= seen and seen.steps >= COUNT_STEPS then
+				ran[#ran + 1] = {region = counted.region, offset = offset, address = counted.region.first + offset - 1, at = seen.at}
+			end
+		end
+		counted.track = track
+	end
+end
+
+-- Follows the candidates once a second until the game ends; the ones back in attract carry the second they came
+-- back since the coin under `game`. Ends QUIET seconds after the last one came back, or at GAME_MAX. Returns the
+-- candidates, and the countdown that ran out at most CONTINUE_END before a candidate's end: the continue, the
+-- lowest address.
+local function follow(candidates, coined, game, regions)
+	local last, ran = nil, {}
+	while emu.time() < coined + GAME_MAX and not (last and emu.time() - last >= QUIET) do
+		wait(1)
+		countdowns(regions, ran)
+		local now = emu.time()
+		for _, candidate in ipairs(candidates) do
+			if peek(candidate) ~= candidate.idle then
+				candidate[game] = nil
+			elseif not candidate[game] then
+				candidate[game] = math.floor(now - coined)
+				last            = now
+			end
+		end
+	end
+	local counter
+	for _, countdown in ipairs(ran) do
+		for _, candidate in ipairs(candidates) do
+			local ended = candidate[game] and coined + candidate[game]
+			if ended and countdown.at <= ended + 1 and countdown.at >= ended - CONTINUE_END
+				and (not counter or countdown.address < counter.address) then
+				counter = countdown
+			end
+		end
+	end
+	local back = {}
+	for _, candidate in ipairs(candidates) do
+		if candidate[game] then
+			back[#back + 1] = candidate
+		end
+	end
+	return back, counter
+end
+
+-- Keeps the candidates `prefer` accepts, all when it accepts none.
+local function narrow(candidates, prefer)
+	local kept = {}
+	for _, candidate in ipairs(candidates) do
+		if prefer(candidate) then
+			kept[#kept + 1] = candidate
+		end
+	end
+	return kept[1] and kept or candidates
 end
 
 -- The game state byte: main CPU first, then outside display memory, then small values (mode numbers), then the
@@ -231,25 +303,37 @@ local function pick(candidates)
 	return candidates[1]
 end
 
+-- The continue countdowns as "cpu,space,address", per player "|" separated; one shared by both players is one.
+local function continues(first, counter, second)
+	local where = function(found) return found and Regions.where(found) or "" end
+	if second == 1 or where(first) == where(counter) or not (first or counter) then
+		return where(first or counter)
+	end
+	return where(first) .. "|" .. where(counter)
+end
+
 local function probe()
 	-- The settings the credit data was found with.
 	if select(2, settings(tuning.dip, os.getenv("MAMECREDITS_SHAPE") or "", patterns.coin1[1])) then
 		machine:soft_reset()
 	end
 	wait(BOOT)
-	local list        = Regions.list(false)
-	local idle, moved = attract(list)
-	local coined      = play()
-	local candidates  = earlyPlay(list, idle, moved, coined)
+	local list          = Regions.list(false)
+	local idle, moved   = attract(list)
+	local coined, ready = play(1, list)
+	local candidates    = earlyPlay(list, idle, moved, coined, ready)
 	if not candidates[1] then
 		return {status = "found", reason = "no_candidates"}
 	end
-	candidates = follow(candidates, coined, "first")
+	local first
+	candidates, first = follow(candidates, coined, "first", countRegions(list))
 	if not candidates[1] then
 		return {status = "found", reason = "no_end", candidates = 0}
 	end
-	-- The second game: the bytes leave attract again early in play, and come back.
-	coined = play()
+	-- The second game, player 2's when it has a start: the bytes leave attract again early in play, and come back. A
+	-- byte of player 1's alone stays in attract (ga2).
+	local second = STARTS[2] and STARTS[2] ~= "" and 2 or 1
+	coined       = play(second)
 	wait(coined + PLAY_LAST - emu.time())
 	local left = {}
 	for _, candidate in ipairs(candidates) do
@@ -257,7 +341,11 @@ local function probe()
 			left[#left + 1] = candidate
 		end
 	end
-	candidates = follow(left, coined, "second")
+	if not left[1] then
+		return {status = "found", reason = second == 2 and "per_player" or "unconfirmed", candidates = 0}
+	end
+	local counter
+	candidates, counter = follow(left, coined, "second", countRegions(list))
 	if not candidates[1] then
 		return {status = "found", reason = "unconfirmed", candidates = 0}
 	end
@@ -277,7 +365,7 @@ local function probe()
 	return {
 		status = "success", reason = "", cpu = cpu, space = space, address = string.format("%x", address),
 		idle = string.format("%x", chosen.idle), playing = string.format("%x", chosen.playing),
-		ended = chosen.first .. "/" .. chosen.second, candidates = #candidates,
+		continue = continues(first, counter, second), ended = chosen.first .. "/" .. chosen.second, candidates = #candidates,
 	}
 end
 
