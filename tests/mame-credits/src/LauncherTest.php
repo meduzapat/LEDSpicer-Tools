@@ -202,6 +202,6 @@ final class LauncherTest extends TestCase {
 		$this->assertSame($results, file_get_contents($this->path()));
 		$rows = Results::read("$this->temp/results/mame_0999/playing.tsv", Results::PLAYING);
 		$this->assertSame(['ok'], array_keys($rows));
-		$this->assertSame('2 START1', $rows['ok']['ended']);
+		$this->assertSame('2|4 START1|', $rows['ok']['ended']);
 	}
 }
