@@ -60,6 +60,19 @@ local function isSoundBoard(tag)
 	return false
 end
 
+-- Sound CPUs: a byte there steps with the coin sound and falls with the start sound (nbapbp :audiocpu 10ba57).
+-- Some boards count coins only there (Atari System 1/2), so only a main CPU counter rules them out.
+local SOUND_CPUS = {"audiocpu$", "soundcpu$"}
+
+local function isSoundCpu(tag)
+	for _, pattern in ipairs(SOUND_CPUS) do
+		if tag:find(pattern) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Save state item names of battery backed memory.
 local BATTERY = {"cmos", "nvram"}
 
@@ -267,4 +280,4 @@ local function snapshot(list)
 	return snap
 end
 
-return {list = regions, location = location, where = where, snapshot = snapshot, isItem = isItem}
+return {list = regions, location = location, where = where, snapshot = snapshot, isItem = isItem, isSoundCpu = isSoundCpu}

@@ -351,11 +351,21 @@ local function findCounters(list, coin, excluded, text)
 	end
 
 	local function found()
-		local counters = {}
+		local counters, main = {}, false
 		for _, entry in ipairs(search:confirmed(CONFIRM_CHANGES)) do
 			counters[#counters + 1] = newCounter(list, entry.candidate, entry.state, text)
 		end
-		return sort(kept(counters, excluded))
+		counters = kept(counters, excluded)
+		for _, counter in ipairs(counters) do
+			main = main or counter.region.rank <= 1
+		end
+		local plausible = {}
+		for _, counter in ipairs(counters) do
+			if not (main and Regions.isSoundCpu(counter.region.cpu)) then
+				plausible[#plausible + 1] = counter
+			end
+		end
+		return sort(plausible)
 	end
 
 	-- The long idle may still drop what a coin confirmed: a slow timer.
