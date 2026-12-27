@@ -40,7 +40,6 @@ local HOLD         = 0.1 -- coin switch closed
 local COIN_GAP     = 0.5
 local START_HOLD   = 0.5 -- shorter presses are missed (tmnt)
 local START_GAP    = 2.0 -- a second press for games showing a screen first
-local READY        = 3   -- after the coins, before the start: the game shows its credit
 local PLAY_FIRST   = 12  -- after the coin: early play samples, once the game began (tmnt takes ~12 s), before a
 local PLAY_LAST    = 26  -- game without input ends (galaxian: 35 s)
 local PLAY_STEP    = 2
@@ -109,27 +108,21 @@ local function press(input, seconds)
 	end
 end
 
--- Buys and starts a player's game; the time of its coin, and with `list` the regions as the game waits for its
--- start: a byte already at its playing value then tells a credit, not a game (ddragon2, ga2).
-local function play(player, list)
+-- Buys and starts a player's game; the time of its coin.
+local function play(player)
 	local coined = emu.time()
 	local coin   = field(SLOTS[player])
 	for _ = 1, tonumber(COINS[player]) do
 		press(coin, HOLD)
 		wait(COIN_GAP)
 	end
-	local ready
 	if STARTS[player] ~= "" then
-		if list then
-			wait(READY)
-			ready = Regions.snapshot(list)
-		end
 		local start = field(STARTS[player])
 		press(start, START_HOLD)
 		wait(START_GAP)
 		press(start, START_HOLD)
 	end
-	return coined, ready
+	return coined
 end
 
 local function peek(candidate)
@@ -163,13 +156,13 @@ end
 
 -- Bytes still in attract that hold another still value through the early play samples, and had not taken it while
 -- the game waited for its start.
-local function earlyPlay(list, idle, moved, coined, ready)
+local function earlyPlay(list, idle, moved, coined)
 	wait(coined + PLAY_FIRST - emu.time())
 	local candidates, snap = {}, Regions.snapshot(list)
 	for index, region in ipairs(list) do
 		local changed = moved[index] and Search.diff(idle[index], snap[index], MOVED_MAX)
 		for _, offset in ipairs(changed or {}) do
-			if not moved[index][offset] and not (ready and ready[index]:byte(offset) == snap[index]:byte(offset)) then
+			if not moved[index][offset] then
 				candidates[#candidates + 1] = {
 					region = region, offset = offset, address = region.first + offset - 1,
 					idle = idle[index]:byte(offset), playing = snap[index]:byte(offset),
@@ -333,8 +326,8 @@ local function probe()
 	wait(BOOT)
 	local list          = mainRegions()
 	local idle, moved   = attract(list)
-	local coined, ready = play(1, list)
-	local candidates    = earlyPlay(list, idle, moved, coined, ready)
+	local coined        = play(1)
+	local candidates    = earlyPlay(list, idle, moved, coined)
 	if not candidates[1] then
 		return {status = "found", reason = "no_candidates"}
 	end
