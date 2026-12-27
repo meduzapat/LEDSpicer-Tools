@@ -217,10 +217,11 @@ final class Launcher {
 					continue;
 				unset($running[$index]);
 				// A failed hint's coins stay as credits, the search after it sees nothing rise (lastduel): a clean
-				// boot without hints, as a set that never had any.
+				// boot without hints, as a set that never had any, at the same shape (back at the widest, a factory
+				// retry starts over for ever: ninjakj).
 				if (!$this->interrupted && $row['reason'] === 'hint_failed') {
 					Seeds::remove($job->tempDir);
-					$running[] = $this->start($job->machine, $results, false);
+					$running[] = $this->start($job->machine, $results, false, $job->factory);
 					continue;
 				}
 				if (!$this->interrupted && !$job->powerCycled && in_array($row['reason'], self::POWER_CYCLE, true)) {
