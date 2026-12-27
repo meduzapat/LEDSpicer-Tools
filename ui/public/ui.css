@@ -49,3 +49,25 @@ td.choices input:not([type=radio]) { width: 12rem; margin: 0; }
 .hub article > :last-child { margin-top: auto; margin-bottom: 0; }
 .table-bar { display: flex; align-items: flex-start; gap: 1rem; }
 .table-bar .table-tools { margin-left: auto; }
+/* Home: how the results stand with the one button beside, the results to choose, a line per step. */
+.headline { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; margin-bottom: 1.5rem; }
+.headline > div { flex: 1 1 30rem; }
+.headline h2, .headline p, .headline form, .headline button { margin-bottom: 0; }
+.choices { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.5rem; }
+.choices form, .choices label, .choices input { margin-bottom: 0; }
+.choices label { font-size: .9rem; display: flex; align-items: center; gap: .3rem; padding: .4rem .9rem; border: 1px solid var(--pico-form-element-border-color); border-radius: var(--pico-border-radius); }
+.choices label.chosen { border-color: var(--pico-primary); background: color-mix(in srgb, var(--pico-primary) 10%, transparent); }
+.choices small { display: block; }
+.steps { margin: 1.5rem 0; }
+.step { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 0; border-top: 1px solid var(--pico-muted-border-color); }
+.step > strong { flex: 0 0 9rem; }
+.step > span:not(.state) { flex: 1 1 20rem; overflow-wrap: anywhere; }
+.step form, .step button { margin-bottom: 0; }
+.step button:last-child { margin-right: 0; }
+.step button, .step [role=button] { padding: .35rem .8rem; font-size: .9rem; }
+.state { flex: 0 0 5.5rem; padding: .1rem .5rem; border-radius: 1rem; font-size: .8rem; text-align: center; }
+.state.done { color: var(--pico-ins-color); border: 1px solid; }
+.state.wait, .state.running { color: var(--pico-mark-color); background: var(--pico-mark-background-color); }
+.state.hand { color: var(--pico-primary); border: 1px solid; }
+.state.failed, .state.stopped { color: var(--pico-del-color); border: 1px solid; }
+.state.next { border: 1px solid var(--pico-muted-border-color); }

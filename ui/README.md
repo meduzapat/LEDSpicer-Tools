@@ -3,8 +3,7 @@
 A local web interface for the tools, served by PHP's built-in server. It runs the tools' own command lines and
 reads their output files; nothing the tools do needs it.
 
-> Status: in development. Covers MAME versions, profiler runs, results, version compare, set lists, gameData,
-> publishing and seeding; plugin tests come next.
+> Status: in development.
 
 ## Requirements
 
@@ -25,13 +24,18 @@ Then open http://127.0.0.1:16164/. The working directory (created when missing) 
 
 | Path | Content |
 |---|---|
-| `settings.ini` | Listen address and port, runs kept, profiler jobs (empty = CPU count), MAME versions. Address and port apply on the next start. |
+| `settings.ini` | Listen address and port, runs kept, profiler jobs (empty = CPU count), the MAME directory, Home's results. Address and port apply on the next start. |
 | `results/`, `cache/`, `seeds/` | The profiler's `--data` directory, shared by every MAME version. |
-| `runs/current/` | The run in progress: `run.sh`, `pid`, `log`, `exit` once it ended, `stopped` after Stop. |
+| `runs/current/` | The run in progress: `run.sh`, `pid`, `log`, `exit` once it ended, `stopped` after Stop, `steps.txt` with the steps of Home it goes through. |
 | `runs/<start>/` | Ended runs, the newest kept (settings: runs kept). A run's Pack button downloads it as .tar.xz with its results and logs. |
 | `lists/<name>.txt` | Set lists, one set per line, shared by every version; usable as `discover.php --sets @file`. |
 | `tests/` | Plugin tests: `session/` while one runs (MAME's output, the plugin's lines in `events`), `<version>.tsv` with each tested set's result, failed rows and issues. |
 | `output/` | Default destination of gameData.xml and each version's published `credits-<version>.dat`. |
+
+Home asks which results to make and shows the steps they need (`Steps`). A step's state comes from the files alone:
+a result missing or older than its seed, a success not verified, a published file older than what it is made of.
+Continue runs the steps that miss something, in order, so it also finishes a stopped run. "Profile everything again"
+saves the moment in `settings.ini`; results older than it count as missing.
 
 Runs are started detached, in their own session: closing the browser or stopping the server does not stop them.
 Stop sends SIGTERM to the whole run; the profiler finishes the sets in flight and resumes on the next run.

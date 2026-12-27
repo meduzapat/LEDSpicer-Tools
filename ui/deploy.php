@@ -43,6 +43,8 @@ $sets     = (new Lists($settings->work))->get(Lists::DEPLOY);
 $mame     = new Mame('./mame');
 $deployer = new Deployer($settings->deploy, $sets);
 echo count($sets) . " sets to $settings->deploy\n";
+if (!is_dir($settings->deploy))
+	mkdir($settings->deploy, 0777, true);
 $section = fn(string $name) => print("== $name " . time() . "\n");
 
 if (array_intersect(['roms', 'chd'], $parts)) {
@@ -71,3 +73,5 @@ if (in_array('roms', $parts, true)) {
 	// CHDs are found in <rompath>/<set>/, so chd/ is a rompath directory too.
 	passthru('./mame -verifyroms ' . implode(' ', array_map('escapeshellarg', $sets)) . ' -rompath ' . escapeshellarg("$settings->deploy/roms;$settings->deploy/chd") . " | grep -v ' is good\$'");
 }
+if (count($parts) === count(Deployer::PARTS))
+	file_put_contents("$settings->deploy/" . Deployer::COPIED, implode("\n", $sets) . "\n");

@@ -146,9 +146,16 @@ if (flags) {
 		};
 }
 
-// Selects that reload their form's page on change (the plugin test's version: its set list follows).
-for (const select of document.querySelectorAll('select[data-submit]'))
-	select.onchange = () => select.form.submit();
+// Fields that send their form on change: Home's results, the plugin test's version.
+for (const field of document.querySelectorAll('[data-submit]'))
+	field.onchange = () => field.form.submit();
+
+// Run page: copies the command shown. The selection works on a LAN address too, where the clipboard API does not.
+document.getElementById('copy')?.addEventListener('click', (event) => {
+	getSelection().selectAllChildren(document.getElementById('command'));
+	document.execCommand('copy');
+	event.target.textContent = 'Copied';
+});
 
 // Path picker: a Browse button for every input with data-pick="dir" or "file", listing the server's directories.
 const picker = document.createElement('dialog');

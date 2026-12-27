@@ -6,18 +6,21 @@
 	<input type="hidden" name="name" value="<?= View::e($run->name()) ?>">
 	<?php if ($state === 'running'): ?>
 		<button name="action" value="stop">Stop</button>
+	<?php elseif ($run->steps() && $run->exitCode() !== 0): ?>
+		<a href="/" role="button" data-tooltip="Home continues with what is left">Go on from Home</a>
 	<?php else: ?>
 		<button name="action" value="rerun" <?= $busy && $run->name() !== 'current' ? 'disabled' : '' ?>>Rerun</button>
-		<?php if ($run->name() !== 'current'): ?>
-			<button name="action" value="delete" class="secondary outline">Delete</button>
-		<?php endif ?>
+	<?php endif ?>
+	<?php if ($run->name() !== 'current'): ?>
+		<button name="action" value="delete" class="secondary outline">Delete</button>
 	<?php endif ?>
 	<a href="/run/pack?name=<?= View::e($run->name()) ?>" role="button" class="secondary">Pack</a>
 </form>
 <div id="progress"><?php require __DIR__ . '/progress.php' ?></div>
 <details>
-	<summary>Script</summary>
-	<pre><?= View::e($run->script()) ?></pre>
+	<summary>Command</summary>
+	<p>What this run does, to paste in a terminal. <button type="button" id="copy" class="secondary">Copy as command</button></p>
+	<pre id="command"><?= View::e($run->command()) ?></pre>
 </details>
 <?php $log = $run->log() ?>
 <p><small>Last <?= View::TAIL ?> lines. <a href="/run/full?name=<?= View::e($run->name()) ?>" target="_blank">Full log</a></small></p>

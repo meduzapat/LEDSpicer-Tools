@@ -32,7 +32,12 @@ final class Settings {
 		$rows     = 500,
 		// The cabinet's most players and coin slots, 0 = no cap.
 		$players  = 0,
-		$slots    = 0;
+		$slots    = 0,
+		// When "Profile everything again" was pressed: older results count as missing; 0 = never.
+		$again    = 0;
+
+	/** @var string[] the results Home makes, names of Steps::RESULTS. */
+	public array $results = ['dat', 'gamedata', 'test'];
 
 	private readonly string $path;
 
@@ -57,6 +62,9 @@ final class Settings {
 		$this->players  = (int) ($ini['players'] ?? 0);
 		$this->slots    = (int) ($ini['slots'] ?? 0);
 		$this->coinage  = $ini['coinage'] ?? '';
+		$this->again    = (int) ($ini['again'] ?? 0);
+		if (isset($ini['results']))
+			$this->results = preg_split('/,/', $ini['results'], -1, PREG_SPLIT_NO_EMPTY);
 	}
 
 	/**
@@ -83,7 +91,8 @@ final class Settings {
 	public function save(): void {
 		$content = '';
 		foreach (['host' => $this->host, 'port' => $this->port, 'keep_runs' => $this->keepRuns, 'rows' => $this->rows, 'jobs' => $this->jobs, 'user' => $this->user,
-			'password' => $this->password, 'mame' => $this->mame, 'dat' => $this->dat, 'gamedata' => $this->gameData, 'deploy' => $this->deploy, 'players' => $this->players, 'slots' => $this->slots, 'coinage' => $this->coinage] as $key => $value)
+			'password' => $this->password, 'mame' => $this->mame, 'dat' => $this->dat, 'gamedata' => $this->gameData, 'deploy' => $this->deploy, 'players' => $this->players, 'slots' => $this->slots, 'coinage' => $this->coinage,
+			'results' => implode(',', $this->results), 'again' => $this->again] as $key => $value)
 			$content .= is_int($value) ? "$key = $value\n" : "$key = \"$value\"\n";
 		file_put_contents("$this->path.tmp", $content);
 		rename("$this->path.tmp", $this->path);

@@ -19,7 +19,7 @@ final class View {
 
 	/// Navigation: label and icon (ui/public/icons/<icon>.png) by path.
 	public const NAV = [
-		'/'         => ['Dashboard', 'dashboard'],
+		'/'         => ['Home', 'dashboard'],
 		'/profiler' => ['Profiler', 'profiler'],
 		'/results'  => ['Results', 'results'],
 		'/lists'    => ['Set lists', 'lists'],
@@ -33,7 +33,7 @@ final class View {
 
 	/// Each view's wiki page, linked from its title, and its icon.
 	private const PAGES = [
-		'dashboard' => ['Web-interface', 'dashboard'],
+		'home'      => ['Web-interface', 'dashboard'],
 		'settings'  => ['Web-interface', 'settings'],
 		'profiler'  => ['Profiler', 'profiler'],
 		'run'       => ['Runs', 'runs'],
@@ -69,6 +69,18 @@ final class View {
 
 	public static function e(string|int|null $text): string {
 		return htmlspecialchars((string) $text);
+	}
+
+	/**
+	 * How a run that is over ended, in words.
+	 */
+	public static function ended(Run $run): string {
+		return match (true) {
+			$run->exitCode() === 0                => 'finished',
+			$run->state() === RunState::Stopped   => 'stopped by hand',
+			$run->state() === RunState::Killed    => 'cut off, by a reboot or a crash',
+			default                               => "failed, exit {$run->exitCode()}",
+		};
 	}
 
 	/**

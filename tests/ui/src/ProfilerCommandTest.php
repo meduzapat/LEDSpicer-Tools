@@ -34,7 +34,7 @@ final class ProfilerCommandTest extends TestCase {
 		$command = new ProfilerCommand(['sets' => 'a,b', 'present' => 'on', 'force' => 'on', 'verify' => 'on', 'jobs' => '2', 'hints' => '/w/h.tsv'] + self::FORM, 'mame_0289', '/m');
 		$this->assertSame(['--present', '--force', '--jobs', '2', '--hints', '/w/h.tsv'], $command->arguments);
 		$this->assertSame(['--present', '--verify', '--jobs', '2'], $command->then);
-		$this->assertSame('Profiler mame_0289 --present --force --jobs 2 --hints /w/h.tsv + verify (2 sets)', $command->title());
+		$this->assertSame('Profile again and verify: 2 sets with ROMs', $command->title());
 		$script = $command->script('/w');
 		$this->assertStringContainsString("'/w/h.tsv'\necho '== mame_0289:verify' \"\$(date +%s)\"\nPATH=", $script);
 		$this->assertStringEndsWith(" --data '/w' --sets @\"\$run/sets.txt\" '--present' '--verify' '--jobs' '2'\n", $script);

@@ -61,7 +61,7 @@
 <h2 id="pack">Setup pack</h2>
 <p>This cabinet's setup as one file, to apply to the next cabinets: cabinet settings, Machines, ignore, overrides,
 	tuning, seeding guide, lists and seeds. Paths, login and Deploy resources stay with each computer; after an import,
-	Bring up to date on the Dashboard profiles and publishes.</p>
+	Continue on Home profiles and publishes.</p>
 <p><a href="/settings/pack" role="button" class="secondary" data-tooltip="Downloads this setup as a .tar.xz">Export</a></p>
 <form method="post" action="/settings/pack">
 	<label for="pack-file">Import, replacing this setup</label>

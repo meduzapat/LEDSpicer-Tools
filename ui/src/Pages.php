@@ -7,13 +7,9 @@ namespace LEDSpicerTools\Ui;
 use LEDSpicerTools\Common\Coinage;
 use LEDSpicerTools\Common\CreditsDat;
 use LEDSpicerTools\Common\GameDataFile;
-use LEDSpicerTools\Common\Rules;
-use LEDSpicerTools\Common\ShapeDip;
-use LEDSpicerTools\Common\ShapeMap;
 use LEDSpicerTools\Common\Tsv;
 use LEDSpicerTools\GameData\Builder;
 use LEDSpicerTools\GameData\Catver;
-use LEDSpicerTools\GameData\Nplayers;
 use LEDSpicerTools\MameCredits\Index;
 use LEDSpicerTools\MameCredits\Machine;
 use LEDSpicerTools\MameCredits\Results;
@@ -25,17 +21,11 @@ use LEDSpicerTools\MameCredits\Status;
  */
 final class Pages {
 
-	/// Seeding queues from results, by "status:reason".
 	/// Plugin test queues besides lists.
 	public const PLUGIN_QUEUES = [
 		'untested' => 'Not tested yet',
 		'failed'   => 'Failed',
 		'auto'     => 'Tested automatically',
-	];
-
-	private const QUEUES = [
-		'found:needs_setup'     => 'Needs a first-boot setup',
-		'success:fewer_players' => 'Fewer players than the game offers',
 	];
 
 	private readonly Runs $runs;
@@ -45,6 +35,8 @@ final class Pages {
 	private ?MameDirectory $mame = null;
 
 	private ?Seeds $discovery = null;
+
+	private ?Steps $steps = null;
 
 	public function __construct(private readonly Settings $settings) {
 		$this->runs  = new Runs($settings->work, $settings->keepRuns);
@@ -86,130 +78,45 @@ final class Pages {
 	}
 
 	/**
-	 * The run in progress, or the one that ended since the last visit, the MAME version's results and the run history.
+	 * The results to make, the steps they need and the one button that runs what is missing. A POST changes the
+	 * choice or starts a run.
 	 */
-	public function dashboard(): void {
-		$folder = $this->folder();
+	public function home(): void {
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			match ($_POST['action']) {
-				'profile' => $this->profileNow(implode(',', $this->outdated()), $folder, '/'),
-				'update'  => $this->update(),
-				'playing' => $this->profile(new ProfilerCommand(
-					['sets' => implode("\n", $this->ungamed($folder)), 'playing' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + array_fill_keys(ProfilerCommand::VALUES, ''),
-					$folder,
-					$this->settings->mame
-				), '/'),
+				'choose'   => $this->settings->results = Steps::choose($this->settings->results, $_POST['result'], $_POST['on'] === '1'),
+				'again'    => $this->settings->again = time(),
+				'keep'     => $this->settings->again = 0,
+				'continue' => $this->start($this->steps()->run($this->steps()->pending()), '/'),
+				'step'     => $this->start($this->steps()->run([$_POST['step']]), '/'),
+				'reseeded' => $this->start($this->steps()->run(['profile'], $this->steps()->reseeded()), '/seeds'),
 			};
-			View::redirect('/run?name=current');
+			if (in_array($_POST['action'], ['choose', 'again', 'keep'], true))
+				$this->settings->save();
+			View::redirect(in_array($_POST['action'], ['choose', 'again', 'keep'], true) ? '/' : '/run?name=current');
 			return;
 		}
-		View::render('dashboard', 'Dashboard', [
-			'archived'  => $this->runs->archive(),
-			'current'   => $this->runs->current(),
-			'seeding'   => (new Seeder($this->settings->work))->active(),
-			'folder'    => $folder,
-			'counts'    => $this->table($folder)?->counts(),
-			'history'   => $this->runs->history(),
-			'todo'      => $folder === null ? [] : $this->todo($folder),
-			'setup'     => $this->setup($folder),
-			'busy'      => $this->runs->current()?->state() === RunState::Running,
+		$this->runs->archive();
+		View::render('home', 'Home', [
+			'settings' => $this->settings,
+			'headline' => $this->folder() === null ? ['Where is MAME?', 'Everything starts from its directory: the binary, mame.ini and your ROM folders.'] : $this->steps()->headline(),
+			'rows'     => $this->folder() === null ? [] : $this->steps()->rows(),
+			'pending'  => $this->folder() === null ? [] : $this->steps()->pending(),
+			'current'  => $this->runs->current(),
+			'seeding'  => (new Seeder($this->settings->work))->active(),
+			'history'  => $this->runs->history(),
 		]);
 	}
 
 	/**
-	 * The script that publishes gameData and credits.dat to these paths, which become the saved ones. gameData takes
-	 * each set's profile as Machines resolves it now, the cabinet's caps included.
+	 * @param array{title: string, script: string, files: array<string, string>} $run of Steps::run().
 	 */
-	private function publishing(string $gameData, string $dat): string {
-		$folder   = $this->folder();
-		$machines = "{$this->settings->work}/cache/$folder/machines.txt";
-		$this->profiles()->export($machines);
-		$this->settings->gameData = $gameData;
-		if ($dat !== $this->settings->dat($folder))
-			$this->settings->dat = $dat;
-		$this->settings->save();
-		$directory = escapeshellarg($this->settings->mame);
-		$tools     = dirname(__DIR__, 2);
-		$mame      = $this->mame()->mame;
-		// The generator reads the cached -listxml dump instead of asking MAME again.
-		return "cd $directory\n"
-			. Run::section('gamedata')
-			. 'mkdir -p ' . escapeshellarg(dirname($gameData)) . "\n"
-			. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/gamedata/generate.php")
-			. ' --listxml ' . escapeshellarg(Index::dump($mame, "{$this->settings->work}/cache/$folder")) . ' --catver ' . escapeshellarg($mame->catver)
-			. (is_file($mame->nplayers) ? ' --nplayers ' . escapeshellarg($mame->nplayers) : '')
-			. ' --machines ' . escapeshellarg($machines) . ' --out ' . escapeshellarg($gameData) . "\n"
-			. Run::section($folder)
-			. "PATH=$directory:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$tools/mame-credits/discover.php")
-			. ' --data ' . escapeshellarg($this->settings->work) . ' --dat --gamedata ' . escapeshellarg($gameData) . "\n"
-			. 'mkdir -p ' . escapeshellarg(dirname($dat)) . "\n"
-			. 'cp -v ' . escapeshellarg("{$this->settings->work}/results/$folder/credits.dat") . ' ' . escapeshellarg($dat) . "\n";
+	private function start(array $run, string $from): void {
+		$this->runs->start($run['title'], $run['script'], $from, $run['files']);
 	}
 
-	/**
-	 * One run of the steps behind: profile and verify the outdated sets, search their game state again, publish, then plugin
-	 * test those sets with the new data.
-	 */
-	private function update(): void {
-		$folder  = $this->folder();
-		$sets    = $this->outdated();
-		$command = fn(array $flags): ProfilerCommand => new ProfilerCommand(
-			['sets' => implode("\n", $sets), 'force' => '1', 'extra' => '', 'jobs' => $this->settings->jobs] + $flags + array_fill_keys(ProfilerCommand::VALUES, ''),
-			$folder,
-			$this->settings->mame
-		);
-		$script  = $this->publishing($this->settings->gameData, $this->settings->dat($folder));
-		if ($sets)
-			// Each profiler step reads the sets file from the run's directory, where it starts.
-			$script = $command(['verify' => '1'])->script($this->settings->work) . "cd \"\$run\"\n" . $command(['playing' => '1'])->script($this->settings->work)
-				. $script . "cd \"\$run\"\n" . $command(['plugin-test' => '1'])->script($this->settings->work);
-		$this->runs->start("Bring up to date $folder (" . count($sets) . ' sets)', $script, '/', $command([])->files());
-	}
-
-	/**
-	 * The fresh setup's steps in order, each done when what it makes exists: label, done, the page that does it.
-	 *
-	 * @return list<array{string, bool, string}>
-	 */
-	private function setup(?string $folder): array {
-		$work = $this->settings->work;
-		$mame = $this->mame();
-		return [
-			['Back up and clean the old Discovery and Deployment files', (new Seeder($work))->cleaned() !== null || ($folder !== null && $this->profiles()->cleaned() !== null), '/machines#deployment'],
-			['Set the MAME directory', $folder !== null && !in_array(false, array_column($mame->check(), 1), true), '/settings'],
-			['Set the cabinet: players, coin slots, coinage', $this->settings->players > 0 || $this->settings->slots > 0 || $this->settings->coinage !== '', '/settings'],
-			['Make a list of your sets, or use them all', array_diff(array_keys($this->lists->all()), [Lists::DEPLOY]) !== [], '/lists'],
-			['Seed the sets that need hands', (new Seeder($work))->reviewed() !== [], '/seeds'],
-			['Profile', $folder !== null && $this->table($folder) !== null, '/profiler'],
-			['Shape the machines', is_file("$work/config/machines.txt"), '/machines'],
-			['Publish gameData and credits.dat', $mame !== null && is_file($this->settings->gameData) && is_file($mame->plugin() . '/credits.dat'), '/publish'],
-			['Plugin test', $folder !== null && (new PluginTest($work))->results($folder) !== [], '/plugin'],
-			['Deploy', array_key_exists(Lists::DEPLOY, $this->lists->all()) && is_dir($this->settings->deploy), '/deploy'],
-		];
-	}
-
-	/**
-	 * What needs a hand, by kind: how many sets, where to see them and the one action that clears them, if there is
-	 * one. Kinds with none are left out.
-	 *
-	 * @return list<array{label: string, count: int, link: string, action: ?array{string, string, string}}>
-	 */
-	private function todo(string $folder): array {
-		$counts   = $this->table($folder)?->counts() ?? [];
-		$machines = $this->profiles();
-		$behind   = $this->behind();
-		$todo     = [];
-		foreach (self::QUEUES as $result => $label)
-			$todo[] = ['label' => $label, 'count' => $counts[$result] ?? 0, 'link' => '/seeds?tab=queue&source=' . urlencode($result), 'action' => null];
-		return array_values(array_filter([
-			...$todo,
-			['label' => 'Seed newer than the result, or no result', 'count' => count($this->outdated()), 'link' => '/results', 'action' => ['/', 'profile', 'Profile them']],
-			['label' => 'Seeded, without Deployment files', 'count' => count(Machines::undeployed($this->discovery(), $this->mame()->nvram(), $this->mame()->cfg())), 'link' => '/machines#undeployed', 'action' => ['/machines', 'starts', 'Start from Discovery']],
-			['label' => 'Verified, game state not searched', 'count' => count($this->ungamed($folder)), 'link' => '/results?game=none&status=success%3A', 'action' => ['/', 'playing', 'Find game state']],
-			['label' => "MAME's cfg differs from Machines", 'count' => count($machines->mismatches()), 'link' => '/machines?filter=cfg', 'action' => null],
-			['label' => 'Plugin test failed', 'count' => count(array_filter((new PluginTest($this->settings->work))->results($folder), fn(array $test): bool => $test['result'] === 'fail')), 'link' => '/plugin', 'action' => null],
-			['label' => 'Published files behind: ' . implode('; ', $behind), 'count' => count($behind), 'link' => '/publish', 'action' => ['/publish', 'publish', 'Publish now']],
-		], fn(array $item): bool => $item['count'] > 0));
+	private function steps(): Steps {
+		return $this->steps ??= new Steps($this->settings, $this->mame(), $this->lists, $this->discovery(), $this->index());
 	}
 
 	public function settings(): void {
@@ -285,9 +192,7 @@ final class Pages {
 		$sets = array_key_exists(Lists::DEPLOY, $this->lists->all()) ? $this->lists->get(Lists::DEPLOY) : [];
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 			$parts = array_intersect(array_keys(Deployer::PARTS), array_keys($_POST['parts']));
-			$this->runs->start('Deploy ' . count($sets) . ' sets', 'cd ' . escapeshellarg($this->settings->mame) . "\n"
-				. escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/deploy.php') . ' --work ' . escapeshellarg($this->settings->work)
-				. ' --parts ' . implode(',', $parts) . (isset($_POST['only']) ? ' --only' : '') . "\n", '/deploy');
+			$this->runs->start('Copy ' . count($sets) . ' sets', Steps::copying($this->settings, $parts, isset($_POST['only'])), '/deploy');
 			View::redirect('/run?name=current');
 			return;
 		}
@@ -297,7 +202,7 @@ final class Pages {
 			'settings' => $this->settings,
 			'missing'  => is_file($missing) ? ['path' => $missing, 'count' => count(file($missing)) - 1] : null,
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
-			'behind'   => $this->behind(),
+			'behind'   => $this->folder() === null ? [] : $this->steps()->behind(),
 		]);
 	}
 
@@ -458,7 +363,7 @@ final class Pages {
 		$listed   = $filter->values['list'] === '' ? [] : array_fill_keys($this->lists->get($filter->values['list']), true);
 		$sets     = match ($source) {
 			'results' => array_map('strval', array_keys($table?->rows ?? [])),
-			'romset'  => $this->collection($machines),
+			'romset'  => Steps::collection($this->settings, $this->mame(), $machines),
 			default   => $this->lists->get($source),
 		};
 		$playing = $this->playing($folder);
@@ -586,16 +491,18 @@ final class Pages {
 	}
 
 	/**
-	 * gameData and credits.dat from the same settings, published together; the last gameData's report.
-	 * A POST writes both and copies the dat into place.
+	 * gameData and credits.dat from the same settings, published together or one alone; the last gameData's report.
 	 */
 	public function publish(): void {
 		$folder   = $this->folder();
 		if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-			// "Publish now" elsewhere sends no paths: the saved ones.
-			$gameData = $_POST['gamedata'] ?? $this->settings->gameData;
-			$dat      = $_POST['dat'] ?? $this->settings->dat($folder);
-			$this->runs->start("Publish $folder", $this->publishing($gameData, $dat), '/publish');
+			// "Publish now" elsewhere sends neither paths nor files: both, to the saved paths.
+			$this->settings->gameData = $_POST['gamedata'] ?? $this->settings->gameData;
+			if (isset($_POST['dat']) && $_POST['dat'] !== $this->settings->dat($folder))
+				$this->settings->dat = $_POST['dat'];
+			$this->settings->save();
+			$files = explode(',', $_POST['files'] ?? 'gamedata,dat');
+			$this->runs->start('Publish ' . implode(' and ', array_map(fn(string $file): string => Steps::RESULTS[$file][0], $files)), $this->steps()->publishing($files), '/publish');
 			View::redirect('/run?name=current');
 			return;
 		}
@@ -778,9 +685,9 @@ final class Pages {
 			});
 			return;
 		}
-		$sets    = !$running ? [] : (isset(self::QUEUES[$source]) ? $this->resultSets($version, $source) : $this->lists->get($source));
+		$sets    = !$running ? [] : (isset(Steps::QUEUES[$source]) ? $this->resultSets($version, $source) : $this->lists->get($source));
 		// A list's set with its group's seed needs nothing here; one a result brings back may need its own after all.
-		$covered = $all || isset(self::QUEUES[$source]) ? [] : $this->discovery()->covered();
+		$covered = $all || isset(Steps::QUEUES[$source]) ? [] : $this->discovery()->covered();
 		$queue   = $all ? $sets : array_values(array_filter($seeder->queue($sets), fn(string $set): bool => !isset($covered[$set])));
 		$after   = array_search($_GET['after'] ?? null, $queue, true);
 		$set     = $active ?? $_GET['set'] ?? ($tab === 'queue' ? $queue[$after === false ? 0 : $after + 1] ?? null : null);
@@ -794,8 +701,8 @@ final class Pages {
 			// A list's set without NVRAM needs nothing here: the profiler sets its DIPs at boot. Its own result
 			// brings it back through a queue above when it needs a hand after all.
 			$results = $this->table($version)?->rows ?? [];
-			while ($tab === 'queue' && $running && !$all && !isset(self::QUEUES[$source]) && $active === null && $nvram === false
-				&& !isset(self::QUEUES[isset($results[$set]) ? "{$results[$set]['status']}:{$results[$set]['reason']}" : ''])) {
+			while ($tab === 'queue' && $running && !$all && !isset(Steps::QUEUES[$source]) && $active === null && $nvram === false
+				&& !isset(Steps::QUEUES[isset($results[$set]) ? "{$results[$set]['status']}:{$results[$set]['reason']}" : ''])) {
 				$seeder->notNeeded($set, $version, 'no NVRAM: the profiler sets its DIPs');
 				$passed[] = $set;
 				$set      = $queue[array_search($set, $queue, true) + 1] ?? null;
@@ -818,8 +725,8 @@ final class Pages {
 			'seeder'   => $seeder,
 			'busy'     => $this->runs->current()?->state() === RunState::Running,
 			'titles'   => $this->titles($version),
-			'queues'   => self::QUEUES,
-			'outdated' => $version === null || $active !== null ? [] : $this->outdated(),
+			'queues'   => Steps::QUEUES,
+			'outdated' => $version === null || $active !== null ? [] : $this->steps()->reseeded(),
 			// The set whose seed it takes: its own or its group's; the sets sharing it.
 			'source'   => $set === null ? null : $this->seedOf((string) $set),
 			'group'    => $set === null ? [] : $this->discovery()->group($this->index()[$set]),
@@ -896,7 +803,7 @@ final class Pages {
 			'active'   => $active,
 			'test'     => $test,
 			'problems' => $idle ? $this->pluginProblems($version) : [],
-			'behind'   => $idle ? $this->behind() : [],
+			'behind'   => $idle ? $this->steps()->behind() : [],
 			'titles'   => $this->titles($version),
 			// Sets in each queue: the fixed ones, then the lists.
 			'queues'   => $idle && $dat ? array_combine($names = [...array_keys(self::PLUGIN_QUEUES), ...$lists], array_map(fn(string $queue): int => count($this->pluginQueue($test, $version, $queue)), $names)) : [],
@@ -983,76 +890,6 @@ final class Pages {
 		// Plugin test plays MAME's own files: a seeded set without them boots blank.
 		$undeployed = count(Machines::undeployed($this->discovery(), $mame->nvram(), $mame->cfg()));
 		return $undeployed ? [["Seeded sets without Deployment files, which boot blank: $undeployed", '/machines#undeployed', false]] : [];
-	}
-
-	/**
-	 * Published files older than what they are made of: Publish was not run since. By file dates, so a change that
-	 * alters nothing published still counts until the next Publish.
-	 *
-	 * @return list<string> each file behind and the newer file it is made of.
-	 */
-	private function behind(): array {
-		$mame = $this->mame();
-		if ($mame === null)
-			return [];
-		$tools   = dirname(__DIR__, 2);
-		$sources = [
-			// The plugin reads its own folder's copy; a link there follows to the published file.
-			"the plugin's credits.dat" => [$mame->plugin() . '/credits.dat', [
-				"{$this->settings->work}/results/{$mame->mame->folder}/results.tsv", "{$this->settings->work}/results/{$mame->mame->folder}/playing.tsv", $this->settings->gameData,
-			]],
-			'gameData'                 => [$this->settings->gameData, [
-				"{$this->settings->work}/config/machines.txt", "{$this->settings->work}/settings.ini", $mame->mame->binary, $mame->mame->catver, $mame->mame->nplayers,
-				...glob("$tools/gamedata/config/*.txt"),
-			]],
-		];
-		$behind = [];
-		foreach ($sources as $label => [$published, $inputs])
-			if (is_file($published))
-				foreach ($inputs as $input)
-					if (is_file($input) && filemtime($input) > filemtime($published)) {
-						$behind[] = "$label is older than " . basename($input);
-						break;
-					}
-		return $behind;
-	}
-
-	/**
-	 * The ROM set: what the rompath holds, ignored sets left out.
-	 *
-	 * @param array<string, Machine> $machines
-	 * @return list<string>
-	 */
-	private function collection(array $machines): array {
-		$mame = $this->mame()->mame;
-		return SetFilter::romSet($machines, $mame->present(), new Rules(
-			array_filter([dirname(__DIR__, 2) . '/mame-credits/config/ignore.txt', "{$this->settings->work}/config/ignore.txt"], 'is_file'),
-			false,
-			$mame->version
-		));
-	}
-
-	/**
-	 * Sets of the collection whose Discovery seed, their own or their group's, is newer than their result, or that
-	 * have none. Results from before results had a date count as current.
-	 *
-	 * @return list<string>
-	 */
-	private function outdated(): array {
-		$mame       = $this->mame()->mame;
-		$work       = $this->settings->work;
-		$path       = "$work/results/$mame->folder/results.tsv";
-		$results    = is_file($path) ? Results::read($path) : [];
-		$collection = array_flip($this->collection(Index::load($mame, "$work/cache/$mame->folder")));
-		$dates      = [];
-		$outdated   = [];
-		foreach ($this->discovery()->covered() as $set => $source) {
-			$dates[$source] ??= max(array_map('filemtime', glob("$work/seeds/{nvram/$source,cfg/$source.cfg}", GLOB_BRACE)));
-			$date = $results[$set]['date'] ?? null;
-			if (isset($collection[$set]) && ($date === null || $date !== '' && strtotime($date) < $dates[$source]))
-				$outdated[] = (string) $set;
-		}
-		return $outdated;
 	}
 
 	/**
@@ -1201,28 +1038,7 @@ final class Pages {
 	}
 
 	private function profiles(): Machines {
-		$mame     = $this->mame();
-		$cache    = "{$this->settings->work}/cache/{$this->folder()}";
-		$tools    = dirname(__DIR__, 2);
-		// Index::load refreshes the shape cache too.
-		$machines = Index::load($mame->mame, $cache);
-		return new Machines(
-			"{$this->settings->work}/config/machines.txt",
-			$mame->cfg(),
-			$mame->nvram(),
-			$mame->mame->version,
-			new ShapeMap("$tools/gamedata/config/shapes.txt"),
-			ShapeDip::read("$cache/shapes.tsv"),
-			ShapeDip::read("$cache/prices.tsv"),
-			Requires::load("{$this->settings->work}/results/{$this->folder()}/results.tsv", Index::dump($mame->mame, $cache), $cache),
-			$machines,
-			new Rules(["$tools/gamedata/config/overrides.txt"], true, $mame->mame->version),
-			is_file($mame->mame->nplayers) ? new Nplayers($mame->mame->nplayers) : null,
-			"{$this->settings->work}/machines",
-			$this->settings->players,
-			$this->settings->slots,
-			$this->settings->coinage
-		);
+		return Machines::load($this->settings, $this->mame());
 	}
 
 	/**
@@ -1262,16 +1078,6 @@ final class Pages {
 			$lists["Seed review $outcome"][] = (string) $set;
 		ksort($lists);
 		return $lists;
-	}
-
-	/**
-	 * Verified successes with no playing row: the game state search runs them without --force.
-	 *
-	 * @return string[]
-	 */
-	private function ungamed(string $folder): array {
-		$verified = array_filter($this->table($folder)?->rows ?? [], fn(array $row): bool => $row['status'] === Status::Success->value && $row['verified'] === 'yes');
-		return array_map('strval', array_keys(array_diff_key($verified, $this->playing($folder))));
 	}
 
 	/**

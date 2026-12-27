@@ -9,6 +9,7 @@ use LEDSpicerTools\Common\Rules;
 use LEDSpicerTools\Common\ShapeDip;
 use LEDSpicerTools\Common\ShapeMap;
 use LEDSpicerTools\GameData\Nplayers;
+use LEDSpicerTools\MameCredits\Index;
 use LEDSpicerTools\MameCredits\Machine;
 use LEDSpicerTools\MameCredits\Seeds;
 
@@ -88,6 +89,33 @@ final class Machines {
 		}
 		ksort($sets, SORT_STRING);
 		$this->sets = $sets;
+	}
+
+	/**
+	 * The machine profiles of the settings' working directory and cabinet.
+	 */
+	public static function load(Settings $settings, MameDirectory $mame): self {
+		$cache    = "$settings->work/cache/{$mame->mame->folder}";
+		$tools    = dirname(__DIR__, 2);
+		// Index::load refreshes the shape cache too.
+		$machines = Index::load($mame->mame, $cache);
+		return new self(
+			"$settings->work/config/machines.txt",
+			$mame->cfg(),
+			$mame->nvram(),
+			$mame->mame->version,
+			new ShapeMap("$tools/gamedata/config/shapes.txt"),
+			ShapeDip::read("$cache/shapes.tsv"),
+			ShapeDip::read("$cache/prices.tsv"),
+			Requires::load("$settings->work/results/{$mame->mame->folder}/results.tsv", Index::dump($mame->mame, $cache), $cache),
+			$machines,
+			new Rules(["$tools/gamedata/config/overrides.txt"], true, $mame->mame->version),
+			is_file($mame->mame->nplayers) ? new Nplayers($mame->mame->nplayers) : null,
+			"$settings->work/machines",
+			$settings->players,
+			$settings->slots,
+			$settings->coinage
+		);
 	}
 
 	/**
@@ -397,17 +425,16 @@ final class Machines {
 	}
 
 	/**
-	 * Writes every set's shape as gameData takes it, one "=<set> ps= cs= pm=" line each: the profile resolved, caps
+	 * Every set's shape as gameData takes it, one "=<set> ps= cs= pm=" line each: the profile resolved, caps
 	 * included, for the generator's --machines.
 	 */
-	public function export(string $path): void {
+	public function resolved(): string {
 		$lines = [];
 		foreach (array_map('strval', array_keys($this->sets)) as $set) {
 			$values  = array_intersect_key($this->current($set), self::SHAPE);
 			$lines[] = "=$set " . implode(' ', array_map(fn(string $name, string $value): string => "$name=$value", array_keys($values), $values));
 		}
-		file_put_contents("$path.tmp", implode("\n", $lines) . "\n");
-		rename("$path.tmp", $path);
+		return implode("\n", $lines) . "\n";
 	}
 
 	/**

@@ -12,6 +12,9 @@ final class Run {
 
 	public const SCRIPT = 'run.sh';
 
+	/// File of a run of Home's steps: their names, one per line, in order.
+	public const STEPS = 'steps.txt';
+
 	/// Section line a script echoes before each tool call, with its start time: "== mame_0264 1734150000"; a second
 	/// step on the same version is "<folder>:<step>".
 	private const SECTION = '/^== (\S+)(?: (\d+))?$/';
@@ -73,7 +76,7 @@ final class Run {
 	}
 
 	/**
-	 * The page that started the run; the Dashboard for runs older than this record.
+	 * The page that started the run; Home for runs older than this record.
 	 */
 	public function from(): string {
 		return is_file("$this->path/from") ? file_get_contents("$this->path/from") : '/';
@@ -149,6 +152,38 @@ final class Run {
 				: null;
 		}
 		return $sections;
+	}
+
+	/**
+	 * Home's steps the run goes through and how each stands: "done", "running", "stopped", "failed" or "next"; none
+	 * for a run of one tool.
+	 *
+	 * @return array<string, string> by step.
+	 */
+	public function steps(): array {
+		if (!is_file("$this->path/" . self::STEPS))
+			return [];
+		$steps   = file("$this->path/" . self::STEPS, FILE_IGNORE_NEW_LINES);
+		preg_match_all('/^== [^\s:]+:(\w+) \d+$/m', $this->log(), $sections);
+		$started = array_values(array_intersect($steps, $sections[1]));
+		$last    = match (true) {
+			$this->state() === RunState::Running  => 'running',
+			$this->exitCode() === 0               => 'done',
+			$this->state() === RunState::Finished => 'failed',
+			default                               => 'stopped',
+		};
+		return array_fill_keys(array_slice($started, 0, -1), 'done') + array_fill_keys(array_slice($started, -1), $last) + array_fill_keys($steps, 'next');
+	}
+
+	/**
+	 * The run as one command to paste in a terminal: a subshell that writes its files in a new directory and runs the
+	 * script there.
+	 */
+	public function command(): string {
+		$files = '';
+		foreach (array_diff_key($this->files(), [self::STEPS => '']) as $name => $content)
+			$files .= "cat > $name <<'END'\n{$content}END\n";
+		return "(\nset -e\n" . ($files === '' ? '' : "cd \"\$(mktemp -d)\"\n$files") . $this->script() . ")\n";
 	}
 
 	/**

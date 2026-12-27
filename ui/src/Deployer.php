@@ -25,6 +25,9 @@ final class Deployer {
 		'data'      => 'gameData and credits.dat',
 	];
 
+	/// The sets of the last copy of every part, in the deploy directory.
+	public const COPIED = 'sets.txt';
+
 	private const MISSING = ['type', 'set', 'file'];
 
 	/** @var array{copied: int, unchanged: int, removed: int} */
@@ -175,10 +178,10 @@ final class Deployer {
 	}
 
 	/**
-	 * gameData and credits.dat as published, or with only the list's sets.
+	 * gameData and credits.dat as published, or with only the list's sets; one that is not made is left out.
 	 */
 	public function data(string $gameData, string $dat, bool $only): void {
-		foreach (['gameData.xml' => $gameData, 'credits.dat' => $dat] as $name => $source) {
+		foreach (array_filter(['gameData.xml' => $gameData, 'credits.dat' => $dat], 'is_file') as $name => $source) {
 			$content = !$only ? file_get_contents($source) : ($name === 'credits.dat' ? CreditsDat::only($source, $this->sets) : GameDataFile::only($source, $this->sets));
 			file_put_contents("$this->target/$name", $content);
 			echo "$name from $source" . ($only ? ', the list\'s sets only' : '') . "\n";

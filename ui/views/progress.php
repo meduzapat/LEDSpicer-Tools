@@ -1,7 +1,14 @@
-<?php use LEDSpicerTools\Ui\View; ?>
+<?php use LEDSpicerTools\Ui\Steps, LEDSpicerTools\Ui\View; ?>
+<?php if ($steps = $run->steps()): ?>
+	<div class="steps">
+		<?php foreach ($steps as $step => $how): ?>
+			<div class="step"><span class="state <?= $how ?>"><?= ucfirst($how) ?></span><strong><?= Steps::NAMES[$step] ?></strong></div>
+		<?php endforeach ?>
+	</div>
+<?php endif ?>
 <?php foreach ($run->progress() as $section => $progress): ?>
 	<h4>
-		<?= View::e($section) ?> <?= $progress['done'] ?>/<?= $progress['total'] ?>
+		<?= View::e(Steps::NAMES[explode(':', $section)[1] ?? ''] ?? $section) ?> <?= $progress['done'] ?>/<?= $progress['total'] ?>
 		<?php if ($progress['elapsed'] !== null): ?>
 			<small>
 				· elapsed <?= View::duration($progress['elapsed']) ?>

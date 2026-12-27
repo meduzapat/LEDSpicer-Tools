@@ -2,13 +2,17 @@
 <?php if ($folder === null): ?>
 	<p><a href="/settings">Set the MAME directory</a> first.</p>
 <?php else: ?>
-	<p>Publish writes both data files from <?= View::e($folder) ?>: gameData (catver.ini needed, nplayers.ini optional,
+	<p>Publish writes the data files from <?= View::e($folder) ?>: gameData (catver.ini needed, nplayers.ini optional,
 		see <a href="/settings">Settings</a>) and <code>credits.dat</code> from the verified results, then copies the dat to
 		its path. Link or copy that file into the coinop plugin's folder. Any later change needs a new publish.</p>
 	<form method="post">
 		<label>gameData file <input name="gamedata" value="<?= View::e($settings->gameData) ?>" required data-pick="file"></label>
 		<label>credits.dat path <input name="dat" value="<?= View::e($dat['path']) ?>" required data-pick="file"></label>
-		<button>Publish</button>
+		<div class="inline">
+			<button name="files" value="gamedata,dat">Publish both</button>
+			<button name="files" value="gamedata" class="secondary">Only gameData</button>
+			<button name="files" value="dat" class="secondary">Only credits.dat</button>
+		</div>
 	</form>
 	<?php if ($short): ?>
 		<details>

@@ -57,7 +57,7 @@ try {
 	if ($_SERVER['REQUEST_METHOD'] === 'GET' && !in_array($path, ['/settings', '/mame', '/browse', '/run', '/run/log', '/run/full', '/sets', '/plugin/live', '/preview'], true) && $pages->stale())
 		$path = '/cache';
 	match ($path) {
-		'/'                => $pages->dashboard(),
+		'/'                => $pages->home(),
 		'/settings'        => $pages->settings(),
 		'/mame'            => $pages->mameAction(),
 		'/profiler'        => $pages->profiler(),

@@ -109,6 +109,13 @@ final class RunsTest extends TestCase {
 		$this->assertSame(['new'], array_map(fn(Run $run): string => $run->title(), $runs->history()));
 	}
 
+	public function testCommandDoesTheSameInATerminal(): void {
+		$run = $this->finish((new Runs($this->temp, 2))->start('Title', "run=\$PWD\ncd /\ncat \"\$run/sets.txt\"\nfalse\necho not reached\n", '/', ['sets.txt' => "a\nb\n"]));
+		file_put_contents("$this->temp/paste", $run->command() . "echo \"exit \$?, in \$PWD\"\n");
+		$this->assertSame("a\nb\nexit 1, in $this->temp\n", shell_exec('cd ' . escapeshellarg($this->temp) . ' && sh paste'));
+		$this->assertSame([], $run->steps());
+	}
+
 	public function testUnknownRunFails(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		(new Runs($this->temp, 2))->get('../x');

@@ -12,7 +12,7 @@ use LEDSpicerTools\MameCredits\Options;
  */
 final class ProfilerCommand {
 
-	/// File of the run holding the selected sets, one per line.
+	/// File of the run holding the selected sets, one per line, unless it is given another.
 	public const SETS = 'sets.txt';
 
 	/// Form checkboxes, each the discover.php flag of the same name.
@@ -39,8 +39,9 @@ final class ProfilerCommand {
 	/**
 	 * @param array<string, string> $form the posted form.
 	 * @param string $folder version folder of the MAME directory, e.g. "mame_0289".
+	 * @param string $file the run's file with the sets; a run of several commands names one each.
 	 */
-	public function __construct(array $form, public readonly string $folder, public readonly string $directory) {
+	public function __construct(array $form, public readonly string $folder, public readonly string $directory, private readonly string $file = self::SETS) {
 		$this->sets = preg_split('/[\s,]+/', $form['sets'], -1, PREG_SPLIT_NO_EMPTY);
 		$then       = isset($form['verify']) && array_filter(self::RUN, fn(string $name): bool => ($form[$name] ?? '') !== '');
 		$arguments  = $verify = [];
@@ -73,18 +74,31 @@ final class ProfilerCommand {
 		$this->then      = $then ? $verify : [];
 	}
 
+	/**
+	 * What the run does, in words: "Profile again and verify: 2 sets".
+	 */
 	public function title(): string {
-		return "Profiler $this->folder " . implode(' ', $this->arguments) . ($this->then ? ' + verify' : '')
-			. ($this->sets ? ' (' . count($this->sets) . ' sets)' : '');
+		$has   = fn(string $flag): bool => in_array("--$flag", $this->arguments, true);
+		$count = count($this->sets);
+		return match (true) {
+				$has('plugin-test') => 'Plugin test',
+				$has('playing')     => 'Game state',
+				$has('verify')      => 'Verify',
+				default             => 'Profile',
+			}
+			. ($has('force') ? ' again' : '') . ($has('retry-errors') ? ', errors again' : '') . ($this->then ? ' and verify' : '')
+			. ': ' . ($count ? "$count set" . ($count === 1 ? '' : 's') : 'all sets') . ($has('present') ? ' with ROMs' : '');
 	}
 
 	/**
 	 * The script body for Runs::start(); the sets file is read from the run's directory. The verify step starts only
 	 * when the run ends by itself: the script stops at a step that exits non-zero (interrupted or failed).
+	 *
+	 * @param string $step the Home step it runs, if any: it names the log section.
 	 */
-	public function script(string $work): string {
+	public function script(string $work, string $step = ''): string {
 		$quoted = escapeshellarg($this->directory);
-		$script = "run=\$PWD\n" . Run::section($this->folder) . "cd $quoted\n" . $this->call($work, $this->arguments);
+		$script = "run=\$PWD\n" . Run::section(rtrim("$this->folder:$step", ':')) . "cd $quoted\n" . $this->call($work, $this->arguments);
 		return $this->then ? $script . Run::section("$this->folder:verify") . $this->call($work, $this->then) : $script;
 	}
 
@@ -95,7 +109,7 @@ final class ProfilerCommand {
 		$quoted = escapeshellarg($this->directory);
 		return "PATH=$quoted:\"\$PATH\" " . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/mame-credits/discover.php')
 			. ' --data ' . escapeshellarg($work)
-			. ($this->sets ? ' --sets @"$run/' . self::SETS . '"' : '')
+			. ($this->sets ? ' --sets @"$run/' . $this->file . '"' : '')
 			. ($arguments ? ' ' . implode(' ', array_map('escapeshellarg', $arguments)) : '') . "\n";
 	}
 
@@ -103,6 +117,6 @@ final class ProfilerCommand {
 	 * @return array<string, string> the run's files.
 	 */
 	public function files(): array {
-		return $this->sets ? [self::SETS => implode("\n", $this->sets) . "\n"] : [];
+		return $this->sets ? [$this->file => implode("\n", $this->sets) . "\n"] : [];
 	}
 }
